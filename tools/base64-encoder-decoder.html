@@ -243,6 +243,11 @@ Built for One File Tools.
         min-height: 1.2rem;
         margin-top: 0.5rem;
       }
+
+      /* The file upload message is not an error, so do not show it in red */
+      #textStatus {
+        color: inherit;
+      }
     </style>
   </head>
   <body>
@@ -350,7 +355,10 @@ Built for One File Tools.
 
       // Unicode-safe decode
       function base64ToUtf8(str) {
-        return decodeURIComponent(escape(atob(str)));
+        const bytes = Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+        // Text files have no zero bytes and are valid UTF-8
+        if (bytes.includes(0)) throw new TypeError("Binary file");
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       }
 
       // Handle Text -> Base64
@@ -360,6 +368,13 @@ Built for One File Tools.
         isUpdatingText = true;
         try {
           const val = textInput.value;
+          // Keep the uploaded file's Data URI if there is no text to encode
+          if (val === "" && base64Input.value.startsWith("data:")) {
+            textStatus.textContent = "File is already encoded. Type some text to encode it.";
+            isUpdatingText = false;
+            return;
+          }
+          textStatus.textContent = "";
           base64Input.value = val === "" ? "" : utf8ToBase64(val);
           base64Input.classList.remove("error");
           base64Status.textContent = "";
@@ -375,6 +390,7 @@ Built for One File Tools.
         if (isUpdatingText) return;
 
         isUpdatingBase64 = true;
+        textStatus.textContent = "";
         try {
           const val = base64Input.value.trim();
 
@@ -385,7 +401,8 @@ Built for One File Tools.
           } else {
             // Attempt to decode
             // Some base64 contains whitespace or newlines, we can strip them
-            const cleanVal = val.replace(/\s/g, "");
+            // Remove the "data:...;base64," prefix if it is there
+            const cleanVal = val.replace(/^data:[^,]*;base64,/i, "").replace(/\s/g, "");
             textInput.value = base64ToUtf8(cleanVal);
 
             base64Input.classList.remove("error");
@@ -394,7 +411,12 @@ Built for One File Tools.
         } catch (e) {
           // Invalid Base64
           base64Input.classList.add("error");
-          base64Status.textContent = "Invalid Base64 string.";
+          if (e instanceof TypeError) {
+            textInput.value = "";
+            base64Status.textContent = "This is a binary file (like an image or PDF), so it cannot be shown as text.";
+          } else {
+            base64Status.textContent = "Invalid Base64 string.";
+          }
         }
         isUpdatingBase64 = false;
       });
@@ -419,7 +441,8 @@ Built for One File Tools.
           isUpdatingBase64 = false;
 
           isUpdatingText = true;
-          textInput.value = `[File: ${file.name}]\nFile has been encoded to Base64 (Data URI format).`;
+          textInput.value = "";
+          textStatus.textContent = `${file.name} has been encoded to Base64 (Data URI format).`;
           isUpdatingText = false;
         };
 
