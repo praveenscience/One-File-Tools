@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Required Quote Checker</title>
+    <meta name="description" content="Check required quotes in an original and an edited draft, word for word, in this tab. Preview and undo unambiguous missing-word insertions." />
+    <style>
+      /* Paper, ink and proof marks */
+      :root {
+        color-scheme: light dark;
+        --paper: #faf7ef;
+        --sheet: #fffef9;
+        --ink: #23241f;
+        --quiet: #615d53;
+        --rule: #c7bead;
+        --mark: #ac321a;
+        --wash: #fce6d7;
+        --ok: #14624d;
+        --warn: #855711;
+        --pencil: #24668e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #191915;
+          --sheet: #23231e;
+          --ink: #faf3e3;
+          --quiet: #c1bbac;
+          --rule: #635f51;
+          --mark: #ff987a;
+          --wash: #45291f;
+          --ok: #78d4b1;
+          --warn: #f2c079;
+          --pencil: #8cd2fe;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        width: min(1100px, 92%);
+        margin: 0 auto;
+        color: var(--ink);
+        background: var(--paper);
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      .quote,
+      .context {
+        font-family: Georgia, "Times New Roman", serif;
+      }
+      h1 {
+        font-size: clamp(32px, 4vw, 51px);
+        letter-spacing: -0.045em;
+        line-height: 1.07;
+        font-weight: 500;
+      }
+      h2 {
+        font-size: 29px;
+        font-weight: 500;
+        letter-spacing: -0.025em;
+      }
+      header,
+      footer,
+      .tools,
+      .result-head,
+      .label-line,
+      .verdict,
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 28px 0 20px;
+        border-bottom: 3px double var(--ink);
+      }
+      header p {
+        margin-top: 9px;
+        color: var(--quiet);
+      }
+      header svg {
+        color: var(--mark);
+        width: 0.85em;
+        height: 0.73em;
+        margin-right: 0.2em;
+      }
+      footer {
+        margin: 24px 0;
+        border-top: 1px solid var(--rule);
+        padding-top: 15px;
+        font-size: 0.86rem;
+        color: var(--quiet);
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      button {
+        background: transparent;
+        color: inherit;
+        font:
+          600 0.91rem/1.3 system-ui,
+          sans-serif;
+        min-height: 42px;
+        padding: 8px 15px;
+        cursor: pointer;
+        border-radius: 5px;
+        border: 1px solid var(--rule);
+      }
+      button:hover {
+        border-color: var(--mark);
+        color: var(--mark);
+      }
+      .primary {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      .primary:hover {
+        background: var(--mark);
+        color: var(--paper);
+      }
+      :focus-visible {
+        outline: 3px solid var(--pencil);
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none;
+      }
+      /* Copy and checklist */
+      main {
+        display: grid;
+        grid-template-columns: 1.04fr 1fr;
+        gap: 5%;
+        margin-top: 22px;
+      }
+      section {
+        min-width: 0;
+      }
+      .label-line {
+        margin-bottom: 7px;
+        gap: 2px 8px;
+      }
+      label,
+      .verdict strong {
+        font-weight: 650;
+      }
+      label span,
+      .micro {
+        font:
+          600 0.8rem/1.5 ui-monospace,
+          monospace;
+        letter-spacing: 0.03em;
+      }
+      label span {
+        color: var(--mark);
+        margin-right: 0.52em;
+      }
+      small,
+      .micro,
+      .hint,
+      .empty {
+        color: var(--quiet);
+      }
+      textarea {
+        display: block;
+        resize: vertical;
+        width: 100%;
+        min-height: 90px;
+        padding: 12px 14px;
+        border: 1px solid var(--rule);
+        background: var(--sheet);
+        border-radius: 4px;
+        color: var(--ink);
+        font:
+          1rem/1.46 system-ui,
+          sans-serif;
+        margin: 0 0 15px;
+      }
+      textarea::placeholder {
+        color: var(--quiet);
+        opacity: 0.9;
+      }
+      .hint {
+        font-size: 0.865rem;
+        line-height: 1.5;
+      }
+      .hint strong {
+        color: var(--ink);
+      }
+      /* Verdicts and inline insertion proof */
+      .result-head {
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--ink);
+      }
+      #total {
+        font-variant-numeric: tabular-nums;
+        font-size: 0.95rem;
+      }
+      #status {
+        margin-top: 9px;
+        font-size: 0.91rem;
+        overflow-wrap: anywhere;
+      }
+      #status:empty {
+        display: none;
+      }
+      .empty {
+        font-family: Georgia, serif;
+        font-size: 1.1rem;
+        margin: 24px 0;
+      }
+      article {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .verdict {
+        gap: 4px 10px;
+        font-size: 0.92rem;
+      }
+      .pass strong {
+        color: var(--ok);
+      }
+      .missing strong {
+        color: var(--mark);
+      }
+      .source-missing strong {
+        color: var(--warn);
+      }
+      .quote,
+      .context {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.45;
+        font-size: 1.25rem;
+        margin: 6px 0;
+      }
+      article .hint {
+        margin-top: 7px;
+      }
+      article > button {
+        margin-top: 4px;
+        color: var(--mark);
+        border-color: currentColor;
+      }
+      .proof {
+        background: var(--wash);
+        margin: 13px 0 1px;
+        padding: 13px 16px 16px;
+        border-left: 3px solid var(--mark);
+      }
+      .proof .micro {
+        color: var(--mark);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .proof .hint {
+        color: var(--ink);
+      }
+      mark {
+        background: transparent;
+        color: var(--mark);
+        font-weight: bold;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .controls {
+        justify-content: flex-start;
+        margin-top: 12px;
+      }
+      .controls button:not(.primary) {
+        border-color: currentColor;
+      }
+      #rules {
+        margin-top: 15px;
+      }
+      @media (max-width: 800px) {
+        main {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+        header {
+          padding-top: 19px;
+        }
+        .tools {
+          margin-top: 5px;
+        }
+        footer {
+          margin-top: 19px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>
+          <svg aria-hidden="true" viewBox="0 0 44 36" fill="currentColor"><path d="M2 35V21C2 10 8 3 19 1v5c-6 2-9 6-9 12h9v17zm23 0V21C25 10 31 3 42 1v5c-6 2-9 6-9 12h9v17z" /></svg>Required Quote Checker
+        </h1>
+        <p>See which lines survived a rewrite word for word.</p>
+      </div>
+      <div class="tools">
+        <button id="example">Load example</button>
+        <button id="clear">Clear</button>
+      </div>
+    </header>
+    <main>
+      <section aria-label="Copy and checklist">
+        <div class="label-line">
+          <label for="original"><span aria-hidden="true">01</span>Original</label><small>Source text</small>
+        </div>
+        <textarea id="original" dir="auto" rows="3" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Paste the approved version here."></textarea>
+        <div class="label-line">
+          <label for="draft"><span aria-hidden="true">02</span>Edited draft</label><small>Text to check</small>
+        </div>
+        <textarea id="draft" dir="auto" rows="3" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Paste the rewrite here."></textarea>
+        <div class="label-line">
+          <label for="lines"><span aria-hidden="true">03</span>Required quotes</label><small>One per line</small>
+        </div>
+        <textarea id="lines" aria-describedby="literal" dir="auto" rows="3" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Copy the exact lines you need to keep."></textarea>
+        <p class="hint" id="literal"><strong>Literal matching.</strong> Case, punctuation, curly vs. straight quotes and apostrophes, dashes and hyphens all matter. Spaces count, including repeated, outer and nonbreaking spaces. Hard line breaks interrupt a match.</p>
+      </section>
+      <section aria-labelledby="heading">
+        <div class="result-head">
+          <h2 id="heading" tabindex="-1">Proof marks</h2>
+          <span id="total" role="status"></span>
+          <button id="undo" hidden>Undo</button>
+        </div>
+        <p id="status" role="status"></p>
+        <div id="results"></div>
+        <p class="hint" id="rules">One exact occurrence anywhere in each text is enough. Overlapping quotes count separately. Blank lines and duplicate requirements are skipped. A suggestion requires one missing internal word with single regular spaces on both sides and only one possible location.</p>
+      </section>
+    </main>
+    <footer><span>Checked as you type. This tool never uploads or saves your text.</span><a href="https://github.com/praveenscience/One-File-Tools" rel="noreferrer">One File Tools on GitHub</a></footer>
+    <script>
+      "use strict";
+      // A count of two means "at least twice". Start one character later to include overlaps.
+      function countIn(text, quote) {
+        const first = text.indexOf(quote);
+        if (first < 0) return 0;
+        return text.indexOf(quote, first + 1) < 0 ? 1 : 2;
+      }
+
+      function findInsertion(quote, draft) {
+        let found = null;
+        // Try exactly one internal word with ordinary single spaces on both sides.
+        // JS string indices and textarea selections both use UTF-16 offsets.
+        for (const match of quote.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)) {
+          const start = match.index;
+          const end = start + match[0].length;
+          if (quote[start - 1] !== " " || quote[end] !== " ") continue;
+          if (start < 2 || end + 1 >= quote.length || /\s/.test(quote[start - 2] + quote[end + 1])) continue;
+
+          const shorter = quote.slice(0, start) + quote.slice(end + 1);
+          const position = draft.indexOf(shorter);
+          if (position < 0) continue;
+          // Even if the missing words are identical, two possible edits are ambiguous.
+          if (found || draft.indexOf(shorter, position + 1) !== -1) return null;
+          found = { at: position + start, insert: quote.slice(start, end + 1) };
+        }
+        return found;
+      }
+
+      function withInsertion(draft, fix) {
+        return draft.slice(0, fix.at) + fix.insert + draft.slice(fix.at);
+      }
+
+      function review(original, draft, lines) {
+        const unique = new Set();
+        const rows = [];
+        let blank = 0;
+        let duplicates = 0;
+        for (const text of lines === "" ? [] : lines.split(/\r\n?|\n/)) {
+          if (!text.trim()) {
+            blank++;
+            continue;
+          }
+          if (unique.has(text)) {
+            duplicates++;
+            continue;
+          }
+          unique.add(text);
+          const sourceCount = countIn(original, text);
+          const draftCount = countIn(draft, text);
+          const status = !sourceCount ? "source-missing" : draftCount ? "pass" : "missing";
+          rows.push({ text, status, sourceCount, draftCount, fix: null });
+        }
+
+        // Protect existing passes, including ones that overlap the insertion point.
+        const passed = rows.filter((row) => row.status === "pass");
+        for (const row of rows) {
+          if (row.status !== "missing") continue;
+          const fix = findInsertion(row.text, draft);
+          if (!fix) continue;
+          const revised = withInsertion(draft, fix);
+          if (passed.every((other) => revised.includes(other.text))) row.fix = fix;
+        }
+        return { rows, blank, duplicates };
+      }
+
+      const byId = (id) => document.getElementById(id);
+      const original = byId("original");
+      const draft = byId("draft");
+      const lines = byId("lines");
+      const total = byId("total");
+      const statusLine = byId("status");
+      const results = byId("results");
+      const undo = byId("undo");
+      let previous = null;
+
+      function element(tag, text, className) {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function button(label, action, style) {
+        const node = element("button", label, style);
+        node.addEventListener("click", action);
+        return node;
+      }
+
+      function snapshot() {
+        return [original.value, draft.value, lines.value];
+      }
+
+      function unchanged(values) {
+        return snapshot().every((value, index) => value === values[index]);
+      }
+
+      function resetReview(message = "") {
+        previous = null;
+        render(message);
+      }
+
+      // The preview is local to a row. Applying a change rebuilds the entire checklist.
+      function preview(article, trigger, row) {
+        const before = snapshot();
+        const { at, insert } = row.fix;
+        const proof = element("div", "", "proof");
+        const context = element("p", "", "context");
+        context.dir = "auto";
+        const left = Array.from(draft.value.slice(0, at));
+        const right = Array.from(draft.value.slice(at));
+        context.append((left.length > 50 ? "…" : "") + left.slice(-50).join(""), element("mark", insert.slice(0, -1) + "␣"), " " + right.slice(0, 50).join("") + (right.length > 50 ? "…" : ""));
+        function cancel() {
+          proof.remove();
+          trigger.hidden = false;
+          trigger.focus();
+        }
+        function apply() {
+          if (!proof.isConnected || !unchanged(before)) {
+            resetReview("The text changed. Review the updated quotes.");
+            return;
+          }
+          draft.value = withInsertion(draft.value, row.fix);
+          previous = { draft: before[1], after: snapshot() };
+          render("Inserted “" + insert.slice(0, -1) + "” and a space. Quotes rechecked.");
+          undo.focus();
+        }
+        const controls = element("div", "", "controls");
+        const accept = button("Insert", apply, "primary");
+        controls.append(accept, button("Cancel", cancel));
+        proof.append(element("div", "Proposed draft", "micro"), context, element("p", "␣ means one regular space. You can undo until the next edit.", "hint"), controls);
+        proof.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") cancel();
+        });
+        trigger.hidden = true;
+        article.append(proof);
+        accept.focus();
+      }
+
+      function occurrence(count) {
+        return count === 2 ? "2+" : String(count);
+      }
+
+      function verdict(row) {
+        const labels = { pass: "✓ Exact", missing: "Missing in draft", "source-missing": "Not in original" };
+        const article = element("article", "", row.status);
+        const head = element("div", "", "verdict");
+        head.append(element("strong", labels[row.status]), element("span", "Original " + occurrence(row.sourceCount) + " · Draft " + occurrence(row.draftCount), "micro"));
+        const quote = element("p", row.text, "quote");
+        quote.dir = "auto";
+        article.append(head, quote);
+        if (row.fix && draft.value.length + row.fix.insert.length <= 50000) {
+          const trigger = button("Preview insertion", () => preview(article, trigger, row));
+          article.append(trigger);
+        } else if (row.fix) {
+          article.append(element("p", "An insertion would exceed the draft limit. Check a shorter excerpt.", "hint"));
+        } else if (row.status === "missing") {
+          article.append(element("p", "Review manually. No single safe location for a missing word.", "hint"));
+        } else if (row.status === "source-missing") {
+          article.append(element("p", "Verify the wording against the original first.", "hint"));
+        }
+        return article;
+      }
+
+      function render(message = "") {
+        results.replaceChildren();
+        undo.hidden = !previous;
+        total.textContent = "";
+        statusLine.textContent = message;
+        if (original.value.length > 50000 || draft.value.length > 50000 || lines.value.length > 5000 || lines.value.split("\n").length > 100) {
+          statusLine.textContent = "Check paused. Limit each text to 50,000 characters and the checklist to 5,000 characters across 100 lines (UTF-16 units).";
+          return;
+        }
+        const { rows, blank, duplicates } = review(...snapshot());
+        if (blank || duplicates) {
+          statusLine.textContent += (message ? " " : "") + "Blank lines skipped " + blank + " · Duplicates skipped " + duplicates;
+        }
+        if (!rows.length) {
+          results.append(element("p", "Add a required quote to start, or load the example to see how a missing word changes a promise.", "empty"));
+          return;
+        }
+        const passes = rows.filter((row) => row.status === "pass").length;
+        total.textContent = passes + " of " + rows.length + " exact";
+        for (const row of rows) results.append(verdict(row));
+      }
+
+      undo.addEventListener("click", () => {
+        if (!previous || !unchanged(previous.after)) {
+          resetReview("Text changed. Kept the current draft.");
+          return;
+        }
+        draft.value = previous.draft;
+        resetReview("Insertion undone. Quotes rechecked.");
+        draft.focus();
+      });
+
+      function replaceInputs(values, question) {
+        if (snapshot().some(Boolean) && !window.confirm(question)) return;
+        [original.value, draft.value, lines.value] = values;
+        resetReview();
+        if (values[0]) byId("heading").focus();
+        else original.focus();
+      }
+
+      byId("example").addEventListener("click", () => {
+        replaceInputs(["Introducing offline export. The export runs only on this device. Your files stay private.", "Save a local copy in one click. The export runs on this device. Your files stay private.", "The export runs only on this device.\nYour files stay private."], "Replace your text with the example?");
+      });
+
+      byId("clear").addEventListener("click", () => replaceInputs(["", "", ""], "Clear all three fields?"));
+      for (const field of [original, draft, lines]) field.addEventListener("input", () => resetReview());
+      window.addEventListener("pageshow", () => resetReview());
+      render();
+    </script>
+  </body>
+</html>
