@@ -170,51 +170,52 @@ Every tool in this collection is a standalone `.html` file containing all the HT
 | 141 | [Regex Playground](tools/regex-playground.html) | Developer Utilities | Test regular expressions against custom text with live highlighting and replacement. | [Try it](https://one-file-tools.pages.dev/tools/regex-playground) |
 | 142 | [RegEx Railroad Diagram & Explainer](tools/regex-railroad-diagram.html) | Developer Utilities | Visual syntax flowchart generator and plain-English explainer for Regular Expressions. | [Try it](https://one-file-tools.pages.dev/tools/regex-railroad-diagram) |
 | 143 | [Regexa — Pattern Workbench](tools/regex-tester.html) | Developer Utilities | A polished regex testing workbench with live matching, flag toggles, and match group inspection. | [Try it](https://one-file-tools.pages.dev/tools/regex-tester) |
-| 144 | [Responsive Breakpoint Tester](tools/responsive-breakpoint-tester.html) | Web & SEO | Test responsive layouts instantly via URL or raw HTML sandbox with intelligent scaling. | [Try it](https://one-file-tools.pages.dev/tools/responsive-breakpoint-tester) |
-| 145 | [Responsive Image Simulator](tools/responsive-image-simulator.html) | Image Tools | Preview a srcset/sizes image at common device breakpoints and see which source the browser selects. | [Try it](https://one-file-tools.pages.dev/tools/responsive-image-simulator) |
-| 146 | [Robots.txt Generator](tools/robots-txt-generator.html) | Web & SEO | Visually build, manage, and export standard-compliant robots.txt files with live syntax highlighting. | [Try it](https://one-file-tools.pages.dev/tools/robots-txt-generator) |
-| 147 | [Screen Resolution Tester](tools/screen-resolution-tester.html) | Browser & Network | Test your website at different screen resolutions. | [Try it](https://one-file-tools.pages.dev/tools/screen-resolution-tester) |
-| 148 | [Scroll Driven Animation Timeline Builder](tools/scroll-driven-animation-builder.html) | CSS Tools | A visual editor to generate pure CSS scroll-driven animations using animation-timeline: scroll() and view(). | [Try it](https://one-file-tools.pages.dev/tools/scroll-driven-animation-builder) |
-| 149 | [Security Header Coach](tools/security-header-coach.html) | Web & SEO | Build/validate recommended security headers (especially CSP) with rule explanations and safe templates. | [Try it](https://one-file-tools.pages.dev/tools/security-header-coach) |
-| 150 | [Sitemap Generator](tools/sitemap-generator.html) | Web & SEO | A standalone Sitemap Generator that helps users create valid XML sitemaps for websites entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator) |
-| 151 | [Sitemap Generator](tools/sitemap-generator-new.html) | Web & SEO | Generate valid XML sitemaps instantly. Offline, fast, and secure. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator-new) |
-| 152 | [Slug Generator](tools/slug-generator.html) | Web & SEO | Convert any text into a clean, SEO-friendly URL slug with customizable formatting. | [Try it](https://one-file-tools.pages.dev/tools/slug-generator) |
-| 153 | [Source Map Explorer](tools/source-map-explorer.html) | Developer Utilities | A serverless bundle size analyzer that decodes raw source maps and VLQ data to map byte weights to original source files. | [Try it](https://one-file-tools.pages.dev/tools/source-map-explorer) |
-| 154 | [Sprite Sheet Packer & CSS/SVG Symbol Generator](tools/sprite-sheet-packer.html) | Image Tools | A professional browser-based asset pipeline tool featuring genuine bin-packing algorithms, interactive previews, and multi-format CSS/SVG exports. | [Try it](https://one-file-tools.pages.dev/tools/sprite-sheet-packer) |
-| 155 | [SQL to MongoDB Translator](tools/sql-to-mongodb-translator.html) | Developer Utilities | Translate standard SQL queries instantly into MongoDB Aggregation Pipeline JSON arrays. | [Try it](https://one-file-tools.pages.dev/tools/sql-to-mongodb-translator) |
-| 156 | [SQLite File Browser & Query Runner](tools/sqlite-file-browser.html) | Developer Utilities | A serverless, WASM-powered SQLite database browser. Drag in a .sqlite file to browse tables, run real SQL queries, and export results entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sqlite-file-browser) |
-| 157 | [SVG Optimizer](tools/svg-optimizer.html) | Image Tools | Compress and optimize raw SVG code by removing unnecessary metadata, empty tags, and comments. | [Try it](https://one-file-tools.pages.dev/tools/svg-optimizer) |
-| 158 | [SVG Path Visualizer & Curve Editor](tools/svg-path-editor.html) | Image Tools | Interactive vector canvas editor to manipulate SVG path commands, Bezier curves, and export clean SVG code. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-editor) |
-| 159 | [SVG Path Visualizer & Optimizer](tools/svg-path-visualizer.html) | Image Tools | Production-ready SVG path optimizer and minifier to compress path strings, configure decimal precision, apply geometric transforms, and inspect Bezier geometry with live byte-savings metrics. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-visualizer) |
-| 160 | [SVG Previewer](tools/svg-previewer.html) | Image Tools | Paste raw SVG markup and preview it instantly, with validation and quick export options. | [Try it](https://one-file-tools.pages.dev/tools/svg-previewer) |
-| 161 | [Tailwind → Vanilla CSS Converter](tools/tailwind-vanilla-css-converter.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter) |
-| 162 | [Tailwind Color Finder](tools/tailwind-color-finder.html) | Color Tools | Find the closest matching Tailwind CSS color and shade for any HEX, RGB, or HSL input. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-color-finder) |
-| 163 | [Tailwind to Vanilla CSS Converter](tools/tailwind-vanilla-css-converter-new.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter-new) |
-| 164 | [Target Grade Forecaster](tools/target-grade-forecaster.html) | Developer Utilities | Calculate your current average and find out exactly what you need on the final. | [Try it](https://one-file-tools.pages.dev/tools/target-grade-forecaster) |
-| 165 | [Text Diff Viewer](tools/text-diff-viewer.html) | Text & Content | Compare two blocks of text and see line-level and word-level differences, side-by-side or unified. | [Try it](https://one-file-tools.pages.dev/tools/text-diff-viewer) |
-| 166 | [TF-IDF Search Engine](tools/tfidf-search-engine.html) | Developer Utilities | A client-side search index that ranks documents by TF-IDF relevance, with full scoring breakdown shown. | [Try it](https://one-file-tools.pages.dev/tools/tfidf-search-engine) |
-| 167 | [Timestamp Converter](tools/timestamp-converter.html) | Developer Utilities | Convert Unix timestamps to human-readable dates and back, with local time, UTC, and relative time. | [Try it](https://one-file-tools.pages.dev/tools/timestamp-converter) |
-| 168 | [Twitter / X Card Preview](tools/twitter-x-card-preview.html) | Web & SEO | Preview how Twitter/X cards appear with live updates for Summary and Summary Large Image layouts. | [Try it](https://one-file-tools.pages.dev/tools/twitter-x-card-preview) |
-| 169 | [Unicode Inspector](tools/unicode-inspector.html) | Text & Content | Inspect every character's Unicode code point, UTF-8/UTF-16 bytes, category, and escape sequences. | [Try it](https://one-file-tools.pages.dev/tools/unicode-inspector) |
-| 170 | [URL Encoder / Decoder](tools/url-encoder-decoder.html) | JSON & API | Encode and decode URLs or percent-encoded strings instantly using native browser APIs. | [Try it](https://one-file-tools.pages.dev/tools/url-encoder-decoder) |
-| 171 | [User Agent Parser](tools/user-agent-parser.html) | Browser & Network | Parse any User-Agent string into a readable breakdown of browser, engine, OS, device, and CPU architecture. | [Try it](https://one-file-tools.pages.dev/tools/user-agent-parser) |
-| 172 | [UUID Generator](tools/uuid-generator.html) | Developer Utilities | Generate random v4 UUIDs instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/uuid-generator) |
-| 173 | [Viewport / Screen Info](tools/viewport-screen-info.html) | Browser & Network | Live browser, screen, and viewport details — resize or rotate to see them update in real time. | [Try it](https://one-file-tools.pages.dev/tools/viewport-screen-info) |
-| 174 | [Visual Turing Machine](tools/visual-turing-machine.html) | Developer Utilities | A compiler and visual simulator engine for Turing Machine rules (State / Read / Write / Move / Next). | [Try it](https://one-file-tools.pages.dev/tools/visual-turing-machine) |
-| 175 | [Web Vitals Jank Profiler](tools/web-vitals-jank-profiler.html) | Developer Utilities | A live performance diagnostics environment that uses PerformanceObserver to capture, visualize, and debug INP, LCP, and CLS events in real time. | [Try it](https://one-file-tools.pages.dev/tools/web-vitals-jank-profiler) |
-| 176 | [WebAssembly (Wasm) Binary Inspector & WAT Decoder Studio](tools/wasm-inspector-studio.html) | Developer Utilities | WebAssembly binary section table inspector, WAT bytecode disassembler, and live function execution sandbox. | [Try it](https://one-file-tools.pages.dev/tools/wasm-inspector-studio) |
-| 177 | [Webhook Signature Signer & Verifier](tools/webhook-signature-verifier.html) | Developer Utilities | Sign and verify HMAC webhook signatures for GitHub, Stripe, Slack, Shopify, Twilio or custom schemes. | [Try it](https://one-file-tools.pages.dev/tools/webhook-signature-verifier) |
-| 178 | [WebRTC P2P Signal & Data Channel Testing Studio](tools/webrtc-testing-studio.html) | Browser & Network | Interactive WebRTC playground to test peer connections, SDP offers/answers, ICE candidates, and DataChannel messaging. | [Try it](https://one-file-tools.pages.dev/tools/webrtc-testing-studio) |
-| 179 | [WebSocket & SSE Sandbox Client](tools/websocket-sse-sandbox.html) | Browser & Network | A developer client to connect to, inspect, send messages to, and debug WebSocket connections and Server-Sent Events (SSE) streams in real time. | [Try it](https://one-file-tools.pages.dev/tools/websocket-sse-sandbox) |
-| 180 | [Word / Character Counter](tools/word-character-counter.html) | Text & Content | Real-time word, character, and sentence counter for text of any length. | [Try it](https://one-file-tools.pages.dev/tools/word-character-counter) |
-| 181 | [XPath Tester](tools/xpath-tester.html) | Developer Utilities | Test XPath expressions against XML documents instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/xpath-tester) |
-| 182 | [YAML / JSON Converter](tools/yaml-json-converter.html) | JSON & API | Convert between YAML and JSON in either direction, with validation and pretty-printed output. | [Try it](https://one-file-tools.pages.dev/tools/yaml-json-converter) |
+| 144 | [Required Quote Checker](tools/required-quote-checker.html) | Text & Content | Check which required quotes survived a rewrite and preview a missing word in context. | [Try it](https://one-file-tools.pages.dev/tools/required-quote-checker) |
+| 145 | [Responsive Breakpoint Tester](tools/responsive-breakpoint-tester.html) | Web & SEO | Test responsive layouts instantly via URL or raw HTML sandbox with intelligent scaling. | [Try it](https://one-file-tools.pages.dev/tools/responsive-breakpoint-tester) |
+| 146 | [Responsive Image Simulator](tools/responsive-image-simulator.html) | Image Tools | Preview a srcset/sizes image at common device breakpoints and see which source the browser selects. | [Try it](https://one-file-tools.pages.dev/tools/responsive-image-simulator) |
+| 147 | [Robots.txt Generator](tools/robots-txt-generator.html) | Web & SEO | Visually build, manage, and export standard-compliant robots.txt files with live syntax highlighting. | [Try it](https://one-file-tools.pages.dev/tools/robots-txt-generator) |
+| 148 | [Screen Resolution Tester](tools/screen-resolution-tester.html) | Browser & Network | Test your website at different screen resolutions. | [Try it](https://one-file-tools.pages.dev/tools/screen-resolution-tester) |
+| 149 | [Scroll Driven Animation Timeline Builder](tools/scroll-driven-animation-builder.html) | CSS Tools | A visual editor to generate pure CSS scroll-driven animations using animation-timeline: scroll() and view(). | [Try it](https://one-file-tools.pages.dev/tools/scroll-driven-animation-builder) |
+| 150 | [Security Header Coach](tools/security-header-coach.html) | Web & SEO | Build/validate recommended security headers (especially CSP) with rule explanations and safe templates. | [Try it](https://one-file-tools.pages.dev/tools/security-header-coach) |
+| 151 | [Sitemap Generator](tools/sitemap-generator.html) | Web & SEO | A standalone Sitemap Generator that helps users create valid XML sitemaps for websites entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator) |
+| 152 | [Sitemap Generator](tools/sitemap-generator-new.html) | Web & SEO | Generate valid XML sitemaps instantly. Offline, fast, and secure. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator-new) |
+| 153 | [Slug Generator](tools/slug-generator.html) | Web & SEO | Convert any text into a clean, SEO-friendly URL slug with customizable formatting. | [Try it](https://one-file-tools.pages.dev/tools/slug-generator) |
+| 154 | [Source Map Explorer](tools/source-map-explorer.html) | Developer Utilities | A serverless bundle size analyzer that decodes raw source maps and VLQ data to map byte weights to original source files. | [Try it](https://one-file-tools.pages.dev/tools/source-map-explorer) |
+| 155 | [Sprite Sheet Packer & CSS/SVG Symbol Generator](tools/sprite-sheet-packer.html) | Image Tools | A professional browser-based asset pipeline tool featuring genuine bin-packing algorithms, interactive previews, and multi-format CSS/SVG exports. | [Try it](https://one-file-tools.pages.dev/tools/sprite-sheet-packer) |
+| 156 | [SQL to MongoDB Translator](tools/sql-to-mongodb-translator.html) | Developer Utilities | Translate standard SQL queries instantly into MongoDB Aggregation Pipeline JSON arrays. | [Try it](https://one-file-tools.pages.dev/tools/sql-to-mongodb-translator) |
+| 157 | [SQLite File Browser & Query Runner](tools/sqlite-file-browser.html) | Developer Utilities | A serverless, WASM-powered SQLite database browser. Drag in a .sqlite file to browse tables, run real SQL queries, and export results entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sqlite-file-browser) |
+| 158 | [SVG Optimizer](tools/svg-optimizer.html) | Image Tools | Compress and optimize raw SVG code by removing unnecessary metadata, empty tags, and comments. | [Try it](https://one-file-tools.pages.dev/tools/svg-optimizer) |
+| 159 | [SVG Path Visualizer & Curve Editor](tools/svg-path-editor.html) | Image Tools | Interactive vector canvas editor to manipulate SVG path commands, Bezier curves, and export clean SVG code. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-editor) |
+| 160 | [SVG Path Visualizer & Optimizer](tools/svg-path-visualizer.html) | Image Tools | Production-ready SVG path optimizer and minifier to compress path strings, configure decimal precision, apply geometric transforms, and inspect Bezier geometry with live byte-savings metrics. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-visualizer) |
+| 161 | [SVG Previewer](tools/svg-previewer.html) | Image Tools | Paste raw SVG markup and preview it instantly, with validation and quick export options. | [Try it](https://one-file-tools.pages.dev/tools/svg-previewer) |
+| 162 | [Tailwind → Vanilla CSS Converter](tools/tailwind-vanilla-css-converter.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter) |
+| 163 | [Tailwind Color Finder](tools/tailwind-color-finder.html) | Color Tools | Find the closest matching Tailwind CSS color and shade for any HEX, RGB, or HSL input. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-color-finder) |
+| 164 | [Tailwind to Vanilla CSS Converter](tools/tailwind-vanilla-css-converter-new.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter-new) |
+| 165 | [Target Grade Forecaster](tools/target-grade-forecaster.html) | Developer Utilities | Calculate your current average and find out exactly what you need on the final. | [Try it](https://one-file-tools.pages.dev/tools/target-grade-forecaster) |
+| 166 | [Text Diff Viewer](tools/text-diff-viewer.html) | Text & Content | Compare two blocks of text and see line-level and word-level differences, side-by-side or unified. | [Try it](https://one-file-tools.pages.dev/tools/text-diff-viewer) |
+| 167 | [TF-IDF Search Engine](tools/tfidf-search-engine.html) | Developer Utilities | A client-side search index that ranks documents by TF-IDF relevance, with full scoring breakdown shown. | [Try it](https://one-file-tools.pages.dev/tools/tfidf-search-engine) |
+| 168 | [Timestamp Converter](tools/timestamp-converter.html) | Developer Utilities | Convert Unix timestamps to human-readable dates and back, with local time, UTC, and relative time. | [Try it](https://one-file-tools.pages.dev/tools/timestamp-converter) |
+| 169 | [Twitter / X Card Preview](tools/twitter-x-card-preview.html) | Web & SEO | Preview how Twitter/X cards appear with live updates for Summary and Summary Large Image layouts. | [Try it](https://one-file-tools.pages.dev/tools/twitter-x-card-preview) |
+| 170 | [Unicode Inspector](tools/unicode-inspector.html) | Text & Content | Inspect every character's Unicode code point, UTF-8/UTF-16 bytes, category, and escape sequences. | [Try it](https://one-file-tools.pages.dev/tools/unicode-inspector) |
+| 171 | [URL Encoder / Decoder](tools/url-encoder-decoder.html) | JSON & API | Encode and decode URLs or percent-encoded strings instantly using native browser APIs. | [Try it](https://one-file-tools.pages.dev/tools/url-encoder-decoder) |
+| 172 | [User Agent Parser](tools/user-agent-parser.html) | Browser & Network | Parse any User-Agent string into a readable breakdown of browser, engine, OS, device, and CPU architecture. | [Try it](https://one-file-tools.pages.dev/tools/user-agent-parser) |
+| 173 | [UUID Generator](tools/uuid-generator.html) | Developer Utilities | Generate random v4 UUIDs instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/uuid-generator) |
+| 174 | [Viewport / Screen Info](tools/viewport-screen-info.html) | Browser & Network | Live browser, screen, and viewport details — resize or rotate to see them update in real time. | [Try it](https://one-file-tools.pages.dev/tools/viewport-screen-info) |
+| 175 | [Visual Turing Machine](tools/visual-turing-machine.html) | Developer Utilities | A compiler and visual simulator engine for Turing Machine rules (State / Read / Write / Move / Next). | [Try it](https://one-file-tools.pages.dev/tools/visual-turing-machine) |
+| 176 | [Web Vitals Jank Profiler](tools/web-vitals-jank-profiler.html) | Developer Utilities | A live performance diagnostics environment that uses PerformanceObserver to capture, visualize, and debug INP, LCP, and CLS events in real time. | [Try it](https://one-file-tools.pages.dev/tools/web-vitals-jank-profiler) |
+| 177 | [WebAssembly (Wasm) Binary Inspector & WAT Decoder Studio](tools/wasm-inspector-studio.html) | Developer Utilities | WebAssembly binary section table inspector, WAT bytecode disassembler, and live function execution sandbox. | [Try it](https://one-file-tools.pages.dev/tools/wasm-inspector-studio) |
+| 178 | [Webhook Signature Signer & Verifier](tools/webhook-signature-verifier.html) | Developer Utilities | Sign and verify HMAC webhook signatures for GitHub, Stripe, Slack, Shopify, Twilio or custom schemes. | [Try it](https://one-file-tools.pages.dev/tools/webhook-signature-verifier) |
+| 179 | [WebRTC P2P Signal & Data Channel Testing Studio](tools/webrtc-testing-studio.html) | Browser & Network | Interactive WebRTC playground to test peer connections, SDP offers/answers, ICE candidates, and DataChannel messaging. | [Try it](https://one-file-tools.pages.dev/tools/webrtc-testing-studio) |
+| 180 | [WebSocket & SSE Sandbox Client](tools/websocket-sse-sandbox.html) | Browser & Network | A developer client to connect to, inspect, send messages to, and debug WebSocket connections and Server-Sent Events (SSE) streams in real time. | [Try it](https://one-file-tools.pages.dev/tools/websocket-sse-sandbox) |
+| 181 | [Word / Character Counter](tools/word-character-counter.html) | Text & Content | Real-time word, character, and sentence counter for text of any length. | [Try it](https://one-file-tools.pages.dev/tools/word-character-counter) |
+| 182 | [XPath Tester](tools/xpath-tester.html) | Developer Utilities | Test XPath expressions against XML documents instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/xpath-tester) |
+| 183 | [YAML / JSON Converter](tools/yaml-json-converter.html) | JSON & API | Convert between YAML and JSON in either direction, with validation and pretty-printed output. | [Try it](https://one-file-tools.pages.dev/tools/yaml-json-converter) |
 
 > **Want to see your tool here?** Use the [Contribution Wizard](https://one-file-tools.pages.dev/new) for a guided walkthrough, or check the [Contributing Guide](Contributing.md) and pick an idea from the [Ideas Board](#ideas-board).
 
 ## Ideas Board
 
-Below is a curated list of tool ideas waiting to be built. Each idea is a potential contribution. If you're participating in **SSoC** or just want to contribute, pick one and start building!
+Below is a curated list of tool ideas waiting to be built. Each idea is a potential contribution. If you're participating in **SWoC27** or just want to contribute, pick one and start building!
 
 ### Web & SEO
 
@@ -538,31 +539,33 @@ One-File-Tools/
 | **Self-contained**    | Single HTML file with everything it needs. CDN for assets, no server-side code.              |
 | **Mobile ready**      | Responsive design on every tool.                                                            |
 
-## SSoC (Social Summer of Code)
+## SWoC27 (Social Winter of Code)
 
-This repository is a proud participant in **[Social Summer of Code (SSoC)](https://portal.socialsummerofcode.com/)**, an Open Source programme that helps students and beginners contribute to real-world projects.
+This repository is participating in **SWoC27 (Social Winter of Code, Season 7)**, an Open Source programme that helps students and beginners contribute to real-world projects. It previously took part in **SSoC26** (Social Summer of Code).
 
-### How SSoC works here
+### How SWoC27 works here
 
-1. Browse the [Ideas Board](#ideas-board) or the [Issues](https://github.com/praveenscience/One-File-Tools/issues) tab
-2. Pick an issue labeled `Easy` or `Medium`
-3. Comment on the issue to get assigned
-4. Use the [Contribution Wizard](https://one-file-tools.pages.dev/new) or follow the [Contributing Guide](Contributing.md) to submit your PR
-5. Get your PR reviewed, merged, and earn your contribution points
+1. Browse the [Issues](https://github.com/praveenscience/One-File-Tools/issues?q=is%3Aissue+is%3Aopen+label%3ASWoC27) labeled `SWoC27`, or the [Ideas Board](#ideas-board)
+2. Pick an unassigned issue and comment with a short plan to get assigned. Don't start before you're assigned
+3. Use the [Contribution Wizard](https://one-file-tools.pages.dev/new) or follow the [Contributing Guide](Contributing.md) to submit your PR
+4. Get your PR reviewed. PRs can be opened and reviewed now, and are merged on or after **1 January 2027**, when the SWoC27 coding period starts
 
 ### Contribution labels
 
-| Label    | Points | What it means                                                                          |
-| -------- | ------ | -------------------------------------------------------------------------------------- |
-| `Easy`   | 20     | Straightforward tool: single feature, minimal logic / Enhancement of an existing tool. |
-| `Medium` | 30     | More complex tool: multiple features, interactive UI.                                  |
+Every programme issue and PR carries the base label `SWoC27`, plus one difficulty label:
+
+| Label    | What it means                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| `SWoC27` | Part of Social Winter of Code, Season 7.                                                               |
+| `Easy`   | Straightforward: a single feature, a bug fix, or an enhancement of an existing tool.                   |
+| `Medium` | More complex: multiple features, an interactive UI, or a quiz/quest with several levels.               |
+| `Hard`   | Ambitious: games and quests built with libraries like Phaser or Three.js, with in-depth puzzle logic.  |
 
 > Difficulty is based on learning value and implementation complexity.
 >
 > - **Easy**: Simple tools that help contributors learn concepts in the simplest possible way.
 > - **Medium**: Tools that provide a strong learning experience while remaining approachable and understandable.
->
-> There are currently **no Hard labels** in this project. The one-file-tool philosophy keeps contributions focused, self-contained, and beginner-friendly.
+> - **Hard**: High-quality games and quests that are still a single self-contained file, but need careful design, testing and polish.
 >
 > Contributors are encouraged to create polished user interfaces, thoughtful features, and strong learning experiences while keeping implementations simple and avoiding unnecessary complexity.
 >
@@ -573,6 +576,7 @@ This repository is a proud participant in **[Social Summer of Code (SSoC)](https
 - **New Tool** — Build a tool from the Ideas Board or propose your own (Mostly `Easy`, some `Medium`).
 - **Enhancement** — Improve an existing tool (better UI, new feature, accessibility fix, dark mode, responsiveness) (Mostly `Easy`).
 - **Bug Fix** — Fix a broken tool (Mostly `Easy`).
+- **Quest / Game** — Build an interactive learning quest from the open issues (`Medium` or `Hard`).
 - **Documentation** — Improve README, CONTRIBUTING, or add inline code comments (only `Easy`).
 
 ## Deployment
