@@ -652,7 +652,7 @@ Welcome to **Social Winter of Code, Season 7**! Here’s what you need to know:
 
 ### SWoC27 ground rules
 
-- **One issue at a time:** Complete your current task before picking up another.
+- **Multiple issues are fine:** You can work on more than one assigned issue. If one goes quiet for a while, you'll get a friendly nudge on the issue. If there's still no update after that, it may be reassigned.
 - **Claim before you code:** Always get assigned first.
 - **Original work only:** AI-generated tools without understanding will be rejected. You should be able to explain every line of your code.
 - **No spam PRs:** Low-effort PRs (renaming variables, adding unnecessary comments, trivial whitespace changes) will be closed and may result in being blocked.
