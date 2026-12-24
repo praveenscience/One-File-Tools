@@ -171,6 +171,11 @@
         color: var(--accent-secondary);
       }
 
+      #errorMessage:not(:empty) {
+        padding: 0.75rem 1rem;
+        font-weight: 600;
+      }
+
       textarea {
         width: 100%;
         height: 380px;
@@ -200,6 +205,7 @@
         margin-bottom: 1rem;
         color: var(--text-main);
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
       }
 
@@ -218,6 +224,7 @@
         text-align: center;
         font-family: monospace;
         min-width: 60px;
+        max-width: 100%;
       }
 
       .bit-block .char {
@@ -275,6 +282,7 @@
         <div class="editor-container">
           <div id="labelInput" class="editor-header">📦 Input Source Plain Text</div>
           <textarea id="sourceInput" placeholder="Type or paste your data text characters here..."></textarea>
+          <div id="errorMessage" role="alert"></div>
         </div>
         <div class="editor-container">
           <div class="editor-header">
@@ -286,7 +294,7 @@
       </div>
 
       <div class="analysis-panel">
-        <h3 id="analysisHeader">🔍 Dynamic Byte Visualization Map <span id="charCount" style="font-size: 0.85rem; color: var(--text-muted)">0 Characters parsed</span></h3>
+        <h3 id="analysisHeader">🔍 Dynamic Byte Visualization Map <span id="charCount" style="font-size: 0.85rem; color: var(--text-muted)">0 characters · 0 bytes</span></h3>
         <div id="bitGrid" class="bit-grid">
           <div style="color: var(--text-muted); font-size: 0.9rem; font-style: italic">Enter text data layout matrix to inspect individual byte blocks...</div>
         </div>
@@ -310,91 +318,76 @@
       const copyBtn = document.getElementById("copyBtn");
       const bitGrid = document.getElementById("bitGrid");
       const charCount = document.getElementById("charCount");
+      const errorMessage = document.getElementById("errorMessage");
+
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
       let currentMode = "encode"; // 'encode' | 'decode'
 
-      // Core Text-To-Binary Conversion Logic
-      function convertTextToBinary(text) {
-        let binaryOutput = [];
+      function renderConversion(text, error = "") {
+        const binaryGroups = [];
+        let byteCount = 0;
         let visualMapHtml = "";
 
-        for (let i = 0; i < text.length; i++) {
-          const charCode = text.charCodeAt(i);
-          // Convert to binary string representation and pad to full 8-bit octet length
-          const binaryByte = charCode.toString(2).padStart(8, "0");
-          binaryOutput.push(binaryByte);
+        for (const char of text) {
+          const bytes = encoder.encode(char);
+          const binary = Array.from(bytes, (byte) => byte.toString(2).padStart(8, "0")).join(" ");
+          binaryGroups.push(binary);
+          byteCount += bytes.length;
 
-          // Escape space characters visuals and HTML-escape for safe display
-          const printChar = text[i] === " " ? "␣" : text[i] === "\n" ? "↵" : text[i].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+          // Show whitespace markers and escape HTML in the character label.
+          const printChar = char === "\uFEFF" && binaryGroups.length === 1 ? "BOM" : char === " " ? "␣" : char === "\n" ? "↵" : char.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
           visualMapHtml += `
                     <div class="bit-block">
                         <span class="char">${printChar}</span>
-                        <span class="binary">${binaryByte}</span>
+                        <span class="binary">${binary}</span>
                     </div>
                 `;
         }
 
-        targetOutput.value = binaryOutput.join(" ");
-        bitGrid.innerHTML = visualMapHtml || '<div style="color: var(--text-muted); font-size: 0.9rem; font-style: italic;">Enter text data layouts to inspect bits...</div>';
-        charCount.textContent = `${text.length} Character${text.length === 1 ? "" : "s"} mapped`;
+        const characters = binaryGroups.length;
+        errorMessage.textContent = error;
+        targetOutput.value = currentMode === "encode" ? binaryGroups.join(" ") : text;
+        bitGrid.innerHTML = visualMapHtml || (currentMode === "encode" ? '<div style="color: var(--text-muted); font-size: 0.9rem; font-style: italic;">Enter text data layouts to inspect bits...</div>' : "");
+        charCount.textContent = `${characters} character${characters === 1 ? "" : "s"} · ${byteCount} byte${byteCount === 1 ? "" : "s"}`;
       }
 
-      // Core Binary-To-Text Decoding Logic
-      function convertBinaryToText(binaryStr) {
-        // Standardize string entries by stripping extraneous symbols
-        const sanitized = binaryStr.replace(/[^01\s]/g, "").trim();
-        if (!sanitized) {
-          targetOutput.value = "";
-          bitGrid.innerHTML = "";
-          charCount.textContent = "0 Characters parsed";
-          return;
-        }
-
-        // Split into array segments by space boundaries
-        const blocks = sanitized.split(/\s+/);
-        let textOutput = "";
-        let visualMapHtml = "";
-
-        blocks.forEach((block) => {
-          if (block.length > 0) {
-            const charCode = parseInt(block, 2);
-            if (!isNaN(charCode)) {
-              const char = String.fromCharCode(charCode);
-              textOutput += char;
-
-              const printChar = char === " " ? "␣" : char === "\n" ? "↵" : char.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-              visualMapHtml += `
-                            <div class="bit-block">
-                                <span class="char">${printChar}</span>
-                                <span class="binary">${block.padStart(8, "0")}</span>
-                            </div>
-                        `;
-            }
-          }
-        });
-
-        targetOutput.value = textOutput;
-        bitGrid.innerHTML = visualMapHtml;
-        charCount.textContent = `${textOutput.length} Character${textOutput.length === 1 ? "" : "s"} extracted`;
-      }
-
-      // Orchestration Router Trigger
       function handleRealtimeConversion() {
         const val = sourceInput.value;
         if (currentMode === "encode") {
-          convertTextToBinary(val);
-        } else {
-          convertBinaryToText(val);
+          renderConversion(val);
+          return;
         }
+
+        if (/[^01\s]/.test(val)) {
+          renderConversion("", "Use only 0 and 1. Separate bytes with spaces, tabs or new lines.");
+          return;
+        }
+
+        const blocks = val.match(/\S+/g) || [];
+        if (blocks.some((block) => block.length > 8)) {
+          renderConversion("", "Each binary block can have at most 8 bits. Separate bytes with spaces.");
+          return;
+        }
+
+        const bytes = Uint8Array.from(blocks, (block) => parseInt(block, 2));
+        let text;
+        try {
+          text = decoder.decode(bytes);
+        } catch {
+          renderConversion("", "Invalid UTF-8 sequence. Check for missing or incorrect bytes.");
+          return;
+        }
+        renderConversion(text);
       }
 
       // Mode Switching UI Handlers
       function switchMode(mode) {
         currentMode = mode;
         sourceInput.value = "";
-        targetOutput.value = "";
+        renderConversion("");
         bitGrid.innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem; font-style: italic;">Enter contents to analyze metrics...</div>';
-        charCount.textContent = "0 Characters parsed";
 
         if (mode === "encode") {
           modeEncode.classList.add("active");
@@ -433,9 +426,8 @@
 
       clearBtn.addEventListener("click", () => {
         sourceInput.value = "";
-        targetOutput.value = "";
+        renderConversion("");
         bitGrid.innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem; font-style: italic;">Workspace cleared.</div>';
-        charCount.textContent = "0 Characters parsed";
       });
 
       sampleBtn.addEventListener("click", () => {
