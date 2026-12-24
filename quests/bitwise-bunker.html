@@ -2074,15 +2074,34 @@
         }
       ];
 
-      // Room 1: Single static target, direct 1:1 switch-to-bit mapping
-      const ROOM1_CHALLENGES = [
-        {
-          prompt: "Flip the 32-bit switches so parseInt(bits, 2) equals 173 (0x000000AD).",
-          target: 173,
-          hint: "173 in binary is 10101101 — flip bits 7 (128), 5 (32), 3 (8), 2 (4), and 0 (1).",
-          solution: 173
+      // Room 1: Fresh randomized single 8-bit target per run (4-5 bits set), direct 1:1 switch-to-bit mapping
+      function describeBitsHint(target) {
+        const bin = (target >>> 0).toString(2).padStart(8, "0");
+        const parts = [];
+        for (let b = 7; b >= 0; b--) {
+          if (((target >>> b) & 1) === 1) parts.push(b + " (" + (1 << b) + ")");
         }
-      ];
+        const list = parts.length > 1 ? parts.slice(0, -1).join(", ") + ", and " + parts[parts.length - 1] : parts[0];
+        return target + " in binary is " + bin + " — flip bits " + list + ".";
+      }
+
+      function buildRoom1Challenges(excludeTarget = null) {
+        const pool = [];
+        for (let n = 16; n <= 254; n++) {
+          let bits = 0;
+          for (let b = 0; b < 8; b++) bits += (n >>> b) & 1;
+          if ((bits === 4 || bits === 5) && n !== excludeTarget) pool.push(n);
+        }
+        const target = pool[Math.floor(Math.random() * pool.length)];
+        return [
+          {
+            prompt: "Flip the 32-bit switches so parseInt(bits, 2) equals " + target + " (" + toHex32(target) + ").",
+            target,
+            hint: describeBitsHint(target),
+            solution: target
+          }
+        ];
+      }
 
       // Room 2: Boolean expression building using `flags`
       const ROOM2_CHALLENGES = [
@@ -2286,6 +2305,7 @@
         resetArmed: false,
         // Room 1
         r1Value: 0,
+        r1Challenges: buildRoom1Challenges(),
         // Room 2
         r2Expr: "",
         // Room 3 (prediction hidden until submitted!)
@@ -3598,7 +3618,7 @@
 
       /* --- ROOM 1 --- */
       function renderRoom1() {
-        const ch = ROOM1_CHALLENGES[0];
+        const ch = state.r1Challenges[0];
         dom.stageTag.textContent = "LOCK 1 / 1";
         dom.roomBrief.replaceChildren(el("strong", { textContent: "Objective: " }), document.createTextNode(ch.prompt));
 
@@ -4078,7 +4098,7 @@
         AudioSys.unlock();
         const r = state.room;
         if (!skipCool) coolTemp(ROOM_HEAT[r].coolOnClear);
-        const maxStages = [ROOM1_CHALLENGES.length, ROOM2_CHALLENGES.length, state.r3Challenges.length, state.r4Challenges.length, ROOM5_CHALLENGES.length][r];
+        const maxStages = [state.r1Challenges.length, ROOM2_CHALLENGES.length, state.r3Challenges.length, state.r4Challenges.length, ROOM5_CHALLENGES.length][r];
         if (state.stage[r] + 1 < maxStages) {
           state.stage[r] += 1;
           state.r2Expr = "";
@@ -4127,7 +4147,7 @@
         const r = state.room;
         if (r === 2 && state.r3Revealed) return;
         let res;
-        if (r === 0) res = checkRoom1(state.r1Value, ROOM1_CHALLENGES[0]);
+        if (r === 0) res = checkRoom1(state.r1Value, state.r1Challenges[0]);
         else if (r === 1) res = checkRoom2(state.r2Expr, ROOM2_CHALLENGES[state.stage[1]]);
         else if (r === 2) {
           if (!state.r3Selected) return setFeedback("Select a prediction before revealing the wall.", "hint");
@@ -4173,7 +4193,7 @@
         const r = state.room;
         if (r === 2 && state.r3Revealed) return;
         const key = r + ":" + state.stage[r];
-        const lists = [ROOM1_CHALLENGES, ROOM2_CHALLENGES, state.r3Challenges, state.r4Challenges, ROOM5_CHALLENGES];
+        const lists = [state.r1Challenges, ROOM2_CHALLENGES, state.r3Challenges, state.r4Challenges, ROOM5_CHALLENGES];
         const ch = lists[r][state.stage[r]];
         if (state.hintShown.has(key)) {
           setFeedback("HINT: " + ch.hint + " (already unlocked — 0% extra temp)", "hint");
@@ -4197,7 +4217,9 @@
         const push = (room, label, ok, detail) => rows.push({ room, test: label, status: ok ? "PASS" : "FAIL", detail });
 
         // Room 1
-        push("R1 Switch", "static target (173)", checkRoom1(ROOM1_CHALLENGES[0].solution, ROOM1_CHALLENGES[0]).ok, "parseInt=173");
+        const r1 = buildRoom1Challenges();
+        const r1Next = buildRoom1Challenges(r1[0].target);
+        push("R1 Switch", "random target (" + r1[0].target + ")", checkRoom1(r1[0].solution, r1[0]).ok && r1Next[0].target !== r1[0].target, "parseInt=" + r1[0].target + " / next=" + r1Next[0].target);
         push("R1 Switch", "no passive heat", ROOM_HEAT[0].passivePerSec === 0, "0%/s");
 
         // Room 2
@@ -4270,6 +4292,7 @@
         state.lastTempLabel = "";
         state.transitioning = false;
         state.r1Value = 0;
+        state.r1Challenges = buildRoom1Challenges(state.r1Challenges[0]?.target ?? null);
         state.r2Expr = "";
         state.r3Challenges = buildRoom3Challenges();
         state.r3Selected = null;
