@@ -618,7 +618,7 @@ Using AI assistants is fine. Submitting their output without checking it is not.
 | `Easy`   | Straightforward tool with a single clear purpose and minimal logic       |
 | `Medium` | Tool with multiple features, interactive elements, or more complex logic |
 
-Programme work also carries a base label, `SWoC27` for Social Winter of Code, Season 7. SWoC27 uses only `Easy` (about 70% of issues) and `Medium` (about 30%), with no `Hard`. Games and quests, including ones built with Phaser or Three.js, are `Medium`.
+Programme work also carries a base label, `SWoC27` for Social Winter of Code, Season 7. SWoC27 uses only `Easy` (about 70% of issues) and `Medium` (about 30%), with no `Hard`. Quizzes are `Easy`. Games and quests, including ones built with Phaser or Three.js, are `Medium`.
 
 ### Who assigns labels?
 

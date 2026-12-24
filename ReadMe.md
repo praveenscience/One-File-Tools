@@ -557,8 +557,8 @@ Every programme issue and PR carries the base label `SWoC27`, plus one difficult
 | Label    | What it means                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------ |
 | `SWoC27` | Part of Social Winter of Code, Season 7.                                                               |
-| `Easy`   | Straightforward: a single feature, a bug fix, or an enhancement of an existing tool.                   |
-| `Medium` | More complex: multiple features, an interactive UI, or a quiz, quest or game (even with Phaser).       |
+| `Easy`   | Straightforward: a single feature, a bug fix, a quiz, or an enhancement of an existing tool.           |
+| `Medium` | More complex: multiple features, an interactive UI, or a quest or game (even with Phaser).             |
 
 > Difficulty is based on learning value and implementation complexity.
 >
