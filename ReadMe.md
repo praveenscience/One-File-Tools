@@ -404,7 +404,7 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
 | Analytics Dashboard — charts, stats cards, and a responsive sidebar            | Medium     |
-| DevOps Monitor — real-time-style service health, uptime graphs, and alerts     | Hard       |
+| DevOps Monitor — real-time-style service health, uptime graphs, and alerts     | Medium     |
 | Project Management Board — Kanban columns with drag-and-drop cards             | Medium     |
 
 #### Landing Pages
@@ -421,7 +421,7 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 | ------------------------------------------------------------------------------ | ---------- |
 | Form Components Library — inputs, selects, toggles, date pickers, validation  | Medium     |
 | Notification System — toast, banner, modal, and inline alert patterns          | Easy       |
-| Data Table — sortable, filterable, paginated table with bulk actions           | Hard       |
+| Data Table — sortable, filterable, paginated table with bulk actions           | Medium     |
 
 #### E-Commerce
 
@@ -429,7 +429,7 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 | ------------------------------------------------------------------------------ | ---------- |
 | Product Page — image gallery, size picker, reviews, and add-to-cart            | Medium     |
 | Shopping Cart — item list, quantity controls, promo code, and order summary    | Medium     |
-| Checkout Flow — multi-step form with progress indicator and validation         | Hard       |
+| Checkout Flow — multi-step form with progress indicator and validation         | Medium     |
 
 #### Portfolios & Social
 
@@ -437,7 +437,7 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 | ------------------------------------------------------------------------------ | ---------- |
 | Developer Portfolio — projects grid, skills, timeline, and contact form        | Medium     |
 | Social Feed — posts, comments, likes, and infinite scroll feel                 | Medium     |
-| Chat Interface — message bubbles, typing indicator, and emoji picker           | Hard       |
+| Chat Interface — message bubbles, typing indicator, and emoji picker           | Medium     |
 
 > **Don't see your idea?** Use the [New Tool Idea](https://github.com/praveenscience/One-File-Tools/issues/new?template=new-tool-idea.yml) issue template to propose it!
 >
@@ -552,20 +552,18 @@ This repository is participating in **SWoC27 (Social Winter of Code, Season 7)**
 
 ### Contribution labels
 
-Every programme issue and PR carries the base label `SWoC27`, plus one difficulty label:
+Every programme issue and PR carries the base label `SWoC27`, plus one difficulty label. SWoC27 uses only `Easy` and `Medium`, roughly 70% `Easy` and 30% `Medium`, with no `Hard`:
 
 | Label    | What it means                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------ |
 | `SWoC27` | Part of Social Winter of Code, Season 7.                                                               |
 | `Easy`   | Straightforward: a single feature, a bug fix, or an enhancement of an existing tool.                   |
-| `Medium` | More complex: multiple features, an interactive UI, or a quiz/quest with several levels.               |
-| `Hard`   | Ambitious: games and quests built with libraries like Phaser or Three.js, with in-depth puzzle logic.  |
+| `Medium` | More complex: multiple features, an interactive UI, or a quiz, quest or game (even with Phaser).       |
 
 > Difficulty is based on learning value and implementation complexity.
 >
 > - **Easy**: Simple tools that help contributors learn concepts in the simplest possible way.
-> - **Medium**: Tools that provide a strong learning experience while remaining approachable and understandable.
-> - **Hard**: High-quality games and quests that are still a single self-contained file, but need careful design, testing and polish.
+> - **Medium**: Tools that provide a strong learning experience while remaining approachable and understandable. Games and quests built with libraries such as Phaser or Three.js are `Medium` too.
 >
 > Contributors are encouraged to create polished user interfaces, thoughtful features, and strong learning experiences while keeping implementations simple and avoiding unnecessary complexity.
 >
@@ -576,7 +574,7 @@ Every programme issue and PR carries the base label `SWoC27`, plus one difficult
 - **New Tool** — Build a tool from the Ideas Board or propose your own (Mostly `Easy`, some `Medium`).
 - **Enhancement** — Improve an existing tool (better UI, new feature, accessibility fix, dark mode, responsiveness) (Mostly `Easy`).
 - **Bug Fix** — Fix a broken tool (Mostly `Easy`).
-- **Quest / Game** — Build an interactive learning quest from the open issues (`Medium` or `Hard`).
+- **Quest / Game** — Build an interactive learning quest from the open issues (`Medium`).
 - **Documentation** — Improve README, CONTRIBUTING, or add inline code comments (only `Easy`).
 
 ## Deployment

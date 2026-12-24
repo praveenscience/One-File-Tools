@@ -617,9 +617,8 @@ Using AI assistants is fine. Submitting their output without checking it is not.
 | -------- | ------------------------------------------------------------------------ |
 | `Easy`   | Straightforward tool with a single clear purpose and minimal logic       |
 | `Medium` | Tool with multiple features, interactive elements, or more complex logic |
-| `Hard`   | Game or quest using libraries (Phaser, Three.js) and deep puzzle logic   |
 
-Programme work also carries a base label, `SWoC27` for Social Winter of Code, Season 7.
+Programme work also carries a base label, `SWoC27` for Social Winter of Code, Season 7. SWoC27 uses only `Easy` (about 70% of issues) and `Medium` (about 30%), with no `Hard`. Games and quests, including ones built with Phaser or Three.js, are `Medium`.
 
 ### Who assigns labels?
 
@@ -641,7 +640,7 @@ Welcome to **Social Winter of Code, Season 7**! Here’s what you need to know:
 ### Quick start for SWoC27
 
 1. Go to the [Issues](https://github.com/praveenscience/One-File-Tools/issues?q=is%3Aissue+is%3Aopen+label%3ASWoC27) tab and filter by the `SWoC27` label.
-2. Pick a difficulty: `Easy`, `Medium` or `Hard`.
+2. Pick a difficulty: `Easy` or `Medium`.
 3. Find an unassigned issue.
 4. Comment that you’re participating in SWoC27, with a short plan of how you’ll build it.
 5. Wait for assignment (do not start before being assigned).
