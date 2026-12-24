@@ -889,8 +889,9 @@
             <code class="plate-code" id="forge-expr-code"></code>
           </div>
           <div>
-            <label class="field-label" for="forge-value-input">Predicted Result Value (exact, not trimmed)</label>
-            <input type="text" class="text-input" id="forge-value-input" autocomplete="off" spellcheck="false" placeholder="e.g. 53, NaN, [object Object]" />
+            <label class="field-label" for="forge-value-input">Predicted Result Value</label>
+            <input type="text" class="text-input" id="forge-value-input" aria-describedby="forge-input-help" autocomplete="off" spellcheck="false" placeholder="e.g. 53, NaN, [object Object]" />
+            <p class="panel-sub" id="forge-input-help">Type the value without quotes. Matching quotes are also accepted for strings. Check the box below or enter <code>""</code>, <code>''</code>, or <code>``</code> for an empty string.</p>
           </div>
           <label class="checkbox-row">
             <input type="checkbox" id="forge-empty-flag" />
@@ -1562,10 +1563,19 @@
         if (selectedType === "string") {
           if (isEmptyStrFlag) return { ok: true, value: "", type: "string" };
           if (typeof rawStr !== "string" || rawStr.length === 0) return { ok: false, reason: "unanswered" };
-          return { ok: true, value: rawStr, type: "string" };
+          if (rawStr !== rawStr.trim()) return { ok: false, reason: "leading_trailing_whitespace" };
+          let val = rawStr;
+          if (val.length >= 2) {
+            const first = val[0], last = val[val.length - 1];
+            if ((first === '"' || first === "'" || first === "`") && first === last) {
+              val = val.slice(1, -1);
+            }
+          }
+          return { ok: true, value: val, type: "string" };
         }
         if (isEmptyStrFlag) return { ok: false, reason: "empty_flag_type_mismatch" };
         if (typeof rawStr !== "string" || rawStr.length === 0) return { ok: false, reason: "unanswered" };
+        if (rawStr !== rawStr.trim()) return { ok: false, reason: "leading_trailing_whitespace" };
 
         if (selectedType === "number") {
           if (rawStr === "NaN") return { ok: true, value: NaN, type: "number" };
@@ -2919,6 +2929,7 @@
             if (!res.changed) {
               if (res.reason === "missing_type") setFeedback("hint", "Select a JavaScript type before forging.");
               else if (res.reason === "unanswered") setFeedback("hint", 'Enter a value or check the Empty String "" box.');
+              else if (res.reason === "leading_trailing_whitespace") setFeedback("hint", "Remove the extra spaces at the beginning or end of your answer.");
               else if (res.reason === "invalid_number_literal") setFeedback("hint", "For type number, enter a valid number literal (e.g. 2, NaN, -0).");
               else if (res.reason === "invalid_boolean_literal") setFeedback("hint", "For type boolean, enter true or false.");
               else if (res.reason === "invalid_undefined_literal") setFeedback("hint", "For type undefined, enter undefined.");
@@ -3441,6 +3452,68 @@
         record("Ch4.AcceptsExplicitEmptyString", resolveForgeAttempt(fState, 2, "", true, "string", fCtx, 2100).outcome === "forged");
         record("Ch4.DistinguishesNaNNumberVsString", resolveForgeAttempt(fState, 5, "NaN", false, "string", fCtx, 3000).outcome === "slag" && resolveForgeAttempt(fState, 5, "NaN", false, "number", fCtx, 3700).outcome === "forged");
 
+        // PR #928 Forge quote-handling & whitespace validation regressions
+        const qS1 = createDefaultRunState(); qS1.chamberIndex = 3;
+        const qC1 = createInteractionContext();
+        record("Ch4.AcceptsUnquotedString", resolveForgeAttempt(qS1, 0, "53", false, "string", qC1, 1000).outcome === "forged");
+        const qS2 = createDefaultRunState(); qS2.chamberIndex = 3;
+        const rDbl = resolveForgeAttempt(qS2, 0, '"53"', false, "string", createInteractionContext(), 1000);
+        const qS3 = createDefaultRunState(); qS3.chamberIndex = 3;
+        const rSgl = resolveForgeAttempt(qS3, 0, "'53'", false, "string", createInteractionContext(), 1000);
+        const qS4 = createDefaultRunState(); qS4.chamberIndex = 3;
+        const rBtk = resolveForgeAttempt(qS4, 0, "`53`", false, "string", createInteractionContext(), 1000);
+        const pDoubleWrap = parseForgeSubmittedValue('""53""', false, "string");
+        const pMismatched = parseForgeSubmittedValue('"53', false, "string");
+        const pRawEsc = parseForgeSubmittedValue('"a\\nb"', false, "string");
+        const pQuotedSpaces = parseForgeSubmittedValue('" 53 "', false, "string");
+        record(
+          "Ch4.AcceptsMatchingQuotesSingleOuterPairNoEscapes",
+          rDbl.outcome === "forged" &&
+            rSgl.outcome === "forged" &&
+            rBtk.outcome === "forged" &&
+            pDoubleWrap.ok && pDoubleWrap.value === '"53"' &&
+            pMismatched.ok && pMismatched.value === '"53' &&
+            pRawEsc.ok && pRawEsc.value === "a\\nb" &&
+            pQuotedSpaces.ok && pQuotedSpaces.value === " 53 "
+        );
+        const qe1 = createDefaultRunState(); qe1.chamberIndex = 3;
+        const qe2 = createDefaultRunState(); qe2.chamberIndex = 3;
+        const qe3 = createDefaultRunState(); qe3.chamberIndex = 3;
+        record(
+          "Ch4.AcceptsQuotedEmptyStrings",
+          resolveForgeAttempt(qe1, 2, '""', false, "string", createInteractionContext(), 1000).outcome === "forged" &&
+            resolveForgeAttempt(qe2, 2, "''", false, "string", createInteractionContext(), 1000).outcome === "forged" &&
+            resolveForgeAttempt(qe3, 2, "``", false, "string", createInteractionContext(), 1000).outcome === "forged"
+        );
+        const wsSt = createDefaultRunState(); wsSt.chamberIndex = 3;
+        const wsCtx = createInteractionContext();
+        const ws1 = resolveForgeAttempt(wsSt, 0, " 53", false, "string", wsCtx, 1000);
+        const ws2 = resolveForgeAttempt(wsSt, 0, "53 ", false, "string", wsCtx, 1100);
+        const ws3 = resolveForgeAttempt(wsSt, 0, ' "53"', false, "string", wsCtx, 1200);
+        const ws4 = resolveForgeAttempt(wsSt, 1, " 2 ", false, "number", wsCtx, 1300);
+        record(
+          "Ch4.RejectsOuterWhitespaceWithoutPenalty",
+          !ws1.changed && ws1.reason === "leading_trailing_whitespace" &&
+            !ws2.changed && ws2.reason === "leading_trailing_whitespace" &&
+            !ws3.changed && ws3.reason === "leading_trailing_whitespace" &&
+            !ws4.changed && ws4.reason === "leading_trailing_whitespace" &&
+            wsSt.fuel === CONFIG.INITIAL_FUEL && wsSt.mistakes === 0 &&
+            wsSt.forge.solvedStations.length === 0 && wsSt.forge.activeStationIndex === 0
+        );
+        const nqNum = parseForgeSubmittedValue('"53"', false, "number");
+        const nqBool = parseForgeSubmittedValue('"true"', false, "boolean");
+        const nqObj = parseForgeSubmittedValue('"null"', false, "object");
+        const nqUndef = parseForgeSubmittedValue('"undefined"', false, "undefined");
+        const nqEmptyNum = parseForgeSubmittedValue('""', false, "number");
+        record(
+          "Ch4.RestrictsQuoteRemovalToStringType",
+          !nqNum.ok && nqNum.reason === "invalid_number_literal" &&
+            !nqBool.ok && nqBool.reason === "invalid_boolean_literal" &&
+            !nqObj.ok && nqObj.reason === "invalid_object_literal" &&
+            !nqUndef.ok && nqUndef.reason === "invalid_undefined_literal" &&
+            !nqEmptyNum.ok && nqEmptyNum.reason === "invalid_number_literal"
+        );
+
         // 5. Ch5
         const sarcExpect = new Map([["p-nan", ["Object.is", "SameValueZero"]], ["p-zero", ["==", "===", "SameValueZero"]], ["p-str-num", ["=="]], ["p-null-undef", ["=="]]]);
         sarcExpect.forEach((expArr, id) => {
@@ -3524,7 +3597,17 @@
         const rNoSpace = resolveForgeAttempt(fSpaceSt, 3, "[objectObject]", false, "string", fSpaceCtx, 1000);
         const rLeadSpace = resolveForgeAttempt(fSpaceSt, 3, " [object Object]", false, "string", fSpaceCtx, 1700);
         const rExactSpace = resolveForgeAttempt(fSpaceSt, 3, "[object Object]", false, "string", fSpaceCtx, 2400);
-        record("Forge.ExactUnnormalizedSpaceString", rNoSpace.outcome === "slag" && rLeadSpace.outcome === "slag" && rExactSpace.outcome === "forged");
+        record(
+          "Forge.ExactUnnormalizedSpaceString",
+          rNoSpace.outcome === "slag" &&
+            fSpaceSt.mistakes === 1 &&
+            fSpaceSt.fuel === CONFIG.INITIAL_FUEL - CONFIG.WRONG_PENALTY &&
+            !rLeadSpace.changed &&
+            rLeadSpace.reason === "leading_trailing_whitespace" &&
+            fSpaceSt.mistakes === 1 &&
+            fSpaceSt.fuel === CONFIG.INITIAL_FUEL - CONFIG.WRONG_PENALTY &&
+            rExactSpace.outcome === "forged"
+        );
         record("Input.FormFocusHelperSafe", isFormInputFocused() === false);
         record("SelfTest.NoLiveStateMutation", roomState.interactionCtx.lastDamageAt === beforeLastDamage && (runState ? runState.fuel : null) === beforeRunFuel);
 
