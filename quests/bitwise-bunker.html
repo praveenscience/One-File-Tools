@@ -2103,54 +2103,84 @@
         ];
       }
 
-      // Room 2: Boolean expression building using `flags`
-      const ROOM2_CHALLENGES = [
-        {
-          opLabel: "GRANT (|)",
-          startFlags: PERM_FLAGS.READ,
-          prompt: "Starting with flags = 1 (READ), grant WRITE and EXEC while keeping READ.",
-          requiredOps: ["|"],
-          expected: PERM_FLAGS.READ | PERM_FLAGS.WRITE | PERM_FLAGS.EXEC,
-          mode: "mask",
-          hint: "Combine flags with bitwise OR: flags | WRITE | EXEC",
-          solution: "flags | WRITE | EXEC"
-        },
-        {
-          opLabel: "REVOKE (& ~)",
-          startFlags: 15,
-          prompt: "Starting with flags = 15 (READ | WRITE | EXEC | ADMIN), revoke ADMIN.",
-          requiredOps: ["&", "~"],
-          expected: 15 & ~PERM_FLAGS.ADMIN,
-          mode: "mask",
-          hint: "Invert ADMIN with ~ and clear it with &: flags & ~ADMIN",
-          solution: "flags & ~ADMIN"
-        },
-        {
-          opLabel: "CHECK (!== 0)",
-          startFlags: PERM_FLAGS.WRITE | PERM_FLAGS.EXEC,
-          prompt: "Test whether EXEC is enabled in flags (must return true for 6 and false for 3).",
-          requiredOps: ["&", "!=="],
-          expected: true,
-          altFlags: PERM_FLAGS.READ | PERM_FLAGS.WRITE,
-          altExpected: false,
-          mode: "bool",
-          hint: "Isolate EXEC with & and compare to 0: (flags & EXEC) !== 0",
-          solution: "(flags & EXEC) !== 0"
-        },
-        {
-          opLabel: "TOGGLE (^)",
-          startFlags: PERM_FLAGS.READ | PERM_FLAGS.EXEC,
-          prompt: "Starting with flags = 5 (READ | EXEC), toggle WRITE on and EXEC off in one XOR expression.",
-          requiredOps: ["^"],
-          expected: (PERM_FLAGS.READ | PERM_FLAGS.EXEC) ^ PERM_FLAGS.WRITE ^ PERM_FLAGS.EXEC,
-          mode: "mask",
-          hint: "XOR flips every 1-bit in the mask: flags ^ WRITE ^ EXEC",
-          solution: "flags ^ WRITE ^ EXEC"
-        }
-      ];
+      // Room 2: Boolean expression building using `flags` (randomized flag combinations per run, all 4 operators)
+      function buildRoom2Challenges() {
+        const names = shuffle(["READ", "WRITE", "EXEC", "ADMIN"]);
+        // 1. GRANT (|): start with 1 flag, grant 2 others
+        const gStart = names[0];
+        const gAdd1 = names[1];
+        const gAdd2 = names[2];
+        const gStartMask = PERM_FLAGS[gStart];
+        const gSol = "flags | " + gAdd1 + " | " + gAdd2;
+
+        // 2. REVOKE (& ~): start with 3 or 4 flags ON (always including the target to revoke)
+        const rRevoke = names[Math.floor(Math.random() * 4)];
+        const rOthers = names.filter((n) => n !== rRevoke);
+        const rStartMask = Math.random() < 0.5 ? 15 : PERM_FLAGS[rRevoke] | PERM_FLAGS[rOthers[0]] | PERM_FLAGS[rOthers[1]];
+        const rSol = "flags & ~" + rRevoke;
+
+        // 3. CHECK (!== 0): pick 1 flag to test, with a true mask (startFlags) and false mask (altFlags)
+        const cFlag = names[Math.floor(Math.random() * 4)];
+        const cOthers = names.filter((n) => n !== cFlag);
+        const cStartMask = PERM_FLAGS[cFlag] | PERM_FLAGS[cOthers[0]];
+        const cAltMask = PERM_FLAGS[cOthers[0]] | PERM_FLAGS[cOthers[1]];
+        const cSol = "(flags & " + cFlag + ") !== 0";
+
+        // 4. TOGGLE (^): start with 2 flags ON, flip 1 ON->OFF and 1 OFF->ON
+        const tOff = names[0];
+        const tKeep = names[1];
+        const tOn = names[2];
+        const tStartMask = PERM_FLAGS[tOff] | PERM_FLAGS[tKeep];
+        const tSol = "flags ^ " + tOn + " ^ " + tOff;
+
+        return [
+          {
+            opLabel: "GRANT (|)",
+            startFlags: gStartMask,
+            prompt: "Starting with flags = " + gStartMask + " (" + gStart + "), grant " + gAdd1 + " and " + gAdd2 + " while keeping " + gStart + ".",
+            requiredOps: ["|"],
+            expected: gStartMask | PERM_FLAGS[gAdd1] | PERM_FLAGS[gAdd2],
+            mode: "mask",
+            hint: "Combine flags with bitwise OR: " + gSol,
+            solution: gSol
+          },
+          {
+            opLabel: "REVOKE (& ~)",
+            startFlags: rStartMask,
+            prompt: "Starting with flags = " + rStartMask + " (" + maskToLabel(rStartMask) + "), revoke " + rRevoke + ".",
+            requiredOps: ["&", "~"],
+            expected: rStartMask & ~PERM_FLAGS[rRevoke],
+            mode: "mask",
+            hint: "Invert " + rRevoke + " with ~ and clear it with &: " + rSol,
+            solution: rSol
+          },
+          {
+            opLabel: "CHECK (!== 0)",
+            startFlags: cStartMask,
+            prompt: "Test whether " + cFlag + " is enabled in flags (must return true for " + cStartMask + " and false for " + cAltMask + ").",
+            requiredOps: ["&", "!=="],
+            expected: true,
+            altFlags: cAltMask,
+            altExpected: false,
+            mode: "bool",
+            hint: "Isolate " + cFlag + " with & and compare to 0: " + cSol,
+            solution: cSol
+          },
+          {
+            opLabel: "TOGGLE (^)",
+            startFlags: tStartMask,
+            prompt: "Starting with flags = " + tStartMask + " (" + maskToLabel(tStartMask) + "), toggle " + tOn + " on and " + tOff + " off in one XOR expression.",
+            requiredOps: ["^"],
+            expected: tStartMask ^ PERM_FLAGS[tOn] ^ PERM_FLAGS[tOff],
+            mode: "mask",
+            hint: "XOR flips every 1-bit in the mask: " + tSol,
+            solution: tSol
+          }
+        ];
+      }
 
       function buildRoom3Challenges() {
-        return [
+        return shuffle([
           {
             expr: "1 << 31",
             before: 1,
@@ -2197,7 +2227,7 @@
             distractors: ["-5", "4294967290", "2"],
             hint: "Two's-complement ~x flips all 32 bits (lighting sign bit 31 red) and equals -(x + 1)."
           }
-        ].map((c) => ({ ...c, options: shuffle([c.correct, ...c.distractors]) }));
+        ].map((c) => ({ ...c, options: shuffle([c.correct, ...c.distractors]) })));
       }
 
       function buildRoom4Challenges() {
@@ -2206,7 +2236,7 @@
         const eqTest = 2 ** 53 + 1 === 2 ** 53;
         const maxSafe = Number.MAX_SAFE_INTEGER;
         const safeCheck = Number.isSafeInteger(2 ** 53);
-        return [
+        return shuffle([
           {
             inspectVal: sum0102,
             exprLabel: "0.1 + 0.2",
@@ -2247,40 +2277,42 @@
             distractors: ["true", "undefined", "RangeError"],
             hint: "2 ** 53 is one past MAX_SAFE_INTEGER, so precision breaks there."
           }
-        ].map((c) => ({ ...c, options: shuffle([c.correct, ...c.distractors]) }));
+        ].map((c) => ({ ...c, options: shuffle([c.correct, ...c.distractors]) })));
       }
 
-      const ROOM5_CHALLENGES = [
-        {
-          mode: "expr",
-          prompt: "Precision beyond 2**53: enter a BigInt equal to 9007199254740993n (2n ** 53n + 1n) on the 3D keypad.",
-          expected: 2n ** 53n + 1n,
-          hint: "Enter 2n**53n+1n using the 3D keypad (or keyboard). Remember the 'n' suffix!",
-          solution: "2n ** 53n + 1n"
-        },
-        {
-          mode: "expr",
-          prompt: "Compute 2 ** 64 as a BigInt (18446744073709551616n).",
-          expected: 2n ** 64n,
-          hint: "Type 2n**64n on the 3D keypad — exact 20-digit integer.",
-          solution: "2n ** 64n"
-        },
-        {
-          mode: "typeerror",
-          prompt: "Strict BigInt typing: test 1n + 1 in the vault parser. What error does JavaScript throw?",
-          correct: "TypeError",
-          options: shuffle(["TypeError", "SyntaxError", "RangeError", "ReferenceError"]),
-          hint: "Enter 1n+1 (or click 'Test 1n + 1') — JS refuses implicit BigInt/Number mixing.",
-          solution: "TypeError"
-        },
-        {
-          mode: "expr",
-          prompt: "FINAL BLAST LOCK: Evaluate BigInt.asUintN(64, -1n) on the keypad (or enter 18446744073709551615n).",
-          expected: BigInt.asUintN(64, -1n),
-          hint: "Insert BigInt.asUintN(64, -1n) and press ENTER to split the final blast door!",
-          solution: "BigInt.asUintN(64, -1n)"
-        }
-      ];
+      function buildRoom5Challenges() {
+        return [
+          {
+            mode: "expr",
+            prompt: "Precision beyond 2**53: enter a BigInt equal to 9007199254740993n (2n ** 53n + 1n) on the 3D keypad.",
+            expected: 2n ** 53n + 1n,
+            hint: "Enter 2n**53n+1n using the 3D keypad (or keyboard). Remember the 'n' suffix!",
+            solution: "2n ** 53n + 1n"
+          },
+          {
+            mode: "expr",
+            prompt: "Compute 2 ** 64 as a BigInt (18446744073709551616n).",
+            expected: 2n ** 64n,
+            hint: "Type 2n**64n on the 3D keypad — exact 20-digit integer.",
+            solution: "2n ** 64n"
+          },
+          {
+            mode: "typeerror",
+            prompt: "Strict BigInt typing: test 1n + 1 in the vault parser. What error does JavaScript throw?",
+            correct: "TypeError",
+            options: shuffle(["TypeError", "SyntaxError", "RangeError", "ReferenceError"]),
+            hint: "Enter 1n+1 (or click 'Test 1n + 1') — JS refuses implicit BigInt/Number mixing.",
+            solution: "TypeError"
+          },
+          {
+            mode: "expr",
+            prompt: "FINAL BLAST LOCK: Evaluate BigInt.asUintN(64, -1n) on the keypad (or enter 18446744073709551615n).",
+            expected: BigInt.asUintN(64, -1n),
+            hint: "Insert BigInt.asUintN(64, -1n) and press ENTER to split the final blast door!",
+            solution: "BigInt.asUintN(64, -1n)"
+          }
+        ];
+      }
 
       /* ========================================
          Application State
@@ -2307,6 +2339,7 @@
         r1Value: 0,
         r1Challenges: buildRoom1Challenges(),
         // Room 2
+        r2Challenges: buildRoom2Challenges(),
         r2Expr: "",
         // Room 3 (prediction hidden until submitted!)
         r3Challenges: buildRoom3Challenges(),
@@ -2319,6 +2352,7 @@
         r4InspectVal: 0.1 + 0.2,
         r4InspectLabel: "0.1 + 0.2",
         // Room 5
+        r5Challenges: buildRoom5Challenges(),
         r5Expr: "",
         r5SelectedErr: null,
         // Loop
@@ -2326,6 +2360,9 @@
         rafId: null,
         webglOk: false
       };
+
+      state.r4InspectVal = state.r4Challenges[0].inspectVal;
+      state.r4InspectLabel = state.r4Challenges[0].exprLabel;
 
       /* ========================================
          DOM References
@@ -3104,7 +3141,7 @@
               tex.needsUpdate = true;
             }
           } else if (targetIdx === 1 && refs.r2BeforeCRT) {
-            const ch = ROOM2_CHALLENGES[state.stage[1]];
+            const ch = state.r2Challenges[state.stage[1]];
             this.drawPermCRT(refs.r2BeforeCRT, "BEFORE: " + maskToLabel(ch.startFlags), ch.startFlags, null, "DEC: " + ch.startFlags + "  (MSB -> LSB)");
             let afterMask = ch.startFlags;
             let diffs = PERM_LIST.map((f) => diffPermBit(ch.startFlags, ch.startFlags, f.val, false));
@@ -3725,8 +3762,8 @@
 
       function renderRoom2() {
         const st = state.stage[1];
-        const ch = ROOM2_CHALLENGES[st];
-        dom.stageTag.textContent = "LOCK " + (st + 1) + " / " + ROOM2_CHALLENGES.length + " · " + ch.opLabel;
+        const ch = state.r2Challenges[st];
+        dom.stageTag.textContent = "LOCK " + (st + 1) + " / " + state.r2Challenges.length + " · " + ch.opLabel;
         dom.roomBrief.replaceChildren(el("strong", { textContent: ch.opLabel + ": " }), document.createTextNode(ch.prompt));
 
         const inp = el("input", {
@@ -3770,7 +3807,7 @@
       function updateRoom2Preview() {
         const preview = document.getElementById("r2-preview");
         if (!preview) return;
-        const ch = ROOM2_CHALLENGES[state.stage[1]];
+        const ch = state.r2Challenges[state.stage[1]];
         const nodes = [buildBeforeCRT(ch.startFlags)];
         if (state.r2Expr.trim()) {
           try {
@@ -3921,8 +3958,8 @@
       /* --- ROOM 5 (Finale 3D Keypad + Passive Climb) --- */
       function renderRoom5() {
         const st = state.stage[4];
-        const ch = ROOM5_CHALLENGES[st];
-        dom.stageTag.textContent = "VAULT LOCK " + (st + 1) + " / " + ROOM5_CHALLENGES.length;
+        const ch = state.r5Challenges[st];
+        dom.stageTag.textContent = "VAULT LOCK " + (st + 1) + " / " + state.r5Challenges.length;
         dom.roomBrief.replaceChildren(el("strong", { textContent: "Finale Lock: " }), document.createTextNode(ch.prompt));
 
         const inp = el("input", {
@@ -4098,7 +4135,7 @@
         AudioSys.unlock();
         const r = state.room;
         if (!skipCool) coolTemp(ROOM_HEAT[r].coolOnClear);
-        const maxStages = [state.r1Challenges.length, ROOM2_CHALLENGES.length, state.r3Challenges.length, state.r4Challenges.length, ROOM5_CHALLENGES.length][r];
+        const maxStages = [state.r1Challenges.length, state.r2Challenges.length, state.r3Challenges.length, state.r4Challenges.length, state.r5Challenges.length][r];
         if (state.stage[r] + 1 < maxStages) {
           state.stage[r] += 1;
           state.r2Expr = "";
@@ -4148,7 +4185,7 @@
         if (r === 2 && state.r3Revealed) return;
         let res;
         if (r === 0) res = checkRoom1(state.r1Value, state.r1Challenges[0]);
-        else if (r === 1) res = checkRoom2(state.r2Expr, ROOM2_CHALLENGES[state.stage[1]]);
+        else if (r === 1) res = checkRoom2(state.r2Expr, state.r2Challenges[state.stage[1]]);
         else if (r === 2) {
           if (!state.r3Selected) return setFeedback("Select a prediction before revealing the wall.", "hint");
           res = checkRoom3(state.r3Selected, state.r3Challenges[state.stage[2]]);
@@ -4168,7 +4205,7 @@
           if (!state.r4Selected) return setFeedback("Select an option before verifying.", "hint");
           res = checkRoom4(state.r4Selected, state.r4Challenges[state.stage[3]]);
         } else {
-          const ch = ROOM5_CHALLENGES[state.stage[4]];
+          const ch = state.r5Challenges[state.stage[4]];
           if (ch.mode === "typeerror" && !state.r5SelectedErr) return setFeedback("Select the error class thrown by 1n + 1.", "hint");
           res = checkRoom5(state.r5Expr, state.r5SelectedErr, ch);
         }
@@ -4193,7 +4230,7 @@
         const r = state.room;
         if (r === 2 && state.r3Revealed) return;
         const key = r + ":" + state.stage[r];
-        const lists = [state.r1Challenges, ROOM2_CHALLENGES, state.r3Challenges, state.r4Challenges, ROOM5_CHALLENGES];
+        const lists = [state.r1Challenges, state.r2Challenges, state.r3Challenges, state.r4Challenges, state.r5Challenges];
         const ch = lists[r][state.stage[r]];
         if (state.hintShown.has(key)) {
           setFeedback("HINT: " + ch.hint + " (already unlocked — 0% extra temp)", "hint");
@@ -4223,11 +4260,12 @@
         push("R1 Switch", "no passive heat", ROOM_HEAT[0].passivePerSec === 0, "0%/s");
 
         // Room 2
-        ROOM2_CHALLENGES.forEach((c, i) => {
+        const r2 = buildRoom2Challenges();
+        r2.forEach((c, i) => {
           const r = checkRoom2(c.solution, c);
           push("R2 Perms", c.opLabel + " #" + (i + 1), r.ok, r.message);
         });
-        const synErr = checkRoom2("flags | (", ROOM2_CHALLENGES[0]);
+        const synErr = checkRoom2("flags | (", r2[0]);
         push("R2 Perms", "syntax error = 0 heat", !synErr.ok && synErr.isSyntax, "isSyntax=true");
         const fakeInp = { value: "flags ", selectionStart: 6, selectionEnd: 6 };
         push("R2 Chips", "insert at cursor", insertAtCursor(fakeInp, "|") === "flags |", fakeInp.value);
@@ -4238,7 +4276,7 @@
           evalBlocked = true;
         }
         push("Parser", "block eval() injection", evalBlocked, "SyntaxError thrown");
-        push("R2 Perms", "reject hardcoded true", !checkRoom2("true", ROOM2_CHALLENGES[2]).ok, "non-whitelisted rejected");
+        push("R2 Perms", "reject hardcoded true", !checkRoom2("true", r2[2]).ok, "non-whitelisted rejected");
 
         // Room 3
         const r3 = buildRoom3Challenges();
@@ -4252,7 +4290,8 @@
         push("R4 DataView", "64-bit IEEE-754 + canonical value", ieee01.bits.length === 64 && ieee01.value === 0.1 + 0.2, String(ieee01.value));
 
         // Room 5
-        ROOM5_CHALLENGES.forEach((c, i) => {
+        const r5 = buildRoom5Challenges();
+        r5.forEach((c, i) => {
           const r = c.mode === "typeerror" ? checkRoom5("1n + 1", c.solution, c) : checkRoom5(c.solution, null, c);
           push("R5 BigInt", "lock " + (i + 1) + " (" + c.solution + ")", r.ok, r.message);
         });
@@ -4293,6 +4332,7 @@
         state.transitioning = false;
         state.r1Value = 0;
         state.r1Challenges = buildRoom1Challenges(state.r1Challenges[0]?.target ?? null);
+        state.r2Challenges = buildRoom2Challenges();
         state.r2Expr = "";
         state.r3Challenges = buildRoom3Challenges();
         state.r3Selected = null;
@@ -4301,6 +4341,7 @@
         state.r4Selected = null;
         state.r4InspectVal = state.r4Challenges[0].inspectVal;
         state.r4InspectLabel = state.r4Challenges[0].exprLabel;
+        state.r5Challenges = buildRoom5Challenges();
         state.r5Expr = "";
         state.r5SelectedErr = null;
         state.lastTickAt = performance.now();
