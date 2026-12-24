@@ -2278,6 +2278,9 @@
         elapsedMs: 0,
         mistakes: 0,
         hintsUsed: 0,
+        hintShown: new Set(),
+        lastTempPct: -1,
+        lastTempLabel: "",
         paused: false,
         transitioning: false,
         resetArmed: false,
@@ -2729,8 +2732,9 @@
           const group = new THREE.Group();
           group.position.set(0, 0, ROOM_Z[idx]);
           const accents = [0x22d3ee, 0x22c55e, 0xf59e0b, 0x38bdf8, 0xeab308];
-          const beaconBar = this.addCorridorShell(group, accents[idx] || 0x22d3ee, idx === 3);
-          const refs = { beaconBar };
+          const accentHex = accents[idx] || 0x22d3ee;
+          const beaconBar = this.addCorridorShell(group, accentHex, idx === 3);
+          const refs = { beaconBar, accentHex };
 
           if (idx === 0) this.buildSwitchRoom(group, refs);
           else if (idx === 1) this.buildPermissionsVault(group, refs);
@@ -3302,11 +3306,17 @@
               refs.r4Ring.rotation.y += dt * 0.22;
               refs.r4CoreGlow.material.emissiveIntensity = 1.2 + Math.sin(this.roomTime * 2.5) * 0.35;
             }
-            if (refs.beaconBar && state.coreTemp >= 70) {
-              const pulse = 0.8 + Math.sin(this.roomTime * 10) * 0.8;
-              refs.beaconBar.material.color.setHex(0xef4444);
-              refs.beaconBar.material.emissive.setHex(0xef4444);
-              refs.beaconBar.material.emissiveIntensity = pulse;
+            if (refs.beaconBar) {
+              if (state.coreTemp >= 70) {
+                const pulse = 0.8 + Math.sin(this.roomTime * 10) * 0.8;
+                refs.beaconBar.material.color.setHex(0xef4444);
+                refs.beaconBar.material.emissive.setHex(0xef4444);
+                refs.beaconBar.material.emissiveIntensity = pulse;
+              } else {
+                refs.beaconBar.material.color.setHex(refs.accentHex);
+                refs.beaconBar.material.emissive.setHex(refs.accentHex);
+                refs.beaconBar.material.emissiveIntensity = 1.4;
+              }
             }
           }
           if (this.shakePower > 0.002) {
@@ -3374,6 +3384,23 @@
         dom.feedback.className = "feedback-banner" + (kind === "ok" ? " is-ok" : kind === "err" ? " is-err" : kind === "hint" ? " is-hint" : "");
       }
 
+      function updateTempHUD() {
+        const pct = Math.min(100, Math.max(0, Math.round(state.coreTemp)));
+        if (pct !== state.lastTempPct) {
+          state.lastTempPct = pct;
+          dom.tempFill.style.width = pct + "%";
+          dom.tempValue.textContent = pct + "%";
+          dom.meltdownTint.style.opacity = pct >= 55 ? String(((pct - 55) / 45) * 0.85) : "0";
+        }
+        const label = pct >= 100 ? "MELTDOWN" : pct >= 75 ? "CRITICAL" : pct >= 45 ? "WARM" : "NOMINAL";
+        if (label !== state.lastTempLabel) {
+          state.lastTempLabel = label;
+          dom.tempState.textContent = label;
+          dom.tempBox.className = "temp-box" + (pct >= 75 ? " is-crit" : pct >= 45 ? " is-warn" : "");
+        }
+        dom.timerValue.textContent = formatTime(state.elapsedMs);
+      }
+
       function updateHUD() {
         dom.roomNav.replaceChildren();
         ROOM_META.forEach((meta, i) => {
@@ -3397,14 +3424,7 @@
           dom.roomNav.appendChild(btn);
         });
 
-        const pct = Math.min(100, Math.max(0, Math.round(state.coreTemp)));
-        dom.tempFill.style.width = pct + "%";
-        dom.tempValue.textContent = pct + "%";
-        dom.tempBox.className = "temp-box" + (pct >= 75 ? " is-crit" : pct >= 45 ? " is-warn" : "");
-        dom.tempState.textContent = pct >= 100 ? "MELTDOWN" : pct >= 75 ? "CRITICAL" : pct >= 45 ? "WARM" : "NOMINAL";
-        dom.meltdownTint.style.opacity = pct >= 55 ? String(((pct - 55) / 45) * 0.85) : "0";
-
-        dom.timerValue.textContent = formatTime(state.elapsedMs);
+        updateTempHUD();
         dom.bestValue.textContent = saveData.bestTimeMs !== null ? formatTime(saveData.bestTimeMs) : "--:--";
         dom.btnMute.textContent = AudioSys.muted ? "Audio: OFF" : "Audio: ON";
         dom.btnMute.setAttribute("aria-pressed", AudioSys.muted ? "true" : "false");
@@ -3413,7 +3433,7 @@
       function addTemp(delta, reason) {
         if (state.phase !== "playing" || delta <= 0) return;
         state.coreTemp = Math.min(100, state.coreTemp + delta);
-        updateHUD();
+        updateTempHUD();
         if (state.room === 3) Engine3D.syncRoomVisuals(3);
         if (state.coreTemp >= 100) {
           triggerMeltdown(reason || "Core temperature reached 100%.");
@@ -3422,7 +3442,8 @@
 
       function coolTemp(delta) {
         state.coreTemp = Math.max(0, state.coreTemp - delta);
-        updateHUD();
+        updateTempHUD();
+        if (state.room === 3) Engine3D.syncRoomVisuals(3);
       }
 
       function triggerMeltdown(reason) {
@@ -3530,6 +3551,14 @@
         updateRoom5Preview();
       }
 
+      function updateHintButton() {
+        const key = state.room + ":" + state.stage[state.room];
+        const unlocked = state.hintShown.has(key);
+        const cost = ROOM_HEAT[state.room].hint;
+        dom.btnHint.textContent = unlocked ? "Show Hint (unlocked)" : "Hint (+" + cost + "% temp)";
+        dom.btnHint.disabled = state.transitioning || (state.room === 2 && state.r3Revealed);
+      }
+
       function renderRoom() {
         const meta = ROOM_META[state.room];
         const heat = ROOM_HEAT[state.room];
@@ -3538,7 +3567,7 @@
         dom.roomTitle.textContent = meta.name;
         dom.roomSubtitle.textContent = meta.subtitle;
         dom.btnSubmit.textContent = meta.submitLabel;
-        dom.btnHint.textContent = "Hint (+" + heat.hint + "% temp)";
+        updateHintButton();
         dom.heatRuleTag.textContent = heat.label;
         dom.heatRuleTag.className = "heat-rule-tag" + (heat.passivePerSec > 0 ? " is-climb" : "");
 
@@ -3785,6 +3814,7 @@
           dom.btnSubmit.hidden = false;
           dom.btnNextStep.hidden = true;
         }
+        updateHintButton();
 
         const opts = el("div", { className: "options-grid" });
         ch.options.forEach((opt) => {
@@ -4044,10 +4074,10 @@
       /* ========================================
          Submit / Next / Hint Flow
          ======================================== */
-      function advanceAfterSuccess(msg) {
+      function advanceAfterSuccess(msg, skipCool = false) {
         AudioSys.unlock();
         const r = state.room;
-        coolTemp(ROOM_HEAT[r].coolOnClear);
+        if (!skipCool) coolTemp(ROOM_HEAT[r].coolOnClear);
         const maxStages = [ROOM1_CHALLENGES.length, ROOM2_CHALLENGES.length, state.r3Challenges.length, state.r4Challenges.length, ROOM5_CHALLENGES.length][r];
         if (state.stage[r] + 1 < maxStages) {
           state.stage[r] += 1;
@@ -4064,7 +4094,7 @@
           renderRoom();
           Engine3D.syncRoomVisuals(r);
           updateHUD();
-          setFeedback(msg + " (−" + ROOM_HEAT[r].coolOnClear + "% heat)", "ok");
+          setFeedback(skipCool ? msg : msg + " (−" + ROOM_HEAT[r].coolOnClear + "% heat)", "ok");
         } else {
           state.roomCleared[r] = true;
           saveData.roomCleared = state.roomCleared.slice();
@@ -4129,7 +4159,7 @@
       function handleNextStep() {
         if (state.phase !== "playing" || state.transitioning || state.room !== 2 || !state.r3Revealed) return;
         if (state.r3LastCorrect) {
-          advanceAfterSuccess("Shift prediction cleared!");
+          advanceAfterSuccess("Shift prediction cleared!", true);
         } else {
           state.r3Revealed = false;
           state.r3Selected = null;
@@ -4141,10 +4171,19 @@
       function useHint() {
         if (state.phase !== "playing" || state.transitioning) return;
         const r = state.room;
+        if (r === 2 && state.r3Revealed) return;
+        const key = r + ":" + state.stage[r];
         const lists = [ROOM1_CHALLENGES, ROOM2_CHALLENGES, state.r3Challenges, state.r4Challenges, ROOM5_CHALLENGES];
         const ch = lists[r][state.stage[r]];
+        if (state.hintShown.has(key)) {
+          setFeedback("HINT: " + ch.hint + " (already unlocked — 0% extra temp)", "hint");
+          announce("Hint: " + ch.hint);
+          return;
+        }
+        state.hintShown.add(key);
         const cost = ROOM_HEAT[r].hint;
         state.hintsUsed += 1;
+        updateHintButton();
         setFeedback("HINT: " + ch.hint + " (+" + cost + "% core temp)", "hint");
         announce("Hint used: " + ch.hint);
         addTemp(cost, "Excessive hint power draw triggered a meltdown.");
@@ -4226,6 +4265,9 @@
         state.elapsedMs = 0;
         state.mistakes = 0;
         state.hintsUsed = 0;
+        state.hintShown.clear();
+        state.lastTempPct = -1;
+        state.lastTempLabel = "";
         state.transitioning = false;
         state.r1Value = 0;
         state.r2Expr = "";
@@ -4257,7 +4299,7 @@
             const climb = ROOM_HEAT[state.room].passivePerSec;
             if (climb > 0) {
               state.coreTemp = Math.min(100, state.coreTemp + dt * climb);
-              updateHUD();
+              updateTempHUD();
               if (state.coreTemp >= 100) {
                 triggerMeltdown("Finale passive reactor heat reached 100%.");
               }
