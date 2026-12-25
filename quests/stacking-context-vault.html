@@ -1233,7 +1233,6 @@
         "will-change": ["auto", "transform", "opacity", "filter"],
         contain: ["none", "paint", "layout", "strict"]
       };
-      const PROP_NAMES = Object.keys(PROP_WHITELIST);
 
       const ROOM_ALARM = [
         { wrong: 15, hint: 10, basePoints: 200 },
@@ -1285,6 +1284,19 @@
          ======================================== */
       const DEFAULT_SAVE = { bestTimeMs: null, bestScore: 0, wins: 0, losses: 0, muted: false, currentRoom: 0, cleared: [false, false, false, false, false] };
 
+      function clampRoomIndex(val) {
+        return typeof val === "number" && Number.isFinite(val) ? Math.min(4, Math.max(0, Math.floor(val))) : 0;
+      }
+
+      function computeClearPoints(roomIdx, wasCleared, bonus = 0) {
+        return wasCleared ? 0 : ROOM_ALARM[roomIdx].basePoints + (bonus || 0);
+      }
+
+      function findMiniNode(nodeId) {
+        const safeId = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(nodeId) : String(nodeId).replace(/["\\]/g, "\\$&");
+        return dom.miniDom.querySelector('[data-node-id="' + safeId + '"]');
+      }
+
       function loadSave() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -1292,7 +1304,7 @@
           const p = JSON.parse(raw);
           const cleared = Array.isArray(p.cleared) ? p.cleared.slice(0, 5).map(Boolean) : [false, false, false, false, false];
           while (cleared.length < 5) cleared.push(false);
-          const room = typeof p.currentRoom === "number" && Number.isFinite(p.currentRoom) ? Math.min(4, Math.max(0, Math.floor(p.currentRoom))) : 0;
+          const room = clampRoomIndex(p.currentRoom);
           return {
             bestTimeMs: typeof p.bestTimeMs === "number" && Number.isFinite(p.bestTimeMs) && p.bestTimeMs >= 0 ? p.bestTimeMs : null,
             bestScore: typeof p.bestScore === "number" && p.bestScore >= 0 ? Math.floor(p.bestScore) : 0,
@@ -1521,7 +1533,7 @@
           targets: [{ id: "t1", label: "Badge center", nodeId: "badge", expectedNodeId: "badge", ox: 0.62, oy: 0.72 }],
           solution: [{ nodeId: "badge", prop: "position", val: "relative" }],
           check(hitResults) {
-            const badge = dom.miniDom.querySelector('[data-node-id="badge"]');
+            const badge = findMiniNode("badge");
             const cs = getComputedStyle(badge);
             const hitOk = hitResults.every((h) => h.ok);
             if (!hitOk) return { ok: false, msg: "Crosshair still hits " + hitResults[0].actualLabel + " instead of .badge." };
@@ -1570,7 +1582,7 @@
           targets: [{ id: "t2", label: "Dropdown overlap", nodeId: "dropdown", expectedNodeId: "dropdown", ox: 0.72, oy: 0.65 }],
           solution: [{ nodeId: "menu-panel", prop: "opacity", val: "1" }],
           check(hitResults) {
-            const parent = dom.miniDom.querySelector('[data-node-id="menu-panel"]');
+            const parent = findMiniNode("menu-panel");
             const pcs = getComputedStyle(parent);
             const hitOk = hitResults.every((h) => h.ok);
             if (!hitOk) return { ok: false, msg: "Still trapped! .dropdown is locked inside .menu-panel's slab (hit: " + hitResults[0].actualLabel + ")." };
@@ -1623,7 +1635,7 @@
           targets: [{ id: "t3", label: "Viewport top-left (modal escape)", nodeId: "topbar-overlay", expectedNodeId: "fixed-modal", ox: 0.25, oy: 0.52 }],
           solution: [{ nodeId: "modal-host", prop: "transform", val: "none" }],
           check(hitResults) {
-            const host = dom.miniDom.querySelector('[data-node-id="modal-host"]');
+            const host = findMiniNode("modal-host");
             const cbHits = getFixedContainingBlockTriggers(host);
             const hitOk = hitResults.every((h) => h.ok);
             if (cbHits.length) {
@@ -1668,8 +1680,8 @@
           targets: [{ id: "t4", label: "Logo blend containment", nodeId: "blend-logo", expectedNodeId: "blend-logo", ox: 0.5, oy: 0.5 }],
           solution: [{ nodeId: "card-group", prop: "isolation", val: "isolate" }],
           check(hitResults) {
-            const grp = dom.miniDom.querySelector('[data-node-id="card-group"]');
-            const logo = dom.miniDom.querySelector('[data-node-id="blend-logo"]');
+            const grp = findMiniNode("card-group");
+            const logo = findMiniNode("blend-logo");
             const gcs = getComputedStyle(grp);
             const lcs = getComputedStyle(logo);
             if (lcs.mixBlendMode === "normal") return { ok: false, msg: "Keep mix-blend-mode active on .brand-logo — isolate it instead of removing blending." };
@@ -1684,16 +1696,17 @@
           short: "Core Vault",
           name: "The Core Vault (Finale)",
           subtitle: "Phase A: CSS 2.2 Appendix E paint order · Phase B: minimal tooltip fix",
-          brief: "Phase A: Order all 7 layers from bottom (painted first) to top (painted last) per CSS 2.2 Appendix E. Phase B: Free .tooltip above .sticky-head using the fewest declarations possible for a bonus!",
-          hint: "Appendix E order starts with Root background, then negative z-index, blocks, floats, inline content, auto/0 positioned, and positive z-index. Phase B optimal fix changes just 1 declaration on .card-a (z-index: 20).",
+          brief: "Phase A: Order all 7 layers from bottom (painted first) to top (painted last) per CSS 2.2 Appendix E. Phase B: Free .tooltip above .sticky-head (note positioned .card-a and .card-b in tree order) using the fewest declarations possible for a bonus!",
+          hint: "Appendix E starts with Root background, then negative z-index, blocks, floats, inline content, auto/0 positioned, and positive z-index. Phase B optimal fix uses just 1 declaration (e.g. .card-a z-index: 20 or .sticky-head z-index: auto).",
           whyTitle: "CSS 2.2 Appendix E Painting Order (MDN / Spec)",
-          whyText: "Inside every stacking context, browsers paint strictly in this order: (1) root background/borders, (2) negative z-index contexts, (3) in-flow blocks, (4) non-positioned floats, (5) inline content/text, (6) z-index: auto/0 positioned boxes in tree order, (7) positive z-index contexts.",
+          whyText: "Inside every stacking context, browsers paint strictly in this order: (1) root background/borders, (2) negative z-index contexts, (3) in-flow blocks, (4) non-positioned floats, (5) inline content/text, (6) z-index: auto/0 positioned boxes in tree order (like .card-b after .card-a when z-index is auto), (7) positive z-index contexts.",
           mdnUrl: "https://www.w3.org/TR/CSS22/zindex.html#elaborate-stacking-contents",
           mdnLabel: "W3C: CSS 2.2 Appendix E",
           hasPaintPhase: true,
           optimalDeclCount: 1,
           nodes: [
             { id: "card-a", label: ".card-a", init: { position: "relative", "z-index": "1", opacity: "0.99" }, props: ["position", "z-index", "opacity"] },
+            { id: "card-b", label: ".card-b", init: { position: "relative", "z-index": "auto" }, props: ["position", "z-index"] },
             { id: "tooltip", label: ".tooltip", init: { position: "absolute", "z-index": "999" }, props: ["z-index", "position"] },
             { id: "sticky-head", label: ".sticky-head", init: { position: "sticky", "z-index": "10" }, props: ["position", "z-index"] },
             { id: "neg-bg", label: ".neg-bg", init: { position: "relative", "z-index": "-1" }, props: ["z-index"] }
@@ -1718,7 +1731,7 @@
             const cardA = el("div", {
               "data-node-id": "card-a",
               "data-label": ".card-a",
-              style: "margin:20px 0 0 24px;width:230px;height:82px;background:#eef2ff;border:2px solid #6366f1;border-radius:8px;padding:10px;color:#1e1b4b;font-weight:700;"
+              style: "margin:20px 0 0 18px;width:190px;height:82px;background:#eef2ff;border:2px solid #6366f1;border-radius:8px;padding:10px;color:#1e1b4b;font-weight:700;"
             }, [
               document.createTextNode(".card-a · inline text"),
               el("div", {
@@ -1728,7 +1741,13 @@
                 style: "left:18px;top:-44px;width:186px;height:40px;background:#22c55e;color:#fff;font-weight:800;border-radius:6px;padding:10px;border:2px solid #15803d;display:flex;align-items:center;"
               })
             ]);
-            container.append(neg, sticky, floatChip, cardA);
+            const cardB = el("div", {
+              "data-node-id": "card-b",
+              "data-label": ".card-b",
+              textContent: ".card-b (auto z)",
+              style: "margin:-58px 0 0 190px;width:146px;height:62px;background:#fef2f2;border:2px solid #f43f5e;border-radius:8px;padding:8px 8px 8px 22px;color:#881337;font-weight:700;font-size:11px;display:flex;align-items:flex-end;justify-content:flex-end;text-align:right;"
+            });
+            container.append(neg, sticky, floatChip, cardA, cardB);
           },
           targets: [{ id: "t5", label: "Tooltip over sticky header", nodeId: "tooltip", expectedNodeId: "tooltip", ox: 0.5, oy: 0.5 }],
           solution: [{ nodeId: "card-a", prop: "z-index", val: "20" }],
@@ -1767,9 +1786,9 @@
         r5Phase: "paint", // "paint" | "fix"
         r5Order: shuffle(APPENDIX_E_LAYERS.map((l) => l.id)),
         r5PaintChecked: false,
-        r5PaintCorrect: false,
+        r5PaintScored: false,
         lastTickAt: 0,
-        rafId: null,
+        timerId: null,
         webglOk: false
       };
 
@@ -1968,7 +1987,7 @@
         makeLabelSprite(text, borderHex) {
           const THREE = this.THREE;
           const c = document.createElement("canvas");
-          c.width = 512;
+          c.width = 640;
           c.height = 72;
           const ctx = c.getContext("2d");
           ctx.fillStyle = "rgba(8, 12, 22, 0.9)";
@@ -1977,15 +1996,26 @@
           ctx.lineWidth = 4;
           ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
           ctx.fillStyle = "#f1f5fb";
-          ctx.font = "bold 22px monospace";
           ctx.textBaseline = "middle";
-          ctx.fillText(text.slice(0, 38), 16, c.height / 2);
+          const maxW = c.width - 32;
+          let fontSize = 22;
+          ctx.font = "bold " + fontSize + "px monospace";
+          while (fontSize > 14 && ctx.measureText(text).width > maxW) {
+            fontSize -= 2;
+            ctx.font = "bold " + fontSize + "px monospace";
+          }
+          let drawText = text;
+          if (ctx.measureText(drawText).width > maxW) {
+            while (drawText.length > 1 && ctx.measureText(drawText + "…").width > maxW) drawText = drawText.slice(0, -1);
+            drawText += "…";
+          }
+          ctx.fillText(drawText, 16, c.height / 2);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace;
           const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
           const sp = new THREE.Sprite(mat);
           sp.renderOrder = 20;
-          sp.scale.set(2.8, 0.39, 1);
+          sp.scale.set(3.2, 0.36, 1);
           return sp;
         },
 
@@ -2100,7 +2130,7 @@
         const results = [];
 
         room.targets.forEach((t) => {
-          const refEl = dom.miniDom.querySelector('[data-node-id="' + t.nodeId + '"]');
+          const refEl = findMiniNode(t.nodeId);
           const box = refEl ? refEl.getBoundingClientRect() : stageRect;
           const cx = box.left + box.width * t.ox;
           const cy = box.top + box.height * t.oy;
@@ -2108,7 +2138,7 @@
           const hitNode = hitEl ? hitEl.closest("[data-node-id]") : null;
           const actualId = hitNode ? hitNode.dataset.nodeId : "stage";
           const actualLabel = hitNode ? hitNode.dataset.label || actualId : "backdrop";
-          const expectedEl = dom.miniDom.querySelector('[data-node-id="' + t.expectedNodeId + '"]');
+          const expectedEl = findMiniNode(t.expectedNodeId);
           const expectedLabel = expectedEl ? expectedEl.dataset.label || "." + t.expectedNodeId : "." + t.expectedNodeId;
           const ok = actualId === t.expectedNodeId;
           results.push({ id: t.id, label: t.label, expected: t.expectedNodeId, expectedLabel, actualId, actualLabel, ok });
@@ -2139,15 +2169,32 @@
       /* ========================================
          Room Lifecycle, Editor & Rendering
          ======================================== */
+      function getEffectiveInit(roomIdx, nodeMeta) {
+        if (roomIdx === 2 && nodeMeta.id === "modal-host" && state.r3Trigger !== "transform") {
+          const base = Object.assign({}, nodeMeta.init);
+          base.transform = "none";
+          if (state.r3Trigger === "filter") base.filter = "blur(0px)";
+          if (state.r3Trigger === "will-change") base["will-change"] = "transform";
+          if (state.r3Trigger === "contain") base.contain = "paint";
+          return base;
+        }
+        return nodeMeta.init;
+      }
+
+      function normalizeCssVal(v) {
+        return String(v || "").trim().replace(/\((0)px\)/g, "($1)");
+      }
+
       function computeDiffCount() {
         const room = ROOMS[state.room];
         let count = 0;
         room.nodes.forEach((n) => {
-          const domNode = dom.miniDom.querySelector('[data-node-id="' + n.id + '"]');
+          const domNode = findMiniNode(n.id);
           if (!domNode) return;
-          for (const [prop, initVal] of Object.entries(n.init)) {
+          const baseline = getEffectiveInit(state.room, n);
+          for (const [prop, initVal] of Object.entries(baseline)) {
             const cur = domNode.style.getPropertyValue(prop).trim() || initVal;
-            if (cur !== initVal) count++;
+            if (normalizeCssVal(cur) !== normalizeCssVal(initVal)) count++;
           }
         });
         return count;
@@ -2155,7 +2202,7 @@
 
       function applyWhitelistedStyle(nodeId, prop, val) {
         if (!PROP_WHITELIST[prop] || !PROP_WHITELIST[prop].includes(val)) return false;
-        const target = dom.miniDom.querySelector('[data-node-id="' + nodeId + '"]');
+        const target = findMiniNode(nodeId);
         if (!target) return false;
         target.style.setProperty(prop, val);
         return true;
@@ -2167,24 +2214,16 @@
         dom.miniDom.replaceChildren();
         room.buildDOM(dom.miniDom);
         room.nodes.forEach((n) => {
-          const node = dom.miniDom.querySelector('[data-node-id="' + n.id + '"]');
+          const node = findMiniNode(n.id);
           if (!node) return;
-          for (const [p, v] of Object.entries(n.init)) node.style.setProperty(p, v);
+          const baseline = getEffectiveInit(idx, n);
+          for (const [p, v] of Object.entries(baseline)) node.style.setProperty(p, v);
           node.addEventListener("click", (e) => {
             e.stopPropagation();
             AudioSys.tick();
             selectNode(n.id);
           });
         });
-        if (idx === 2 && state.r3Trigger !== "transform") {
-          const host = dom.miniDom.querySelector('[data-node-id="modal-host"]');
-          if (host) {
-            host.style.setProperty("transform", "none");
-            if (state.r3Trigger === "filter") host.style.setProperty("filter", "blur(0px)");
-            if (state.r3Trigger === "will-change") host.style.setProperty("will-change", "transform");
-            if (state.r3Trigger === "contain") host.style.setProperty("contain", "paint");
-          }
-        }
         state.selectedNodeId = room.nodes[0].id;
         highlightSelectedNode();
       }
@@ -2218,7 +2257,7 @@
 
         // Room 3 dual-effect readout (Stacking Context vs Fixed Containing Block)
         if (state.room === 2) {
-          const host = dom.miniDom.querySelector('[data-node-id="modal-host"]');
+          const host = findMiniNode("modal-host");
           const hostCS = getContextTriggers(host, getComputedStyle(dom.miniDom));
           const cbHits = getFixedContainingBlockTriggers(host);
           dom.room3Effects.hidden = false;
@@ -2296,13 +2335,15 @@
         });
 
         const nodeMeta = room.nodes.find((n) => n.id === state.selectedNodeId) || room.nodes[0];
-        const domNode = dom.miniDom.querySelector('[data-node-id="' + nodeMeta.id + '"]');
+        const domNode = findMiniNode(nodeMeta.id);
+        const baseline = getEffectiveInit(state.room, nodeMeta);
         const propGrid = el("div", { className: "prop-grid" });
         nodeMeta.props.forEach((prop) => {
-          const curVal = domNode ? domNode.style.getPropertyValue(prop).trim() || nodeMeta.init[prop] : nodeMeta.init[prop];
+          const rawVal = domNode ? domNode.style.getPropertyValue(prop).trim() || baseline[prop] : baseline[prop];
+          const curVal = normalizeCssVal(rawVal);
           const sel = el("select", { id: "prop-" + prop, "aria-label": nodeMeta.label + " " + prop });
           PROP_WHITELIST[prop].forEach((optVal) => {
-            const o = el("option", { value: optVal, textContent: optVal, selected: optVal === curVal });
+            const o = el("option", { value: optVal, textContent: optVal, selected: normalizeCssVal(optVal) === curVal });
             sel.appendChild(o);
           });
           sel.addEventListener("change", () => {
@@ -2391,7 +2432,8 @@
           const unlocked = i === 0 || state.cleared[i - 1] || state.cleared[i];
           const cls = "room-pill" + (i === state.room ? " is-active" : "") + (state.cleared[i] ? " is-cleared" : "");
           const icon = state.cleared[i] ? "✓" : i === state.room ? "●" : unlocked ? "○" : "LOCK";
-          const b = el("button", { type: "button", className: cls, disabled: !unlocked, "aria-current": i === state.room ? "step" : null }, [el("span", { textContent: icon }), el("span", { textContent: i + 1 + "." + r.short })]);
+          const statusLabel = state.cleared[i] ? " (cleared)" : unlocked ? "" : " (locked)";
+          const b = el("button", { type: "button", className: cls, disabled: !unlocked, "aria-current": i === state.room ? "step" : null, "aria-label": "Room " + (i + 1) + ": " + r.name + statusLabel }, [el("span", { textContent: icon }), el("span", { textContent: i + 1 + "." + r.short })]);
           b.addEventListener("click", () => {
             if (unlocked && state.phase === "playing") {
               saveData.currentRoom = i;
@@ -2459,14 +2501,16 @@
             return;
           }
           AudioSys.unlock();
-          state.score += 150;
+          const paintPts = state.r5PaintScored ? 0 : 150;
+          state.r5PaintScored = true;
+          state.score += paintPts;
           state.r5Phase = "fix";
           dom.stagePill.textContent = "PHASE B · MINIMAL FIX";
           renderRoomInteractive();
           updateHintButton();
           refreshAnalysis();
           updateHUD();
-          setFeedback("Appendix E order verified! (+150 pts) Now free .tooltip with the fewest declarations.", "ok");
+          setFeedback("Appendix E order verified! (+" + paintPts + " pts) Now free .tooltip with the fewest declarations.", "ok");
           return;
         }
 
@@ -2483,13 +2527,14 @@
         }
 
         AudioSys.unlock();
+        const wasCleared = state.cleared[state.room];
         state.roomSolved = true;
         state.cleared[state.room] = true;
-        const pts = ROOM_ALARM[state.room].basePoints + (result.bonus || 0);
+        const pts = computeClearPoints(state.room, wasCleared, result.bonus || 0);
         state.score += pts;
         saveData.cleared = state.cleared.slice();
         dom.whyCard.setAttribute("open", "");
-        setFeedback(result.msg + " (+" + pts + " pts)", "ok");
+        setFeedback(wasCleared ? result.msg + " (already cleared — 0 extra pts)" : result.msg + " (+" + pts + " pts)", "ok");
         announce(result.msg);
 
         if (state.room === 4) {
@@ -2566,14 +2611,26 @@
         applyWhitelistedStyle("dropdown", "z-index", "99999");
         push("R2 Trap", "z-index 99999 still blocked", !ROOMS[1].check(evaluateTargets(), computeDiffCount()).ok, "Parent opacity traps it");
 
-        // R3: verify filter, will-change, contain each create a fixed containing block
+        // R2: alternate valid parent fix (position: relative + z-index: 3) passes
+        state.room = 1;
+        loadRoomDOM(1);
+        applyWhitelistedStyle("menu-panel", "position", "relative");
+        applyWhitelistedStyle("menu-panel", "z-index", "3");
+        push("R2 Alt", "parent z-index:3 passes", ROOMS[1].check(evaluateTargets(), computeDiffCount()).ok, "Parent raised above sibling");
+
+        // R3: verify ALL 4 triggers start at Δ 0 decls, trap fixed, AND pass when cleared
         state.room = 2;
-        ["filter", "will-change", "contain"].forEach((trig) => {
+        const r3ResetMap = { transform: "none", filter: "none", "will-change": "auto", contain: "none" };
+        ["transform", "filter", "will-change", "contain"].forEach((trig) => {
           state.r3Trigger = trig;
           loadRoomDOM(2);
-          const host = dom.miniDom.querySelector('[data-node-id="modal-host"]');
+          const initDiff = computeDiffCount();
+          const host = findMiniNode("modal-host");
           const cbs = getFixedContainingBlockTriggers(host);
-          push("R3 Trigger", trig + " traps fixed", cbs.length > 0, cbs.join(", "));
+          const initBlocked = cbs.length > 0;
+          applyWhitelistedStyle("modal-host", trig, r3ResetMap[trig]);
+          const clearedOk = ROOMS[2].check(evaluateTargets(), computeDiffCount()).ok;
+          push("R3 Trigger", trig + " trap & clear", initDiff === 0 && initBlocked && clearedOk, "Δ=" + initDiff + ", trapped=" + initBlocked + ", solved=" + clearedOk);
         });
         state.r3Trigger = "transform";
 
@@ -2583,9 +2640,28 @@
         applyWhitelistedStyle("card-group", "z-index", "10");
         push("R4 Trap", "magic z-index rejected", !ROOMS[3].check(evaluateTargets(), computeDiffCount()).ok, "Requires isolation: isolate");
 
-        // R5: Appendix E exact canonical order
+        // R5: Appendix E exact canonical order + reversed negative test
         const exactOrder = APPENDIX_E_LAYERS.map((l) => l.id);
         push("R5 AppE", "7 layers sorted", exactOrder.every((id, i) => APPENDIX_E_LAYERS.find((l) => l.id === id).rank === i + 1), "1..7 verified");
+        const revOrder = exactOrder.slice().reverse();
+        push("R5 AppE", "wrong order rejected", !revOrder.every((id, i) => APPENDIX_E_LAYERS.find((l) => l.id === id).rank === i + 1), "Reversed fails");
+
+        // R5 Phase B: alternate 1-decl fix earns bonus; 2-decl fix passes with 0 bonus
+        state.room = 4;
+        loadRoomDOM(4);
+        applyWhitelistedStyle("sticky-head", "z-index", "auto");
+        const r5Alt = ROOMS[4].check(evaluateTargets(), computeDiffCount());
+        push("R5 Alt", "1-decl sticky fix bonus", r5Alt.ok && r5Alt.bonus === 150, "bonus=" + r5Alt.bonus);
+        loadRoomDOM(4);
+        applyWhitelistedStyle("card-a", "z-index", "20");
+        applyWhitelistedStyle("card-a", "opacity", "1");
+        const r5NonOpt = ROOMS[4].check(evaluateTargets(), computeDiffCount());
+        push("R5 Bonus", "2-decl fix gets 0 bonus", r5NonOpt.ok && r5NonOpt.bonus === 0, "bonus=" + r5NonOpt.bonus);
+
+        // Regression checks: score-farming guard, crosshair isolation, localStorage room clamping
+        push("Scoring", "no re-clear farm", computeClearPoints(0, false, 0) === 200 && computeClearPoints(0, true, 0) === 0, "200 first, 0 repeat");
+        push("Layout", "stage isolation:isolate", getComputedStyle(dom.stageWrap).isolation === "isolate", "Crosshair contained");
+        push("Storage", "room index clamped", clampRoomIndex(-1) === 0 && clampRoomIndex(99) === 4 && clampRoomIndex(NaN) === 0 && clampRoomIndex("bad") === 0, "Clamped to 0..4");
 
         // Whitelist rejection test
         push("Security", "reject non-whitelisted prop", !applyWhitelistedStyle("badge", "display", "none"), "Blocked");
@@ -2621,6 +2697,7 @@
         state.r5Phase = "paint";
         state.r5Order = shuffle(APPENDIX_E_LAYERS.map((l) => l.id));
         state.r5PaintChecked = false;
+        state.r5PaintScored = false;
         state.lastTickAt = performance.now();
         dom.overlayStart.hidden = true;
         dom.overlayEnd.hidden = true;
@@ -2628,15 +2705,27 @@
         renderRoom(targetRoom);
       }
 
-      function timerTick(now) {
+      function timerTick() {
+        const now = performance.now();
         if (!state.lastTickAt) state.lastTickAt = now;
-        const dt = Math.min(0.25, (now - state.lastTickAt) / 1000);
+        const dt = Math.min(1, (now - state.lastTickAt) / 1000);
         state.lastTickAt = now;
         if (!state.paused && state.phase === "playing") {
           state.elapsedMs += dt * 1000;
           dom.timerValue.textContent = formatTime(state.elapsedMs);
         }
-        state.rafId = requestAnimationFrame(timerTick);
+      }
+
+      function startTimer() {
+        if (state.timerId !== null) return;
+        state.lastTickAt = performance.now();
+        state.timerId = setInterval(timerTick, 250);
+      }
+
+      function stopTimer() {
+        if (state.timerId === null) return;
+        clearInterval(state.timerId);
+        state.timerId = null;
       }
 
       dom.btnTryDoor.addEventListener("click", tryDoor);
@@ -2651,8 +2740,12 @@
       });
       dom.btnHint.addEventListener("click", useHint);
       dom.btnResetRoom.addEventListener("click", () => {
+        state.roomSolved = false;
+        dom.btnTryDoor.hidden = false;
+        dom.btnNextRoom.hidden = true;
         loadRoomDOM(state.room);
         renderRoomInteractive();
+        updateHintButton();
         refreshAnalysis();
         setFeedback("Room CSS reset to initial state.", "info");
       });
@@ -2728,8 +2821,10 @@
       });
       document.addEventListener("visibilitychange", () => {
         state.paused = document.hidden;
-        if (!document.hidden) {
-          state.lastTickAt = performance.now();
+        if (document.hidden) {
+          stopTimer();
+        } else {
+          startTimer();
           Engine3D.requestRender();
         }
       });
@@ -2749,7 +2844,7 @@
         runSelfTest();
       }
       Engine3D.init();
-      state.rafId = requestAnimationFrame(timerTick);
+      startTimer();
     </script>
   </body>
 </html>
