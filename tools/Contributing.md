@@ -377,17 +377,19 @@ When you open a PR, a template will be pre-filled. Fill in:
 
 ---
 
-## SSoC contributors
+## SWoC27 contributors
 
-If you're participating in **Social Summer of Code**:
+If you're participating in **SWoC27 (Social Winter of Code, Season 7)**:
 
-1. Filter [Issues](https://github.com/praveenscience/One-File-Tools/issues) by `Easy` or `Medium` labels
-2. Comment: *"I'd like to work on this as a part of SSoC"*
+1. Filter [Issues](https://github.com/praveenscience/One-File-Tools/issues?q=is%3Aissue+is%3Aopen+label%3ASWoC27) by the `SWoC27` label, then `Easy` or `Medium`
+2. Comment that you're participating in SWoC27, with a short plan of how you'll build it
 3. **Wait for assignment** — do not start before being assigned
-4. Include `SSoC` in your PR description
-5. Include `Fixes: #Issue` in your PR
-6. **One issue at a time** — complete your current task before picking another
+4. Include `SWoC27` in your PR description
+5. Include `Closes #<issue>` in your PR
+6. PRs are merged on or after **1 January 2027**, so add a note asking for that at the top of your PR
 7. **Original work only** — AI-generated tools without understanding will be rejected
+
+See [SWoC27 Contributors](../Contributing.md#swoc27-contributors) in the main guide for the full rules.
 
 ---
 

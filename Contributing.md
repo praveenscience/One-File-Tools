@@ -1,6 +1,6 @@
 # Contributing to One File Tools
 
-Thank you for your interest in contributing! Whether you’re here through **SSoC (Social Summer of Code)**, Hacktoberfest, or just because you love building useful things, you’re welcome here.
+Thank you for your interest in contributing! Whether you’re here through **SWoC27 (Social Winter of Code)**, Hacktoberfest, or just because you love building useful things, you’re welcome here.
 
 This guide will walk you through everything you need to know.
 
@@ -22,7 +22,7 @@ This guide will walk you through everything you need to know.
 - [Code Style](#code-style)
 - [Pull Request Process](#pull-request-process)
 - [Review & Labels](#review--labels)
-- [SSoC Contributors](#ssoc-contributors)
+- [SWoC27 Contributors](#swoc27-contributors)
 - [Need Help?](#need-help)
 
 ---
@@ -618,7 +618,7 @@ Using AI assistants is fine. Submitting their output without checking it is not.
 | `Easy`   | Straightforward tool with a single clear purpose and minimal logic       |
 | `Medium` | Tool with multiple features, interactive elements, or more complex logic |
 
-There are **no `Hard` labels** in this project. The single-file constraint naturally keeps scope manageable.
+Programme work also carries a base label, `SWoC27` for Social Winter of Code, Season 7. SWoC27 uses only `Easy` (about 70% of issues) and `Medium` (about 30%), with no `Hard`. Quizzes are `Easy`. Games and quests, including ones built with Phaser or Three.js, are `Medium`.
 
 ### Who assigns labels?
 
@@ -633,24 +633,25 @@ Difficulty labels are assigned by the maintainer ([@praveenscience](https://gith
 
 ---
 
-## SSoC Contributors
+## SWoC27 Contributors
 
-Welcome to **Social Summer of Code**! Here’s what you need to know:
+Welcome to **Social Winter of Code, Season 7**! Here’s what you need to know:
 
-### Quick start for SSoC
+### Quick start for SWoC27
 
-1. Go to the [Issues](https://github.com/praveenscience/One-File-Tools/issues) tab.
-2. Filter by `Easy` or `Medium` labels.
+1. Go to the [Issues](https://github.com/praveenscience/One-File-Tools/issues?q=is%3Aissue+is%3Aopen+label%3ASWoC27) tab and filter by the `SWoC27` label.
+2. Pick a difficulty: `Easy` or `Medium`.
 3. Find an unassigned issue.
-4. Comment: _“I’d like to work on this as a part of SSoC”_.
+4. Comment that you’re participating in SWoC27, with a short plan of how you’ll build it.
 5. Wait for assignment (do not start before being assigned).
 6. Fork, build, and submit your PR.
-7. Include `SSoC` in your PR description for tracking.
-8. Include the “Fixes: #Issue” as a part.
+7. Include `SWoC27` in your PR description for tracking.
+8. Link the issue with `Closes #<issue>`.
+9. PRs can be opened and reviewed now. They are merged on or after **1 January 2027**, when the SWoC27 coding period starts, so add a note asking for that at the top of your PR.
 
-### SSoC ground rules
+### SWoC27 ground rules
 
-- **One issue at a time:** Complete your current task before picking up another.
+- **Multiple issues are fine:** You can work on more than one assigned issue. If one goes quiet for a while, you'll get a friendly nudge on the issue. If there's still no update after that, it may be reassigned.
 - **Claim before you code:** Always get assigned first.
 - **Original work only:** AI-generated tools without understanding will be rejected. You should be able to explain every line of your code.
 - **No spam PRs:** Low-effort PRs (renaming variables, adding unnecessary comments, trivial whitespace changes) will be closed and may result in being blocked.
@@ -659,7 +660,7 @@ Welcome to **Social Summer of Code**! Here’s what you need to know:
 ### Earning points
 
 - Your contribution earns points based on the difficulty label of the issue.
-- Points are tracked on the [SSoC leaderboard](https://portal.socialsummerofcode.com/leaderboard).
+- Points are tracked by SWoC on its leaderboard.
 - Quality matters more than quantity - one well-built tool is worth more than five half-finished ones.
 
 ---
@@ -667,7 +668,7 @@ Welcome to **Social Summer of Code**! Here’s what you need to know:
 ## Need Help?
 
 - **Stuck on something?** Comment on the issue you’re working on.
-- **Not sure which tool to pick?** Look for issues labeled `Easy` and `good first issue`.
+- **Not sure which tool to pick?** Look for issues labeled `SWoC27` and `Easy`, or `good first issue`.
 - **Found a bug?** Use the [Bug Report](https://github.com/praveenscience/One-File-Tools/issues/new?template=bug-report.yml) template.
 - **Have a tool idea?** Use the [New Tool Idea](https://github.com/praveenscience/One-File-Tools/issues/new?template=new-tool-idea.yml) template.
 - **General questions?** Open a discussion or reach out to the maintainer.
