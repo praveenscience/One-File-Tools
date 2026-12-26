@@ -85,6 +85,7 @@
       <label>Haunting <meter id="haunting" min="0" max="100" value="0"></meter></label>
       <span id="hauntingText">0%</span>
       <button type="button" id="reset">Reset progress</button>
+<nav id="doors" aria-label="Walk to a room"></nav>
     </header>
     <main>
       <div id="game"></div>
@@ -104,7 +105,7 @@
       // STATE
       const KEY = "inaccessible-manor";
       const $ = (id) => document.getElementById(id);
-      const state = { room: 0, haunting: 0 };
+      const state = { room: 0, haunting: 0, freed: 0 };
       let token = 0;
 
       function el(tag, text) {
@@ -122,6 +123,8 @@
           const s = JSON.parse(localStorage.getItem(KEY));
           if (Number.isInteger(s.room) && s.room >= 0 && s.room < ROOMS.length) state.room = s.room;
           if (s.haunting >= 0 && s.haunting < 100) state.haunting = s.haunting;
+if (Number.isInteger(s.freed) && s.freed >= 0 && s.freed <= ROOMS.length) state.freed = s.freed;
+state.room = Math.min(state.room, state.freed);
         } catch (e) {}
       }
 
@@ -528,7 +531,7 @@
         const again = el("button", "Try again");
         again.addEventListener("click", restart);
         $("result").append(again);
-        state.room = state.haunting = 0;
+        state.room = state.haunting = state.freed = 0;
         save();
       }
       function showMeter() {
@@ -542,12 +545,13 @@
         $("roomText").textContent = r.text;
         ["room", "inspector", "result"].forEach((id) => $(id).replaceChildren());
         r.build($("room"));
-        $("panel").classList.toggle("keyboard-only", !!r.keyboardOnly && matchMedia("(pointer: fine)").matches);
+        drawMap(state.freed);
+        ["panel", "game", "doors"].forEach((id) => $(id).classList.toggle("keyboard-only", !!r.keyboardOnly && matchMedia("(pointer: fine)").matches));
         lock(false);
         showMeter();
       }
       function restart() {
-        state.room = state.haunting = 0;
+        state.room = state.haunting = state.freed = 0;
         save();
         loadRoom();
       }
@@ -572,6 +576,9 @@
           return haunt(20);
         }
         say("The ghost is free! " + r.why);
+        state.freed = Math.max(state.freed, state.room + 1);
+save();
+drawMap(state.freed);
         const link = el("a", "Read more about why");
         link.href = r.link;
         link.target = "_blank";
@@ -599,6 +606,75 @@
       load();
       loadRoom();
       // MAP
+      var mapScene, mapFreed, lastDoor;
+      function goTo(i) {
+        if (i > state.freed || i === state.room) return;
+        state.room = i;
+        save();
+        loadRoom();
+        $("roomTitle").tabIndex = -1;
+        $("roomTitle").focus();
+      }
+      function drawDoors() {
+        $("doors").replaceChildren(
+          ...ROOMS.map((r, i) => {
+            const b = el("button", i + 1 + ". " + r.title);
+            b.type = "button";
+            b.disabled = i > state.freed;
+            if (i === state.room) b.setAttribute("aria-current", "step");
+            b.addEventListener("click", () => goTo(i));
+            return b;
+          })
+        );
+      }
+      function drawMap(freed) {
+        drawDoors();
+        mapFreed = freed;
+        if (!mapScene) return;
+        const s = mapScene,
+          calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        s.tweens.killAll();
+        s.children.removeAll(true);
+        ROOMS.forEach((r, i) => {
+          const x = 80 + i * 160;
+          s.add.image(x, 210, "door").setTint(i < freed ? 0x8ff0c8 : i === state.room ? 0xffd27f : 0x6b628f).setInteractive().on("pointerdown", () => goTo(i));
+          s.add.text(x, 290, i + 1 + (i < freed ? " freed" : " locked"), { fontSize: "18px", color: "#f1eefc" }).setOrigin(0.5);
+          if (i < freed) {
+            const ghost = s.add.image(x, 110, "ghost");
+            if (!calm) s.tweens.add({ targets: ghost, y: 90, duration: 900, yoyo: true, repeat: -1 });
+          }
+        });
+        const x = 80 + state.room * 160,
+          player = s.add.circle(calm || lastDoor === undefined ? x : 80 + lastDoor * 160, 250, 14, 0xffb3a7);
+        if (!calm) s.tweens.add({ targets: player, x, duration: 700 });
+        lastDoor = state.room;
+        s.game.canvas.setAttribute("aria-label", "Manor map: you are at room " + (state.room + 1) + " of 5, " + freed + " ghosts freed.");
+      }
+
+      $("game").style.cssText = "height:360px;align-self:start;overflow:hidden";
+      const game = new Phaser.Game({
+        type: Phaser.AUTO,
+        parent: "game",
+        transparent: true,
+        scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 800, height: 360 },
+        scene: {
+          create() {
+            const g = this.make.graphics({ add: false });
+            g.fillStyle(0xffffff).fillRoundedRect(0, 0, 90, 130, { tl: 45, tr: 45, bl: 0, br: 0 });
+            g.fillStyle(0x1b1830).fillCircle(70, 75, 6);
+            g.generateTexture("door", 90, 130);
+            g.clear();
+            g.fillStyle(0xf1eefc).fillCircle(25, 25, 25).fillRect(0, 25, 50, 30);
+            g.fillStyle(0x1b1830).fillCircle(17, 22, 4).fillCircle(33, 22, 4);
+            g.generateTexture("ghost", 50, 55);
+            g.destroy();
+            this.game.canvas.setAttribute("role", "img");
+            mapScene = this;
+            drawMap(mapFreed);
+          }
+        }
+      });
+      document.addEventListener("visibilitychange", () => (document.hidden ? game.loop.sleep() : game.loop.wake()));
       // SELFTEST
     </script>
   </body>
