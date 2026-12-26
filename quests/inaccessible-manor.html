@@ -17,6 +17,7 @@ button, input, select { font:inherit; padding:8px; }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 meter { width:200px; }
 @media (max-width:700px) { main { grid-template-columns:1fr; } }
+input[type="color"] { width:56px; height:36px; padding:2px; vertical-align:middle; }
 /* ROOM STYLES */
 </style>
 </head>
@@ -168,7 +169,58 @@ const ROOMS = [{
       input.setAttribute('autocomplete', token);
     });
   }
+}, {
+  title: 'The Conservatory',
+  text: 'Faded words are painted on the wall. Change the colours until small text reaches 4.5:1 and large text reaches 3:1.',
+  rules: ['color-contrast'],
+  hint: 'Make one colour much darker and the other much lighter.',
+  why: 'People with low vision need a strong difference between text and background.',
+  link: 'https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html',
+  build(room) {
+    const wall = el('div'), title = el('p', 'The glass garden'), note = el('p', 'Water the orchids at dusk.');
+    wall.id = 'wall';
+    wall.style.cssText = 'padding:12px;color:#8d87a8;background:#aaa4c2';
+    title.style.fontSize = '24px';
+    note.style.fontSize = '16px';
+    wall.append(title, note);
+    room.append(wall);
+
+    const live = el('p');
+    const update = () => { live.textContent = 'Contrast ratio: ' + ratio(wall).toFixed(2) + ':1'; };
+    [['Text colour', 'color', '#8d87a8'], ['Wall colour', 'backgroundColor', '#aaa4c2']].forEach(([name, prop, start]) => {
+      const label = el('label', name + ' '), input = el('input');
+      input.type = 'color';
+      input.value = start;
+      input.addEventListener('input', () => { wall.style[prop] = input.value; update(); });
+      label.append(input);
+      $('inspector').append(label, ' ');
+    });
+    $('inspector').append(live);
+    update();
+  },
+  check(room) {
+    const wall = room.querySelector('#wall'), found = ratio(wall);
+    return [...wall.children]
+      .filter(p => found < (parseFloat(getComputedStyle(p).fontSize) >= 24 ? 3 : 4.5))
+      .map(p => '"' + p.textContent + '" is still too faint.');
+  },
+  solve(room) {
+    room.querySelector('#wall').style.cssText += 'color:#111111;background:#ffffff';
+  }
 }];
+
+function luminance(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).map(v => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function ratio(node) {
+  const style = getComputedStyle(node);
+  const [low, high] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => a - b);
+  return (high + 0.05) / (low + 0.05);
+}
 
 // ENGINE
 function lock(locked) {
