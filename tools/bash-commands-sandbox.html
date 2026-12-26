@@ -285,6 +285,14 @@
         };
 
         // --- Command Implementations ---
+        const esc = (value) =>
+          String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
         const commands = {
           help: () => {
             const helpData = [
@@ -313,11 +321,11 @@
             const path = args[0] ? resolvePath(args[0]) : currentPath;
             const node = getPathNode(path);
             if (!node || node.type !== "directory") {
-              return `<span class="error">ls: cannot access '${args[0] || "."}': No such file or directory</span>`;
+              return `<span class="error">ls: cannot access '${esc(args[0] || ".")}': No such file or directory</span>`;
             }
             return Object.keys(node.children)
               .map((name) => {
-                return node.children[name].type === "directory" ? `<span class="directory">${name}</span>` : name;
+                return node.children[name].type === "directory" ? `<span class="directory">${esc(name)}</span>` : esc(name);
               })
               .join("  ");
           },
@@ -330,13 +338,13 @@
             const newPath = resolvePath(args[0]);
             const node = getPathNode(newPath);
             if (!node || node.type !== "directory") {
-              return `<span class="error">cd: ${args[0]}: No such file or directory</span>`;
+              return `<span class="error">cd: ${esc(args[0])}: No such file or directory</span>`;
             }
             currentPath = newPath;
             renderDesktopIcons();
             return "";
           },
-          pwd: () => currentPath,
+          pwd: () => esc(currentPath),
           cat: (args) => {
             const cmdStr = args.join(" ");
             const redirectMatch = cmdStr.match(/(.*)>\s*(\S+)/);
@@ -350,8 +358,8 @@
               for (const file of sourceFiles) {
                 const path = resolvePath(file);
                 const node = getPathNode(path);
-                if (!node) return `<span class="error">cat: ${file}: No such file or directory</span>`;
-                if (node.type === "directory") return `<span class="error">cat: ${file}: Is a directory</span>`;
+                if (!node) return `<span class="error">cat: ${esc(file)}: No such file or directory</span>`;
+                if (node.type === "directory") return `<span class="error">cat: ${esc(file)}: Is a directory</span>`;
                 combinedContent += node.content + "\n";
               }
 
@@ -360,11 +368,11 @@
               const destName = destParts.pop();
               const parentPath = "/" + destParts.join("/");
               const parentNode = getPathNode(parentPath);
-              if (!parentNode) return `<span class="error">cat: cannot create file '${destFile}': No such file or directory</span>`;
+              if (!parentNode) return `<span class="error">cat: cannot create file '${esc(destFile)}': No such file or directory</span>`;
 
               // Check limit only if file is new
               if (!parentNode.children[destName] && Object.keys(parentNode.children).length >= MAX_FS_ITEMS) {
-                return `<span class="error">cat: cannot create file '${destFile}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
+                return `<span class="error">cat: cannot create file '${esc(destFile)}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
               }
               parentNode.children[destName] = { type: "file", content: combinedContent.trim() };
               renderDesktopIcons();
@@ -373,9 +381,9 @@
               if (!args[0]) return "";
               const path = resolvePath(args[0]);
               const node = getPathNode(path);
-              if (!node) return `<span class="error">cat: ${args[0]}: No such file or directory</span>`;
-              if (node.type === "directory") return `<span class="error">cat: ${args[0]}: Is a directory</span>`;
-              return node.content;
+              if (!node) return `<span class="error">cat: ${esc(args[0])}: No such file or directory</span>`;
+              if (node.type === "directory") return `<span class="error">cat: ${esc(args[0])}: Is a directory</span>`;
+              return esc(node.content);
             }
           },
           echo: (args) => {
@@ -390,7 +398,7 @@
               let node = getPathNode(path);
 
               if (node && node.type === "directory") {
-                return `<span class="error">echo: cannot write to '${fileName}': It is a directory</span>`;
+                return `<span class="error">echo: cannot write to '${esc(fileName)}': It is a directory</span>`;
               }
               if (!node) {
                 const touchResult = commands.touch([fileName]);
@@ -402,7 +410,7 @@
               node.content += (node.content ? "\n" : "") + text;
               return "";
             }
-            return cmdStr;
+            return esc(cmdStr);
           },
           mkdir: (args) => {
             if (!args[0]) return `<span class="error">mkdir: missing operand</span>`;
@@ -413,13 +421,13 @@
             const parentNode = getPathNode(parentPath);
 
             if (!parentNode || parentNode.type !== "directory") {
-              return `<span class="error">mkdir: cannot create directory '${args[0]}': No such file or directory</span>`;
+              return `<span class="error">mkdir: cannot create directory '${esc(args[0])}': No such file or directory</span>`;
             }
             if (parentNode.children[newDirName]) {
-              return `<span class="error">mkdir: cannot create directory '${args[0]}': File exists</span>`;
+              return `<span class="error">mkdir: cannot create directory '${esc(args[0])}': File exists</span>`;
             }
             if (Object.keys(parentNode.children).length >= MAX_FS_ITEMS) {
-              return `<span class="error">mkdir: cannot create directory '${args[0]}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
+              return `<span class="error">mkdir: cannot create directory '${esc(args[0])}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
             }
             parentNode.children[newDirName] = { type: "directory", children: {} };
             renderDesktopIcons();
@@ -434,11 +442,11 @@
             const parentNode = getPathNode(parentPath);
 
             if (!parentNode || parentNode.type !== "directory") {
-              return `<span class="error">touch: cannot touch '${args[0]}': No such file or directory</span>`;
+              return `<span class="error">touch: cannot touch '${esc(args[0])}': No such file or directory</span>`;
             }
             if (!parentNode.children[newFileName]) {
               if (Object.keys(parentNode.children).length >= MAX_FS_ITEMS) {
-                return `<span class="error">touch: cannot create file '${args[0]}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
+                return `<span class="error">touch: cannot create file '${esc(args[0])}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
               }
               parentNode.children[newFileName] = { type: "file", content: "" };
               renderDesktopIcons();
@@ -466,11 +474,11 @@
             if (!parentNode || !parentNode.children[name]) {
               // If -f was passed, rm shouldn't complain if file doesn't exist.
               if (args[0].startsWith("-") && args[0].includes("f")) return "";
-              return `<span class="error">rm: cannot remove '${targetName}': No such file or directory</span>`;
+              return `<span class="error">rm: cannot remove '${esc(targetName)}': No such file or directory</span>`;
             }
 
             if (parentNode.children[name].type === "directory" && !isRecursive) {
-              return `<span class="error">rm: cannot remove '${targetName}': Is a directory</span>`;
+              return `<span class="error">rm: cannot remove '${esc(targetName)}': Is a directory</span>`;
             }
 
             delete parentNode.children[name];
@@ -492,7 +500,7 @@
 
           const prompt = document.createElement("span");
           prompt.className = "prompt";
-          prompt.innerHTML = `<span class="user">user@one-file-tools</span>:<span class="path">${currentPath.replace(fs["/"].children.home.children.user, "~")}</span>$`;
+          prompt.innerHTML = `<span class="user">user@one-file-tools</span>:<span class="path">${esc(currentPath.replace(fs["/"].children.home.children.user, "~"))}</span>$`;
 
           const inputContainer = document.createElement("div");
           inputContainer.className = "input-container";
@@ -534,7 +542,7 @@
             const output = commands[command](args);
             writeOutput(output);
           } else {
-            writeOutput(`<span class="error">${command}: command not found</span>`);
+            writeOutput(`<span class="error">${esc(command)}: command not found</span>`);
           }
         };
 
@@ -603,8 +611,8 @@
               input.value += "/";
             }
           } else if (matches.length > 1) {
-            writeOutput(`<span class="prompt">${input.previousElementSibling.innerHTML}</span> ${value}`);
-            writeOutput(matches.join("\n"));
+            writeOutput(`<span class="prompt">${input.parentElement.previousElementSibling.innerHTML}</span> ${esc(value)}`);
+            writeOutput(matches.map(esc).join("\n"));
             createPromptAndScroll(value);
           }
         };
