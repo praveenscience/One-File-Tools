@@ -114,6 +114,60 @@ const ROOMS = [{
     room.querySelector('[data-kind="info"]').alt = 'Lady Ashby wearing a red hat';
     room.querySelector('[data-kind="decor"]').alt = '';
   }
+}, {
+  title: 'The Library',
+  text: 'This sign-in form uses placeholders as labels. The inputs have the ids email-box and pass-box. Connect real labels and set autocomplete.',
+  rules: ['label', 'autocomplete-valid'],
+  hint: 'Change each span to a label, point "for" at its input, and pick the matching autocomplete.',
+  why: 'A placeholder disappears as you type. A real label stays and names the field for screen readers.',
+  link: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label',
+  build(room) {
+    [['Email', 'email', 'email-box'], ['Password', 'password', 'pass-box']].forEach(([name, type, id]) => {
+      const row = el('p'), text = el('span', name + ' '), input = el('input');
+      input.type = type;
+      input.id = id;
+      input.placeholder = name;
+      row.append(text, input);
+      room.append(row);
+
+      const controls = el('p', name + ': ');
+      const pick = (title, options, apply) => {
+        const select = el('select');
+        select.setAttribute('aria-label', name + ' ' + title);
+        options.sort(() => Math.random() - 0.5);
+        [title, ...options].forEach((o, i) => select.add(new Option(o, i ? o : '')));
+        select.addEventListener('change', () => apply(select.value));
+        controls.append(select, ' ');
+      };
+      pick('tag', ['span', 'label'], tag => {
+        const old = row.firstChild, node = el(tag || 'span', name + ' ');
+        if (old.hasAttribute('for')) node.setAttribute('for', old.getAttribute('for'));
+        old.replaceWith(node);
+      });
+      pick('for', ['email-box', 'pass-box'], v => row.firstChild.setAttribute('for', v));
+      pick('autocomplete', ['email', 'current-password', 'emial'], v => input.setAttribute('autocomplete', v));
+      $('inspector').append(controls);
+    });
+  },
+  check(room) {
+    const problems = [];
+    [['email-box', 'Email', 'email'], ['pass-box', 'Password', 'current-password']].forEach(([id, name, token]) => {
+      const input = room.querySelector('#' + id);
+      const labels = [...input.labels];
+      if (labels.length !== 1 || !labels[0].textContent.includes(name)) problems.push(name + ' needs its own connected label.');
+      if (input.getAttribute('autocomplete') !== token) problems.push(name + ' needs the right autocomplete value.');
+    });
+    return problems;
+  },
+  solve(room) {
+    [['email-box', 'Email', 'email'], ['pass-box', 'Password', 'current-password']].forEach(([id, name, token]) => {
+      const input = room.querySelector('#' + id);
+      const label = el('label', name + ' ');
+      label.htmlFor = id;
+      input.parentNode.firstChild.replaceWith(label);
+      input.setAttribute('autocomplete', token);
+    });
+  }
 }];
 
 // ENGINE
@@ -174,11 +228,22 @@ async function audit() {
     return haunt(20);
   }
   say('The ghost is free! ' + r.why);
-  const link = el('a', 'Read the WCAG guidance');
+  const link = el('a', 'Read more about why');
   link.href = r.link;
   link.target = '_blank';
   link.style.color = 'var(--accent)';
   $('result').append(link);
+  if (state.room < ROOMS.length - 1) {
+    const next = el('button', 'Next room');
+    next.addEventListener('click', () => {
+      state.room++;
+      save();
+      loadRoom();
+      $('roomTitle').tabIndex = -1;
+      $('roomTitle').focus();
+    });
+    $('result').append(el('br'), next);
+  }
 }
 
 $('audit').addEventListener('click', audit);
