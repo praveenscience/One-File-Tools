@@ -207,6 +207,81 @@ const ROOMS = [{
   solve(room) {
     room.querySelector('#wall').style.cssText += 'color:#111111;background:#ffffff';
   }
+}, {
+  title: 'The Ballroom',
+  text: '"Start the dance" is only a clickable div, and "Dim the lights" jumps the Tab queue. Fix both for keyboard users.',
+  rules: ['button-name', 'tabindex'],
+  hint: 'A native button is the cleanest fix. Then remove the positive tabindex.',
+  why: 'Native buttons get focus, Enter and Space for free. Positive tabindex values scramble the focus order.',
+  link: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button',
+  build(room) {
+    const fix = { tag: 'div', role: '', tabindex: '', keys: false };
+    const make = () => {
+      const node = el(fix.tag, 'Start the dance');
+      node.id = 'dance';
+      if (fix.tag === 'button') node.type = 'button';
+      if (fix.role) node.setAttribute('role', fix.role);
+      if (fix.tabindex) node.setAttribute('tabindex', fix.tabindex);
+      node.style.cssText = 'display:inline-block;margin-right:8px';
+      node.addEventListener('keydown', e => {
+        if (fix.tag === 'div' && fix.keys && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          node.click();
+        }
+      });
+      return node;
+    };
+    const lights = el('button', 'Dim the lights');
+    lights.type = 'button';
+    lights.id = 'lights';
+    lights.tabIndex = 5;
+    room.append(make(), lights);
+
+    const pick = (name, options, apply) => {
+      const label = el('label', name + ' '), select = el('select');
+      options.sort(() => Math.random() - 0.5);
+      ['choose', ...options].forEach((o, i) => select.add(new Option(o, i ? o : '')));
+      select.addEventListener('change', () => apply(select.value));
+      label.append(select);
+      const row = el('p');
+      row.append(label);
+      $('inspector').append(row);
+    };
+    const redraw = () => $('dance').replaceWith(make());
+    pick('Dance: tag', ['div', 'button'], v => { fix.tag = v || 'div'; redraw(); });
+    pick('Dance: role', ['button', 'link'], v => { fix.role = v; redraw(); });
+    pick('Dance: tabindex', ['0', '-1'], v => { fix.tabindex = v; redraw(); });
+    pick('Dance: key handlers', ['none', 'Enter and Space'], v => { fix.keys = v === 'Enter and Space'; });
+    pick('Lights: tabindex', ['5', '1', 'remove'], v => {
+      if (v === 'remove') $('lights').removeAttribute('tabindex');
+      else $('lights').setAttribute('tabindex', v || '5');
+    });
+  },
+  check(room) {
+    const dance = room.querySelector('#dance'), problems = [];
+    if (dance.tagName === 'BUTTON') {
+      if (dance.tabIndex < 0) problems.push('Tab cannot reach "Start the dance".');
+      if (dance.hasAttribute('role') && dance.getAttribute('role') !== 'button') problems.push('That role hides the fact that it is a button.');
+    } else {
+      let hits = 0;
+      const count = () => hits++;
+      dance.addEventListener('click', count);
+      ['Enter', ' '].forEach(key => dance.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true })));
+      dance.removeEventListener('click', count);
+      if (dance.getAttribute('role') !== 'button') problems.push('Screen readers do not know this div is a button.');
+      if (dance.getAttribute('tabindex') !== '0') problems.push('Tab cannot reach "Start the dance" in order.');
+      if (hits !== 2) problems.push('Enter and Space do not both work.');
+    }
+    if ([...room.querySelectorAll('[tabindex]')].some(n => n.tabIndex > 0)) problems.push('A positive tabindex is hijacking the focus order.');
+    return problems;
+  },
+  solve(room) {
+    const button = el('button', 'Start the dance');
+    button.type = 'button';
+    button.id = 'dance';
+    room.querySelector('#dance').replaceWith(button);
+    room.querySelector('#lights').removeAttribute('tabindex');
+  }
 }];
 
 function luminance(rgb) {
