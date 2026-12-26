@@ -1,385 +1,605 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Inaccessible Manor</title>
-<style>
-:root { --bg:#1b1830; --panel:#29244a; --text:#f1eefc; --accent:#8ff0c8; --danger:#ffb3a7; }
-* { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font-family: Georgia, serif; }
-header, main { max-width:1200px; margin:auto; padding:12px; }
-main { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
-#game, #panel { background:var(--panel); border-radius:8px; min-width:0; }
-#game { min-height:360px; }
-#panel { padding:16px; }
-button, input, select { font:inherit; padding:8px; }
-:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-meter { width:200px; }
-@media (max-width:700px) { main { grid-template-columns:1fr; } }
-input[type="color"] { width:56px; height:36px; padding:2px; vertical-align:middle; }
-/* ROOM STYLES */
-</style>
-</head>
-<body>
-<header>
-  <h1>The Inaccessible Manor</h1>
-  <label>Haunting <meter id="haunting" min="0" max="100" value="0"></meter></label>
-  <span id="hauntingText">0%</span>
-  <button type="button" id="reset">Reset progress</button>
-</header>
-<main>
-  <div id="game"></div>
-  <section id="panel" aria-labelledby="roomTitle">
-    <h2 id="roomTitle">Entrance hall</h2>
-    <p id="roomText">Free the ghosts by fixing each room.</p>
-    <div id="room"></div>
-    <div id="inspector"></div>
-    <button type="button" id="hint">Hint (+10% haunting)</button>
-    <button type="button" id="audit">Submit audit</button>
-    <div id="result" aria-live="polite"></div>
-  </section>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.9.1/axe.min.js"></script>
-<script>
-// STATE
-const KEY = 'inaccessible-manor';
-const $ = id => document.getElementById(id);
-const state = { room: 0, haunting: 0 };
-let token = 0;
-
-function el(tag, text) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  return node;
-}
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-}
-function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (Number.isInteger(s.room) && s.room >= 0 && s.room < ROOMS.length) state.room = s.room;
-    if (s.haunting >= 0 && s.haunting < 100) state.haunting = s.haunting;
-  } catch (e) {}
-}
-
-// ROOMS
-function picture(kind, shape) {
-  const img = el('img');
-  img.dataset.kind = kind;
-  img.width = 120;
-  img.src = 'data:image/svg+xml,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#554a80"/>' + shape + '</svg>');
-  return img;
-}
-
-const ROOMS = [{
-  title: 'The Portrait Gallery',
-  text: 'One picture is a portrait of Lady Ashby in a red hat. The other is a decorative swirl. Fix their alt attributes.',
-  rules: ['image-alt'],
-  hint: 'Describe the portrait. Give the swirl an empty alt.',
-  why: 'Screen readers read informative alt text aloud and skip images with alt="".',
-  link: 'https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html',
-  build(room) {
-    room.append(
-      picture('info', '<circle cx="50" cy="55" r="22" fill="#f1d3b8"/><path d="M20 38h60L65 15H35z" fill="#c0392b"/>'),
-      picture('decor', '<path d="M15 50q18-35 35 0t35 0" fill="none" stroke="#8ff0c8" stroke-width="5"/>'));
-    room.querySelectorAll('img').forEach((img, i) => {
-      const row = el('p'), add = el('input'), value = el('input');
-      const addLabel = el('label', ' Image ' + (i + 1) + ' has alt ');
-      add.type = 'checkbox';
-      addLabel.prepend(add);
-      value.setAttribute('aria-label', 'Alt text for image ' + (i + 1));
-      value.disabled = true;
-      const apply = () => {
-        value.disabled = !add.checked;
-        if (add.checked) img.setAttribute('alt', value.value);
-        else img.removeAttribute('alt');
-      };
-      add.addEventListener('change', apply);
-      value.addEventListener('input', apply);
-      row.append(addLabel, value);
-      $('inspector').append(row);
-    });
-  },
-  check(room) {
-    const alt = room.querySelector('[data-kind="info"]').getAttribute('alt') || '';
-    const problems = [];
-    if (!alt.trim() || /\.(jpe?g|png|svg|gif)$/i.test(alt.trim())) problems.push('The portrait needs a meaningful description.');
-    if (room.querySelector('[data-kind="decor"]').getAttribute('alt') !== '') problems.push('The swirl is decorative: its alt should be empty.');
-    return problems;
-  },
-  solve(room) {
-    room.querySelector('[data-kind="info"]').alt = 'Lady Ashby wearing a red hat';
-    room.querySelector('[data-kind="decor"]').alt = '';
-  }
-}, {
-  title: 'The Library',
-  text: 'This sign-in form uses placeholders as labels. The inputs have the ids email-box and pass-box. Connect real labels and set autocomplete.',
-  rules: ['label', 'autocomplete-valid'],
-  hint: 'Change each span to a label, point "for" at its input, and pick the matching autocomplete.',
-  why: 'A placeholder disappears as you type. A real label stays and names the field for screen readers.',
-  link: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label',
-  build(room) {
-    [['Email', 'email', 'email-box'], ['Password', 'password', 'pass-box']].forEach(([name, type, id]) => {
-      const row = el('p'), text = el('span', name + ' '), input = el('input');
-      input.type = type;
-      input.id = id;
-      input.placeholder = name;
-      row.append(text, input);
-      room.append(row);
-
-      const controls = el('p', name + ': ');
-      const pick = (title, options, apply) => {
-        const select = el('select');
-        select.setAttribute('aria-label', name + ' ' + title);
-        options.sort(() => Math.random() - 0.5);
-        [title, ...options].forEach((o, i) => select.add(new Option(o, i ? o : '')));
-        select.addEventListener('change', () => apply(select.value));
-        controls.append(select, ' ');
-      };
-      pick('tag', ['span', 'label'], tag => {
-        const old = row.firstChild, node = el(tag || 'span', name + ' ');
-        if (old.hasAttribute('for')) node.setAttribute('for', old.getAttribute('for'));
-        old.replaceWith(node);
-      });
-      pick('for', ['email-box', 'pass-box'], v => row.firstChild.setAttribute('for', v));
-      pick('autocomplete', ['email', 'current-password', 'emial'], v => input.setAttribute('autocomplete', v));
-      $('inspector').append(controls);
-    });
-  },
-  check(room) {
-    const problems = [];
-    [['email-box', 'Email', 'email'], ['pass-box', 'Password', 'current-password']].forEach(([id, name, token]) => {
-      const input = room.querySelector('#' + id);
-      const labels = [...input.labels];
-      if (labels.length !== 1 || !labels[0].textContent.includes(name)) problems.push(name + ' needs its own connected label.');
-      if (input.getAttribute('autocomplete') !== token) problems.push(name + ' needs the right autocomplete value.');
-    });
-    return problems;
-  },
-  solve(room) {
-    [['email-box', 'Email', 'email'], ['pass-box', 'Password', 'current-password']].forEach(([id, name, token]) => {
-      const input = room.querySelector('#' + id);
-      const label = el('label', name + ' ');
-      label.htmlFor = id;
-      input.parentNode.firstChild.replaceWith(label);
-      input.setAttribute('autocomplete', token);
-    });
-  }
-}, {
-  title: 'The Conservatory',
-  text: 'Faded words are painted on the wall. Change the colours until small text reaches 4.5:1 and large text reaches 3:1.',
-  rules: ['color-contrast'],
-  hint: 'Make one colour much darker and the other much lighter.',
-  why: 'People with low vision need a strong difference between text and background.',
-  link: 'https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html',
-  build(room) {
-    const wall = el('div'), title = el('p', 'The glass garden'), note = el('p', 'Water the orchids at dusk.');
-    wall.id = 'wall';
-    wall.style.cssText = 'padding:12px;color:#8d87a8;background:#aaa4c2';
-    title.style.fontSize = '24px';
-    note.style.fontSize = '16px';
-    wall.append(title, note);
-    room.append(wall);
-
-    const live = el('p');
-    const update = () => { live.textContent = 'Contrast ratio: ' + ratio(wall).toFixed(2) + ':1'; };
-    [['Text colour', 'color', '#8d87a8'], ['Wall colour', 'backgroundColor', '#aaa4c2']].forEach(([name, prop, start]) => {
-      const label = el('label', name + ' '), input = el('input');
-      input.type = 'color';
-      input.value = start;
-      input.addEventListener('input', () => { wall.style[prop] = input.value; update(); });
-      label.append(input);
-      $('inspector').append(label, ' ');
-    });
-    $('inspector').append(live);
-    update();
-  },
-  check(room) {
-    const wall = room.querySelector('#wall'), found = ratio(wall);
-    return [...wall.children]
-      .filter(p => found < (parseFloat(getComputedStyle(p).fontSize) >= 24 ? 3 : 4.5))
-      .map(p => '"' + p.textContent + '" is still too faint.');
-  },
-  solve(room) {
-    room.querySelector('#wall').style.cssText += 'color:#111111;background:#ffffff';
-  }
-}, {
-  title: 'The Ballroom',
-  text: '"Start the dance" is only a clickable div, and "Dim the lights" jumps the Tab queue. Fix both for keyboard users.',
-  rules: ['button-name', 'tabindex'],
-  hint: 'A native button is the cleanest fix. Then remove the positive tabindex.',
-  why: 'Native buttons get focus, Enter and Space for free. Positive tabindex values scramble the focus order.',
-  link: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button',
-  build(room) {
-    const fix = { tag: 'div', role: '', tabindex: '', keys: false };
-    const make = () => {
-      const node = el(fix.tag, 'Start the dance');
-      node.id = 'dance';
-      if (fix.tag === 'button') node.type = 'button';
-      if (fix.role) node.setAttribute('role', fix.role);
-      if (fix.tabindex) node.setAttribute('tabindex', fix.tabindex);
-      node.style.cssText = 'display:inline-block;margin-right:8px';
-      node.addEventListener('keydown', e => {
-        if (fix.tag === 'div' && fix.keys && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          node.click();
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Inaccessible Manor</title>
+    <style>
+      :root {
+        --bg: #1b1830;
+        --panel: #29244a;
+        --text: #f1eefc;
+        --accent: #8ff0c8;
+        --danger: #ffb3a7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Georgia, serif;
+      }
+      header,
+      main {
+        max-width: 1200px;
+        margin: auto;
+        padding: 12px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 12px;
+      }
+      #game,
+      #panel {
+        background: var(--panel);
+        border-radius: 8px;
+        min-width: 0;
+      }
+      #game {
+        min-height: 360px;
+      }
+      #panel {
+        padding: 16px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        padding: 8px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      meter {
+        width: 200px;
+      }
+      @media (max-width: 700px) {
+        main {
+          grid-template-columns: 1fr;
         }
+      }
+      input[type="color"] {
+        width: 56px;
+        height: 36px;
+        padding: 2px;
+        vertical-align: middle;
+      }
+      .keyboard-only {
+        pointer-events: none;
+      }
+      #chest {
+        border: 2px solid var(--accent);
+        padding: 12px;
+        margin-top: 12px;
+      }
+      /* ROOM STYLES */
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>The Inaccessible Manor</h1>
+      <label>Haunting <meter id="haunting" min="0" max="100" value="0"></meter></label>
+      <span id="hauntingText">0%</span>
+      <button type="button" id="reset">Reset progress</button>
+    </header>
+    <main>
+      <div id="game"></div>
+      <section id="panel" aria-labelledby="roomTitle">
+        <h2 id="roomTitle">Entrance hall</h2>
+        <p id="roomText">Free the ghosts by fixing each room.</p>
+        <div id="room"></div>
+        <div id="inspector"></div>
+        <button type="button" id="hint">Hint (+10% haunting)</button>
+        <button type="button" id="audit">Submit audit</button>
+        <div id="result" aria-live="polite"></div>
+      </section>
+    </main>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.9.1/axe.min.js"></script>
+    <script>
+      // STATE
+      const KEY = "inaccessible-manor";
+      const $ = (id) => document.getElementById(id);
+      const state = { room: 0, haunting: 0 };
+      let token = 0;
+
+      function el(tag, text) {
+        const node = document.createElement(tag);
+        if (text) node.textContent = text;
+        return node;
+      }
+      function save() {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+      function load() {
+        try {
+          const s = JSON.parse(localStorage.getItem(KEY));
+          if (Number.isInteger(s.room) && s.room >= 0 && s.room < ROOMS.length) state.room = s.room;
+          if (s.haunting >= 0 && s.haunting < 100) state.haunting = s.haunting;
+        } catch (e) {}
+      }
+
+      // ROOMS
+      function picture(kind, shape) {
+        const img = el("img");
+        img.dataset.kind = kind;
+        img.width = 120;
+        img.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#554a80"/>' + shape + "</svg>");
+        return img;
+      }
+
+      const ROOMS = [
+        {
+          title: "The Portrait Gallery",
+          text: "One picture is a portrait of Lady Ashby in a red hat. The other is a decorative swirl. Fix their alt attributes.",
+          rules: ["image-alt"],
+          hint: "Describe the portrait. Give the swirl an empty alt.",
+          why: 'Screen readers read informative alt text aloud and skip images with alt="".',
+          link: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+          build(room) {
+            room.append(picture("info", '<circle cx="50" cy="55" r="22" fill="#f1d3b8"/><path d="M20 38h60L65 15H35z" fill="#c0392b"/>'), picture("decor", '<path d="M15 50q18-35 35 0t35 0" fill="none" stroke="#8ff0c8" stroke-width="5"/>'));
+            room.querySelectorAll("img").forEach((img, i) => {
+              const row = el("p"),
+                add = el("input"),
+                value = el("input");
+              const addLabel = el("label", " Image " + (i + 1) + " has alt ");
+              add.type = "checkbox";
+              addLabel.prepend(add);
+              value.setAttribute("aria-label", "Alt text for image " + (i + 1));
+              value.disabled = true;
+              const apply = () => {
+                value.disabled = !add.checked;
+                if (add.checked) img.setAttribute("alt", value.value);
+                else img.removeAttribute("alt");
+              };
+              add.addEventListener("change", apply);
+              value.addEventListener("input", apply);
+              row.append(addLabel, value);
+              $("inspector").append(row);
+            });
+          },
+          check(room) {
+            const alt = room.querySelector('[data-kind="info"]').getAttribute("alt") || "";
+            const problems = [];
+            if (!alt.trim() || /\.(jpe?g|png|svg|gif)$/i.test(alt.trim())) problems.push("The portrait needs a meaningful description.");
+            if (room.querySelector('[data-kind="decor"]').getAttribute("alt") !== "") problems.push("The swirl is decorative: its alt should be empty.");
+            return problems;
+          },
+          solve(room) {
+            room.querySelector('[data-kind="info"]').alt = "Lady Ashby wearing a red hat";
+            room.querySelector('[data-kind="decor"]').alt = "";
+          }
+        },
+        {
+          title: "The Library",
+          text: "This sign-in form uses placeholders as labels. The inputs have the ids email-box and pass-box. Connect real labels and set autocomplete.",
+          rules: ["label", "autocomplete-valid"],
+          hint: 'Change each span to a label, point "for" at its input, and pick the matching autocomplete.',
+          why: "A placeholder disappears as you type. A real label stays and names the field for screen readers.",
+          link: "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label",
+          build(room) {
+            [
+              ["Email", "email", "email-box"],
+              ["Password", "password", "pass-box"]
+            ].forEach(([name, type, id]) => {
+              const row = el("p"),
+                text = el("span", name + " "),
+                input = el("input");
+              input.type = type;
+              input.id = id;
+              input.placeholder = name;
+              row.append(text, input);
+              room.append(row);
+
+              const controls = el("p", name + ": ");
+              const pick = (title, options, apply) => {
+                const select = el("select");
+                select.setAttribute("aria-label", name + " " + title);
+                options.sort(() => Math.random() - 0.5);
+                [title, ...options].forEach((o, i) => select.add(new Option(o, i ? o : "")));
+                select.addEventListener("change", () => apply(select.value));
+                controls.append(select, " ");
+              };
+              pick("tag", ["span", "label"], (tag) => {
+                const old = row.firstChild,
+                  node = el(tag || "span", name + " ");
+                if (old.hasAttribute("for")) node.setAttribute("for", old.getAttribute("for"));
+                old.replaceWith(node);
+              });
+              pick("for", ["email-box", "pass-box"], (v) => row.firstChild.setAttribute("for", v));
+              pick("autocomplete", ["email", "current-password", "emial"], (v) => input.setAttribute("autocomplete", v));
+              $("inspector").append(controls);
+            });
+          },
+          check(room) {
+            const problems = [];
+            [
+              ["email-box", "Email", "email"],
+              ["pass-box", "Password", "current-password"]
+            ].forEach(([id, name, token]) => {
+              const input = room.querySelector("#" + id);
+              const labels = [...input.labels];
+              if (labels.length !== 1 || !labels[0].textContent.includes(name)) problems.push(name + " needs its own connected label.");
+              if (input.getAttribute("autocomplete") !== token) problems.push(name + " needs the right autocomplete value.");
+            });
+            return problems;
+          },
+          solve(room) {
+            [
+              ["email-box", "Email", "email"],
+              ["pass-box", "Password", "current-password"]
+            ].forEach(([id, name, token]) => {
+              const input = room.querySelector("#" + id);
+              const label = el("label", name + " ");
+              label.htmlFor = id;
+              input.parentNode.firstChild.replaceWith(label);
+              input.setAttribute("autocomplete", token);
+            });
+          }
+        },
+        {
+          title: "The Conservatory",
+          text: "Faded words are painted on the wall. Change the colours until small text reaches 4.5:1 and large text reaches 3:1.",
+          rules: ["color-contrast"],
+          hint: "Make one colour much darker and the other much lighter.",
+          why: "People with low vision need a strong difference between text and background.",
+          link: "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+          build(room) {
+            const wall = el("div"),
+              title = el("p", "The glass garden"),
+              note = el("p", "Water the orchids at dusk.");
+            wall.id = "wall";
+            wall.style.cssText = "padding:12px;color:#8d87a8;background:#aaa4c2";
+            title.style.fontSize = "24px";
+            note.style.fontSize = "16px";
+            wall.append(title, note);
+            room.append(wall);
+
+            const live = el("p");
+            const update = () => {
+              live.textContent = "Contrast ratio: " + ratio(wall).toFixed(2) + ":1";
+            };
+            [
+              ["Text colour", "color", "#8d87a8"],
+              ["Wall colour", "backgroundColor", "#aaa4c2"]
+            ].forEach(([name, prop, start]) => {
+              const label = el("label", name + " "),
+                input = el("input");
+              input.type = "color";
+              input.value = start;
+              input.addEventListener("input", () => {
+                wall.style[prop] = input.value;
+                update();
+              });
+              label.append(input);
+              $("inspector").append(label, " ");
+            });
+            $("inspector").append(live);
+            update();
+          },
+          check(room) {
+            const wall = room.querySelector("#wall"),
+              found = ratio(wall);
+            return [...wall.children].filter((p) => found < (parseFloat(getComputedStyle(p).fontSize) >= 24 ? 3 : 4.5)).map((p) => '"' + p.textContent + '" is still too faint.');
+          },
+          solve(room) {
+            room.querySelector("#wall").style.cssText += "color:#111111;background:#ffffff";
+          }
+        },
+        {
+          title: "The Ballroom",
+          text: '"Start the dance" is only a clickable div, and "Dim the lights" jumps the Tab queue. Fix both for keyboard users.',
+          rules: ["button-name", "tabindex"],
+          hint: "A native button is the cleanest fix. Then remove the positive tabindex.",
+          why: "Native buttons get focus, Enter and Space for free. Positive tabindex values scramble the focus order.",
+          link: "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button",
+          build(room) {
+            const fix = { tag: "div", role: "", tabindex: "", keys: false };
+            const make = () => {
+              const node = el(fix.tag, "Start the dance");
+              node.id = "dance";
+              if (fix.tag === "button") node.type = "button";
+              if (fix.role) node.setAttribute("role", fix.role);
+              if (fix.tabindex) node.setAttribute("tabindex", fix.tabindex);
+              node.style.cssText = "display:inline-block;margin-right:8px";
+              node.addEventListener("keydown", (e) => {
+                if (fix.tag === "div" && fix.keys && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  node.click();
+                }
+              });
+              return node;
+            };
+            const lights = el("button", "Dim the lights");
+            lights.type = "button";
+            lights.id = "lights";
+            lights.tabIndex = 5;
+            room.append(make(), lights);
+
+            const pick = (name, options, apply) => {
+              const label = el("label", name + " "),
+                select = el("select");
+              options.sort(() => Math.random() - 0.5);
+              ["choose", ...options].forEach((o, i) => select.add(new Option(o, i ? o : "")));
+              select.addEventListener("change", () => apply(select.value));
+              label.append(select);
+              const row = el("p");
+              row.append(label);
+              $("inspector").append(row);
+            };
+            const redraw = () => $("dance").replaceWith(make());
+            pick("Dance: tag", ["div", "button"], (v) => {
+              fix.tag = v || "div";
+              redraw();
+            });
+            pick("Dance: role", ["button", "link"], (v) => {
+              fix.role = v;
+              redraw();
+            });
+            pick("Dance: tabindex", ["0", "-1"], (v) => {
+              fix.tabindex = v;
+              redraw();
+            });
+            pick("Dance: key handlers", ["none", "Enter and Space"], (v) => {
+              fix.keys = v === "Enter and Space";
+            });
+            pick("Lights: tabindex", ["5", "1", "remove"], (v) => {
+              if (v === "remove") $("lights").removeAttribute("tabindex");
+              else $("lights").setAttribute("tabindex", v || "5");
+            });
+          },
+          check(room) {
+            const dance = room.querySelector("#dance"),
+              problems = [];
+            if (dance.tagName === "BUTTON") {
+              if (dance.tabIndex < 0) problems.push('Tab cannot reach "Start the dance".');
+              if (dance.hasAttribute("role") && dance.getAttribute("role") !== "button") problems.push("That role hides the fact that it is a button.");
+            } else {
+              let hits = 0;
+              const count = () => hits++;
+              dance.addEventListener("click", count);
+              ["Enter", " "].forEach((key) => dance.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true })));
+              dance.removeEventListener("click", count);
+              if (dance.getAttribute("role") !== "button") problems.push("Screen readers do not know this div is a button.");
+              if (dance.getAttribute("tabindex") !== "0") problems.push('Tab cannot reach "Start the dance" in order.');
+              if (hits !== 2) problems.push("Enter and Space do not both work.");
+            }
+            if ([...room.querySelectorAll("[tabindex]")].some((n) => n.tabIndex > 0)) problems.push("A positive tabindex is hijacking the focus order.");
+            return problems;
+          },
+          solve(room) {
+            const button = el("button", "Start the dance");
+            button.type = "button";
+            button.id = "dance";
+            room.querySelector("#dance").replaceWith(button);
+            room.querySelector("#lights").removeAttribute("tabindex");
+          }
+        },
+        {
+          title: "The Attic",
+          text: "The mouse is off here: use Tab, Shift+Tab, arrow keys, Enter and Escape. Fix the chest dialog, audit it, then open it to unlock the exit.",
+          rules: ["aria-dialog-name"],
+          keyboardOnly: true,
+          hint: "A modal dialog needs a role, aria-modal, a name, and all four focus behaviours.",
+          why: "Keyboard users must be able to enter a dialog, stay in it, leave it and get back. Now open the chest and unlock the exit.",
+          link: "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/",
+          build(room) {
+            const fix = { focus: false, trap: false, escape: false, back: false };
+            const button = (text, action) => {
+              const b = el("button", text);
+              b.type = "button";
+              b.addEventListener("click", action);
+              return b;
+            };
+            const box = el("div"),
+              title = el("h3", "The old chest"),
+              word = el("input");
+            box.id = "chest";
+            box.hidden = true;
+            box.fix = fix;
+            title.id = "chest-title";
+            word.setAttribute("aria-label", "Name carved on the chest");
+            const opener = button("Open the chest", () => {
+              box.hidden = false;
+              if (fix.focus) word.focus();
+            });
+            opener.id = "opener";
+            const close = () => {
+              box.hidden = true;
+              if (fix.back) opener.focus();
+            };
+            const unlock = button("Unlock the exit", () => {
+              if (!box.dataset.passed) return say("The lock will not turn until the audit passes.");
+              close();
+              say("You escaped the manor! Final haunting: " + state.haunting + "%.");
+            });
+            box.append(title, word, " ", unlock, " ", button("Close", close));
+            box.addEventListener("keydown", (e) => {
+              if (e.key === "Escape" && fix.escape) close();
+              if (e.key !== "Tab" || !fix.trap) return;
+              const items = [...box.querySelectorAll("input, button")];
+              const edge = e.shiftKey ? items[0] : items[items.length - 1];
+              if (document.activeElement !== edge) return;
+              e.preventDefault();
+              items[e.shiftKey ? items.length - 1 : 0].focus();
+            });
+            room.append(opener, box);
+
+            const pick = (name, options, apply) => {
+              const label = el("label", name + " "),
+                select = el("select"),
+                row = el("p");
+              options.sort(() => Math.random() - 0.5);
+              ["choose", ...options].forEach((o, i) => select.add(new Option(o, i ? o : "")));
+              select.addEventListener("change", () => apply(select.value));
+              label.append(select);
+              row.append(label);
+              $("inspector").append(row);
+            };
+            const attr = (name, v) => (v ? box.setAttribute(name, v) : box.removeAttribute(name));
+            pick("role", ["dialog", "group"], (v) => attr("role", v));
+            pick("aria-modal", ["true", "false"], (v) => attr("aria-modal", v));
+            pick("aria-labelledby", ["chest-title", "chest"], (v) => attr("aria-labelledby", v));
+            pick("Focus moves in on open", ["yes", "no"], (v) => {
+              fix.focus = v === "yes";
+            });
+            pick("Tab stays inside", ["yes", "no"], (v) => {
+              fix.trap = v === "yes";
+            });
+            pick("Escape closes", ["yes", "no"], (v) => {
+              fix.escape = v === "yes";
+            });
+            pick("Focus returns on close", ["yes", "no"], (v) => {
+              fix.back = v === "yes";
+            });
+          },
+          check(room) {
+            const box = room.querySelector("#chest"),
+              opener = room.querySelector("#opener");
+            const items = box.querySelectorAll("input, button"),
+              first = items[0],
+              last = items[items.length - 1];
+            const press = (node, key, shiftKey) => {
+              node.focus();
+              node.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+            };
+            const problems = [];
+            if (box.getAttribute("role") !== "dialog") problems.push("The chest is not announced as a dialog.");
+            if (box.getAttribute("aria-modal") !== "true") problems.push("The page behind is not marked as inactive.");
+            if (box.getAttribute("aria-labelledby") !== "chest-title") problems.push("The dialog is not named by its heading.");
+            box.hidden = true;
+            opener.focus();
+            opener.click();
+            if (!box.contains(document.activeElement)) problems.push("Focus does not move into the dialog.");
+            press(last, "Tab", false);
+            const forward = document.activeElement === first;
+            press(first, "Tab", true);
+            if (!forward || document.activeElement !== last) problems.push("Tab can leave the open dialog.");
+            press(first, "Escape", false);
+            if (!box.hidden) problems.push("Escape does not close the dialog.");
+            else if (document.activeElement !== opener) problems.push("Focus does not return to the opener.");
+            box.hidden = true;
+            opener.focus();
+            box.dataset.passed = problems.length ? "" : "yes";
+            return problems;
+          },
+          solve(room) {
+            const box = room.querySelector("#chest");
+            box.setAttribute("role", "dialog");
+            box.setAttribute("aria-modal", "true");
+            box.setAttribute("aria-labelledby", "chest-title");
+            Object.assign(box.fix, { focus: true, trap: true, escape: true, back: true });
+          }
+        }
+      ];
+
+      function luminance(rgb) {
+        const [r, g, b] = rgb.match(/\d+/g).map((v) => {
+          const c = v / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      function ratio(node) {
+        const style = getComputedStyle(node);
+        const [low, high] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => a - b);
+        return (high + 0.05) / (low + 0.05);
+      }
+
+      // ENGINE
+      function lock(locked) {
+        $("audit").disabled = $("hint").disabled = locked;
+      }
+      function say(text) {
+        $("result").append(el("p", text));
+      }
+      function haunt(amount) {
+        state.haunting = Math.min(100, state.haunting + amount);
+        showMeter();
+        if (state.haunting < 100) return save();
+        lock(true);
+        say("You are possessed. Game over.");
+        const again = el("button", "Try again");
+        again.addEventListener("click", restart);
+        $("result").append(again);
+        state.room = state.haunting = 0;
+        save();
+      }
+      function showMeter() {
+        $("haunting").value = state.haunting;
+        $("hauntingText").textContent = state.haunting + "%";
+      }
+      function loadRoom() {
+        token++;
+        const r = ROOMS[state.room];
+        $("roomTitle").textContent = r.title;
+        $("roomText").textContent = r.text;
+        ["room", "inspector", "result"].forEach((id) => $(id).replaceChildren());
+        r.build($("room"));
+        $("panel").classList.toggle("keyboard-only", !!r.keyboardOnly && matchMedia("(pointer: fine)").matches);
+        lock(false);
+        showMeter();
+      }
+      function restart() {
+        state.room = state.haunting = 0;
+        save();
+        loadRoom();
+      }
+      async function audit() {
+        const r = ROOMS[state.room],
+          mine = token;
+        lock(true);
+        $("result").replaceChildren();
+        let found;
+        try {
+          found = await axe.run($("room"), { runOnly: { type: "rule", values: r.rules } });
+        } catch (e) {
+          if (mine !== token) return;
+          say("The audit could not run. Try again.");
+          return lock(false);
+        }
+        if (mine !== token) return;
+        const problems = [...found.violations.map((v) => v.help), ...r.check($("room"))];
+        if (problems.length) {
+          problems.forEach(say);
+          lock(false);
+          return haunt(20);
+        }
+        say("The ghost is free! " + r.why);
+        const link = el("a", "Read more about why");
+        link.href = r.link;
+        link.target = "_blank";
+        link.style.color = "var(--accent)";
+        $("result").append(link);
+        if (state.room < ROOMS.length - 1) {
+          const next = el("button", "Next room");
+          next.addEventListener("click", () => {
+            state.room++;
+            save();
+            loadRoom();
+            $("roomTitle").tabIndex = -1;
+            $("roomTitle").focus();
+          });
+          $("result").append(el("br"), next);
+        }
+      }
+
+      $("audit").addEventListener("click", audit);
+      $("hint").addEventListener("click", () => {
+        say(ROOMS[state.room].hint);
+        haunt(10);
       });
-      return node;
-    };
-    const lights = el('button', 'Dim the lights');
-    lights.type = 'button';
-    lights.id = 'lights';
-    lights.tabIndex = 5;
-    room.append(make(), lights);
-
-    const pick = (name, options, apply) => {
-      const label = el('label', name + ' '), select = el('select');
-      options.sort(() => Math.random() - 0.5);
-      ['choose', ...options].forEach((o, i) => select.add(new Option(o, i ? o : '')));
-      select.addEventListener('change', () => apply(select.value));
-      label.append(select);
-      const row = el('p');
-      row.append(label);
-      $('inspector').append(row);
-    };
-    const redraw = () => $('dance').replaceWith(make());
-    pick('Dance: tag', ['div', 'button'], v => { fix.tag = v || 'div'; redraw(); });
-    pick('Dance: role', ['button', 'link'], v => { fix.role = v; redraw(); });
-    pick('Dance: tabindex', ['0', '-1'], v => { fix.tabindex = v; redraw(); });
-    pick('Dance: key handlers', ['none', 'Enter and Space'], v => { fix.keys = v === 'Enter and Space'; });
-    pick('Lights: tabindex', ['5', '1', 'remove'], v => {
-      if (v === 'remove') $('lights').removeAttribute('tabindex');
-      else $('lights').setAttribute('tabindex', v || '5');
-    });
-  },
-  check(room) {
-    const dance = room.querySelector('#dance'), problems = [];
-    if (dance.tagName === 'BUTTON') {
-      if (dance.tabIndex < 0) problems.push('Tab cannot reach "Start the dance".');
-      if (dance.hasAttribute('role') && dance.getAttribute('role') !== 'button') problems.push('That role hides the fact that it is a button.');
-    } else {
-      let hits = 0;
-      const count = () => hits++;
-      dance.addEventListener('click', count);
-      ['Enter', ' '].forEach(key => dance.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true })));
-      dance.removeEventListener('click', count);
-      if (dance.getAttribute('role') !== 'button') problems.push('Screen readers do not know this div is a button.');
-      if (dance.getAttribute('tabindex') !== '0') problems.push('Tab cannot reach "Start the dance" in order.');
-      if (hits !== 2) problems.push('Enter and Space do not both work.');
-    }
-    if ([...room.querySelectorAll('[tabindex]')].some(n => n.tabIndex > 0)) problems.push('A positive tabindex is hijacking the focus order.');
-    return problems;
-  },
-  solve(room) {
-    const button = el('button', 'Start the dance');
-    button.type = 'button';
-    button.id = 'dance';
-    room.querySelector('#dance').replaceWith(button);
-    room.querySelector('#lights').removeAttribute('tabindex');
-  }
-}];
-
-function luminance(rgb) {
-  const [r, g, b] = rgb.match(/\d+/g).map(v => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-function ratio(node) {
-  const style = getComputedStyle(node);
-  const [low, high] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => a - b);
-  return (high + 0.05) / (low + 0.05);
-}
-
-// ENGINE
-function lock(locked) {
-  $('audit').disabled = $('hint').disabled = locked;
-}
-function say(text) {
-  $('result').append(el('p', text));
-}
-function haunt(amount) {
-  state.haunting = Math.min(100, state.haunting + amount);
-  showMeter();
-  if (state.haunting < 100) return save();
-  lock(true);
-  say('You are possessed. Game over.');
-  const again = el('button', 'Try again');
-  again.addEventListener('click', restart);
-  $('result').append(again);
-  state.room = state.haunting = 0;
-  save();
-}
-function showMeter() {
-  $('haunting').value = state.haunting;
-  $('hauntingText').textContent = state.haunting + '%';
-}
-function loadRoom() {
-  token++;
-  const r = ROOMS[state.room];
-  $('roomTitle').textContent = r.title;
-  $('roomText').textContent = r.text;
-  ['room', 'inspector', 'result'].forEach(id => $(id).replaceChildren());
-  r.build($('room'));
-  lock(false);
-  showMeter();
-}
-function restart() {
-  state.room = state.haunting = 0;
-  save();
-  loadRoom();
-}
-async function audit() {
-  const r = ROOMS[state.room], mine = token;
-  lock(true);
-  $('result').replaceChildren();
-  let found;
-  try {
-    found = await axe.run($('room'), { runOnly: { type: 'rule', values: r.rules } });
-  } catch (e) {
-    if (mine !== token) return;
-    say('The audit could not run. Try again.');
-    return lock(false);
-  }
-  if (mine !== token) return;
-  const problems = [...found.violations.map(v => v.help), ...r.check($('room'))];
-  if (problems.length) {
-    problems.forEach(say);
-    lock(false);
-    return haunt(20);
-  }
-  say('The ghost is free! ' + r.why);
-  const link = el('a', 'Read more about why');
-  link.href = r.link;
-  link.target = '_blank';
-  link.style.color = 'var(--accent)';
-  $('result').append(link);
-  if (state.room < ROOMS.length - 1) {
-    const next = el('button', 'Next room');
-    next.addEventListener('click', () => {
-      state.room++;
-      save();
+      $("reset").addEventListener("click", restart);
+      load();
       loadRoom();
-      $('roomTitle').tabIndex = -1;
-      $('roomTitle').focus();
-    });
-    $('result').append(el('br'), next);
-  }
-}
-
-$('audit').addEventListener('click', audit);
-$('hint').addEventListener('click', () => { say(ROOMS[state.room].hint); haunt(10); });
-$('reset').addEventListener('click', restart);
-load();
-loadRoom();
-// MAP
-// SELFTEST
-</script>
-</body>
+      // MAP
+      // SELFTEST
+    </script>
+  </body>
 </html>
