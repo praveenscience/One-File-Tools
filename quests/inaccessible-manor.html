@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Inaccessible Manor</title>
+<style>
+:root { --bg:#1b1830; --panel:#29244a; --text:#f1eefc; --accent:#8ff0c8; --danger:#ffb3a7; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family: Georgia, serif; }
+header, main { max-width:1200px; margin:auto; padding:12px; }
+main { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
+#game, #panel { background:var(--panel); border-radius:8px; min-width:0; }
+#game { min-height:360px; }
+#panel { padding:16px; }
+button, input, select { font:inherit; padding:8px; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+meter { width:200px; }
+@media (max-width:700px) { main { grid-template-columns:1fr; } }
+/* ROOM STYLES */
+</style>
+</head>
+<body>
+<header>
+  <h1>The Inaccessible Manor</h1>
+  <label>Haunting <meter id="haunting" min="0" max="100" value="0"></meter></label>
+  <span id="hauntingText">0%</span>
+  <button type="button" id="reset">Reset progress</button>
+</header>
+<main>
+  <div id="game"></div>
+  <section id="panel" aria-labelledby="roomTitle">
+    <h2 id="roomTitle">Entrance hall</h2>
+    <p id="roomText">Free the ghosts by fixing each room.</p>
+    <div id="room"></div>
+    <div id="inspector"></div>
+    <button type="button" id="hint">Hint (+10% haunting)</button>
+    <button type="button" id="audit">Submit audit</button>
+    <div id="result" aria-live="polite"></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.9.1/axe.min.js"></script>
+<script>
+// STATE
+const KEY = 'inaccessible-manor';
+const $ = id => document.getElementById(id);
+const state = { room: 0, haunting: 0 };
+let token = 0;
+
+function el(tag, text) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  return node;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (Number.isInteger(s.room) && s.room >= 0 && s.room < ROOMS.length) state.room = s.room;
+    if (s.haunting >= 0 && s.haunting < 100) state.haunting = s.haunting;
+  } catch (e) {}
+}
+
+// ROOMS
+function picture(kind, shape) {
+  const img = el('img');
+  img.dataset.kind = kind;
+  img.width = 120;
+  img.src = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#554a80"/>' + shape + '</svg>');
+  return img;
+}
+
+const ROOMS = [{
+  title: 'The Portrait Gallery',
+  text: 'One picture is a portrait of Lady Ashby in a red hat. The other is a decorative swirl. Fix their alt attributes.',
+  rules: ['image-alt'],
+  hint: 'Describe the portrait. Give the swirl an empty alt.',
+  why: 'Screen readers read informative alt text aloud and skip images with alt="".',
+  link: 'https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html',
+  build(room) {
+    room.append(
+      picture('info', '<circle cx="50" cy="55" r="22" fill="#f1d3b8"/><path d="M20 38h60L65 15H35z" fill="#c0392b"/>'),
+      picture('decor', '<path d="M15 50q18-35 35 0t35 0" fill="none" stroke="#8ff0c8" stroke-width="5"/>'));
+    room.querySelectorAll('img').forEach((img, i) => {
+      const row = el('p'), add = el('input'), value = el('input');
+      const addLabel = el('label', ' Image ' + (i + 1) + ' has alt ');
+      add.type = 'checkbox';
+      addLabel.prepend(add);
+      value.setAttribute('aria-label', 'Alt text for image ' + (i + 1));
+      value.disabled = true;
+      const apply = () => {
+        value.disabled = !add.checked;
+        if (add.checked) img.setAttribute('alt', value.value);
+        else img.removeAttribute('alt');
+      };
+      add.addEventListener('change', apply);
+      value.addEventListener('input', apply);
+      row.append(addLabel, value);
+      $('inspector').append(row);
+    });
+  },
+  check(room) {
+    const alt = room.querySelector('[data-kind="info"]').getAttribute('alt') || '';
+    const problems = [];
+    if (!alt.trim() || /\.(jpe?g|png|svg|gif)$/i.test(alt.trim())) problems.push('The portrait needs a meaningful description.');
+    if (room.querySelector('[data-kind="decor"]').getAttribute('alt') !== '') problems.push('The swirl is decorative: its alt should be empty.');
+    return problems;
+  },
+  solve(room) {
+    room.querySelector('[data-kind="info"]').alt = 'Lady Ashby wearing a red hat';
+    room.querySelector('[data-kind="decor"]').alt = '';
+  }
+}];
+
+// ENGINE
+function lock(locked) {
+  $('audit').disabled = $('hint').disabled = locked;
+}
+function say(text) {
+  $('result').append(el('p', text));
+}
+function haunt(amount) {
+  state.haunting = Math.min(100, state.haunting + amount);
+  showMeter();
+  if (state.haunting < 100) return save();
+  lock(true);
+  say('You are possessed. Game over.');
+  const again = el('button', 'Try again');
+  again.addEventListener('click', restart);
+  $('result').append(again);
+  state.room = state.haunting = 0;
+  save();
+}
+function showMeter() {
+  $('haunting').value = state.haunting;
+  $('hauntingText').textContent = state.haunting + '%';
+}
+function loadRoom() {
+  token++;
+  const r = ROOMS[state.room];
+  $('roomTitle').textContent = r.title;
+  $('roomText').textContent = r.text;
+  ['room', 'inspector', 'result'].forEach(id => $(id).replaceChildren());
+  r.build($('room'));
+  lock(false);
+  showMeter();
+}
+function restart() {
+  state.room = state.haunting = 0;
+  save();
+  loadRoom();
+}
+async function audit() {
+  const r = ROOMS[state.room], mine = token;
+  lock(true);
+  $('result').replaceChildren();
+  let found;
+  try {
+    found = await axe.run($('room'), { runOnly: { type: 'rule', values: r.rules } });
+  } catch (e) {
+    if (mine !== token) return;
+    say('The audit could not run. Try again.');
+    return lock(false);
+  }
+  if (mine !== token) return;
+  const problems = [...found.violations.map(v => v.help), ...r.check($('room'))];
+  if (problems.length) {
+    problems.forEach(say);
+    lock(false);
+    return haunt(20);
+  }
+  say('The ghost is free! ' + r.why);
+  const link = el('a', 'Read the WCAG guidance');
+  link.href = r.link;
+  link.target = '_blank';
+  link.style.color = 'var(--accent)';
+  $('result').append(link);
+}
+
+$('audit').addEventListener('click', audit);
+$('hint').addEventListener('click', () => { say(ROOMS[state.room].hint); haunt(10); });
+$('reset').addEventListener('click', restart);
+load();
+loadRoom();
+// MAP
+// SELFTEST
+</script>
+</body>
+</html>
