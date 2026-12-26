@@ -154,32 +154,41 @@
 
     #desktop-icons {
       position: relative;
-      z-index: 1;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      align-content: flex-start;
     }
 
-    .icon {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      width: 96px;
-      text-align: center;
+    #desktop-icons ul {
+      list-style: none;
     }
 
-    .icon svg {
-      width: 52px;
-      height: 52px;
-      color: #7aa5ff;
+    #desktop-icons ul ul {
+      margin-left: 0.6rem;
+      padding-left: 0.6rem;
+      border-left: 1px solid #333;
     }
 
-    .icon-label {
-      font-size: 0.9rem;
+    .tree-item {
+      background: none;
+      border: 0;
       color: #d4d4d4;
-      word-break: break-all;
-      margin-top: 0.25rem;
+      font: inherit;
+      padding: 0.1rem 0.4rem;
+      cursor: pointer;
+    }
+
+    .tree-item.directory::before {
+      content: "▸ 📁 ";
+    }
+
+    .tree-item.directory[aria-expanded="true"]::before {
+      content: "▾ 📁 ";
+    }
+
+    .tree-item.file::before {
+      content: "📄 ";
+    }
+
+    .tree-item[aria-current] {
+      background: #26345f;
     }
 
     .container {
@@ -379,7 +388,7 @@
         cd: (args) => {
           if (!args[0]) {
             currentPath = "/home/user";
-            renderDesktopIcons();
+            renderFileTree();
             return "";
           }
           const newPath = resolvePath(args[0]);
@@ -388,7 +397,7 @@
             return `<span class="error">cd: ${args[0]}: No such file or directory</span>`;
           }
           currentPath = newPath;
-          renderDesktopIcons();
+          renderFileTree();
           return "";
         },
         pwd: () => currentPath,
@@ -422,7 +431,7 @@
               return `<span class="error">cat: cannot create file '${destFile}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
             }
             parentNode.children[destName] = { type: "file", content: combinedContent.trim() };
-            renderDesktopIcons();
+            renderFileTree();
             return "";
           } else {
             if (!args[0]) return "";
@@ -477,7 +486,7 @@
             return `<span class="error">mkdir: cannot create directory '${args[0]}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
           }
           parentNode.children[newDirName] = { type: "directory", children: {} };
-          renderDesktopIcons();
+          renderFileTree();
           return "";
         },
         touch: (args) => {
@@ -496,7 +505,7 @@
               return `<span class="error">touch: cannot create file '${args[0]}': Maximum number of items (${MAX_FS_ITEMS}) reached in this directory.</span>`;
             }
             parentNode.children[newFileName] = { type: "file", content: "" };
-            renderDesktopIcons();
+            renderFileTree();
           }
           return "";
         },
@@ -529,7 +538,7 @@
           }
 
           delete parentNode.children[name];
-          renderDesktopIcons();
+          renderFileTree();
           return "";
         },
         clear: () => {
@@ -670,27 +679,56 @@
         terminal.scrollTop = terminal.scrollHeight;
       };
 
-      const renderDesktopIcons = () => {
-        desktopIcons.innerHTML = "";
-        const currentNode = getPathNode(currentPath);
-        if (!currentNode || currentNode.type !== "directory") return;
+      const collapsed = new Set();
 
-        const FOLDER_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`;
-        const FILE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>`;
+      const createTreeItem = (name, node, path) => {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `tree-item ${node.type}`;
+        button.textContent = name;
+        if (path === currentPath) button.setAttribute("aria-current", "location");
+        li.appendChild(button);
 
-        for (const name in currentNode.children) {
-          const item = currentNode.children[name];
-          const iconEl = document.createElement("div");
-          iconEl.className = "icon";
-
-          let iconSvg = item.type === "directory" ? FOLDER_ICON : FILE_ICON;
-          iconEl.innerHTML = iconSvg;
-          const label = document.createElement("span");
-          label.className = "icon-label";
-          label.textContent = name;
-          iconEl.appendChild(label);
-          desktopIcons.appendChild(iconEl);
+        if (node.type !== "directory") {
+          // Type "cat <path>" into the terminal, without running it
+          button.addEventListener("click", () => {
+            const input = terminal.querySelector(".input:not([disabled])");
+            input.value = `cat ${path}`;
+            input.focus();
+          });
+          return li;
         }
+
+        const list = document.createElement("ul");
+        for (const childName in node.children) {
+          const childPath = `${path === "/" ? "" : path}/${childName}`;
+          list.appendChild(createTreeItem(childName, node.children[childName], childPath));
+        }
+        list.hidden = collapsed.has(path);
+        button.setAttribute("aria-expanded", String(!list.hidden));
+        button.addEventListener("click", () => {
+          list.hidden = !list.hidden;
+          collapsed[list.hidden ? "add" : "delete"](path);
+          button.setAttribute("aria-expanded", String(!list.hidden));
+        });
+        li.appendChild(list);
+        return li;
+      };
+
+      const renderFileTree = () => {
+        // Always reveal the current directory
+        collapsed.forEach((path) => {
+          if (currentPath === path || currentPath.startsWith(`${path}/`)) collapsed.delete(path);
+        });
+
+        const home = "/home/user";
+        const insideHome = currentPath === home || currentPath.startsWith(`${home}/`);
+        const rootPath = insideHome && getPathNode(home) ? home : "/";
+
+        const list = document.createElement("ul");
+        list.appendChild(createTreeItem(rootPath, getPathNode(rootPath), rootPath));
+        desktopIcons.replaceChildren(list);
       };
 
       // --- Init ---
@@ -701,7 +739,7 @@
         writeToHelpPanel("Try typing <i>cat welcome.txt</i> and hit enter!");
 
         createPromptAndScroll();
-        renderDesktopIcons();
+        renderFileTree();
 
         terminal.addEventListener("keydown", handleTerminalInput);
         terminal.addEventListener("click", () => {
