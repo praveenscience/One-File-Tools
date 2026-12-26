@@ -84,6 +84,7 @@
       <h1>The Inaccessible Manor</h1>
       <label>Haunting <meter id="haunting" min="0" max="100" value="0"></meter></label>
       <span id="hauntingText">0%</span>
+<span id="score"></span>
       <button type="button" id="reset">Reset progress</button>
 <nav id="doors" aria-label="Walk to a room"></nav>
     </header>
@@ -105,7 +106,7 @@
       // STATE
       const KEY = "inaccessible-manor";
       const $ = (id) => document.getElementById(id);
-      const state = { room: 0, haunting: 0, freed: 0 };
+      const state = { room: 0, haunting: 0, freed: 0, score: 0 };
       let token = 0;
 
       function el(tag, text) {
@@ -125,6 +126,7 @@
           if (s.haunting >= 0 && s.haunting < 100) state.haunting = s.haunting;
 if (Number.isInteger(s.freed) && s.freed >= 0 && s.freed <= ROOMS.length) state.freed = s.freed;
 state.room = Math.min(state.room, state.freed);
+if (Number.isInteger(s.score) && s.score >= 0 && s.score <= 500) state.score = s.score;
         } catch (e) {}
       }
 
@@ -299,6 +301,7 @@ state.room = Math.min(state.room, state.freed);
           title: "The Ballroom",
           text: '"Start the dance" is only a clickable div, and "Dim the lights" jumps the Tab queue. Fix both for keyboard users.',
           rules: ["button-name", "tabindex"],
+points: (room) => (room.querySelector("#dance").tagName === "BUTTON" ? 100 : 60),
           hint: "A native button is the cleanest fix. Then remove the positive tabindex.",
           why: "Native buttons get focus, Enter and Space for free. Positive tabindex values scramble the focus order.",
           link: "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button",
@@ -531,12 +534,20 @@ state.room = Math.min(state.room, state.freed);
         const again = el("button", "Try again");
         again.addEventListener("click", restart);
         $("result").append(again);
-        state.room = state.haunting = state.freed = 0;
+        state.room = state.haunting = state.freed = state.score = 0;
         save();
+      }
+      function best() {
+        try {
+          return Number(localStorage.getItem(KEY + "-best")) || 0;
+        } catch (e) {
+          return 0;
+        }
       }
       function showMeter() {
         $("haunting").value = state.haunting;
         $("hauntingText").textContent = state.haunting + "%";
+$("score").textContent = "Score: " + state.score + " | Best: " + best();
       }
       function loadRoom() {
         token++;
@@ -551,7 +562,7 @@ state.room = Math.min(state.room, state.freed);
         showMeter();
       }
       function restart() {
-        state.room = state.haunting = state.freed = 0;
+        state.room = state.haunting = state.freed = state.score = 0;
         save();
         loadRoom();
       }
@@ -576,7 +587,16 @@ state.room = Math.min(state.room, state.freed);
           return haunt(20);
         }
         say("The ghost is free! " + r.why);
-        state.freed = Math.max(state.freed, state.room + 1);
+        if (state.room >= state.freed) {
+  const points = r.points ? r.points($("room")) : 100;
+  state.score += points;
+  say("+" + points + " points");
+  try {
+    localStorage.setItem(KEY + "-best", Math.max(best(), state.score));
+  } catch (e) {}
+  showMeter();
+}
+state.freed = Math.max(state.freed, state.room + 1);
 save();
 drawMap(state.freed);
         const link = el("a", "Read more about why");
