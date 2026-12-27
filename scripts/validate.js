@@ -110,7 +110,9 @@ function checkScripts(dir) {
         const file = `${dir}/${f}`;
         const startLine = html.slice(0, match.index).split("\n").length;
         try {
-          new vm.Script(code, { filename: file, lineOffset: startLine - 1 });
+          // The browser HTML parser reads a raw NUL as U+FFFD, so compile what it runs.
+          const source = code.replace(/\0/g, "\uFFFD");
+          new vm.Script(source, { filename: file, lineOffset: startLine - 1 });
         } catch (error) {
           const line = (error.stack.split("\n")[0].match(/:(\d+)$/) || [])[1] || startLine;
           issues.push(`SYNTAX ERROR: ${file} (script ${count}, about line ${line}): ${error.message}`);
