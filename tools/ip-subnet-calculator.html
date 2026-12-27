@@ -1,0 +1,298 @@
+<!--
+IP Subnet Calculator
+Single-file IPv4 CIDR calculator and subnet splitter.
+Built for One File Tools.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IP Subnet Calculator - One File Tools</title>
+    <meta name="description" content="Calculate IPv4 CIDR ranges, masks and hosts, and split networks into subnets." />
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --panel: #fff;
+        --line: #cbd5e1;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #1d4ed8;
+        --error: #b91c1c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #030712;
+          --panel: #111827;
+          --line: #374151;
+          --text: #f9fafb;
+          --muted: #9ca3af;
+          --accent: #38bdf8;
+          --error: #f87171;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 960px;
+        margin: auto;
+      }
+      h1 {
+        margin: 0;
+      }
+      h2 {
+        font-size: 1rem;
+        margin: 0 0 8px;
+      }
+      p {
+        color: var(--muted);
+        margin: 4px 0 12px;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 12px;
+        overflow-x: auto;
+      }
+      form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: end;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        flex: 1;
+        min-width: 180px;
+      }
+      input,
+      button {
+        font: inherit;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--text);
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 3px 8px 3px 0;
+        border-bottom: 1px solid var(--line);
+        font-weight: normal;
+      }
+      th {
+        color: var(--muted);
+      }
+      td,
+      code {
+        font-family: ui-monospace, monospace;
+      }
+      td button {
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      .error {
+        color: var(--error);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>IP Subnet Calculator</h1>
+      <p>Plan and check IPv4 ranges. Everything runs in your browser.</p>
+
+      <section>
+        <form id="calcForm">
+          <label>Address in CIDR form <input id="cidr" value="192.168.1.10/24" autocomplete="off" spellcheck="false" /></label>
+          <button>Calculate</button>
+        </form>
+        <p id="error" class="error" role="alert"></p>
+      </section>
+
+      <section>
+        <h2>Details</h2>
+        <table id="details"></table>
+      </section>
+
+      <section>
+        <h2>Is an address in this range?</h2>
+        <form id="checkForm">
+          <label>IP address <input id="check" placeholder="192.168.1.200" autocomplete="off" /></label>
+          <button>Check</button>
+        </form>
+        <p id="checkResult" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Split into subnets</h2>
+        <form id="splitForm">
+          <label>New prefix length <input id="prefix" inputmode="numeric" placeholder="26" autocomplete="off" /></label>
+          <button>Split</button>
+        </form>
+        <p id="splitNote" role="status"></p>
+        <table id="subnets"></table>
+      </section>
+      <footer><p>Built for One File Tools.</p></footer>
+    </main>
+    <script>
+      const LIMIT = 256;
+      const $ = (id) => document.getElementById(id);
+      let current = null;
+
+      function parseIp(text) {
+        const parts = text.trim().split(".");
+        if (parts.length !== 4 || !parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255)) throw new Error("Enter four numbers from 0 to 255, separated by dots.");
+        if (parts.some((p) => p.length > 1 && p.startsWith("0"))) throw new Error("Leading zeros such as 010 are not allowed, because some systems read them as octal.");
+        return parts.reduce((n, p) => n * 256 + Number(p), 0);
+      }
+
+      function parsePrefix(text) {
+        if (!/^\d{1,2}$/.test(text) || Number(text) > 32) throw new Error("The prefix must be from 0 to 32.");
+        return Number(text);
+      }
+
+      const maskFor = (prefix) => (prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0);
+      const format = (n) => [24, 16, 8, 0].map((s) => (n >>> s) & 255).join(".");
+      const binary = (n) =>
+        format(n)
+          .split(".")
+          .map((o) => Number(o).toString(2).padStart(8, "0"))
+          .join(".");
+
+      function describe(ip, prefix) {
+        const mask = maskFor(prefix);
+        const network = (ip & mask) >>> 0;
+        const last = (network | ~mask) >>> 0;
+        const size = 2 ** (32 - prefix);
+        const small = prefix >= 31;
+        return {
+          ip,
+          prefix,
+          mask,
+          network,
+          last,
+          size,
+          broadcast: small ? null : last,
+          first: small ? network : network + 1,
+          end: small ? last : last - 1,
+          hosts: small ? size : size - 2
+        };
+      }
+
+      function row(table, cells, copy) {
+        const tr = table.insertRow();
+        cells.forEach((value, i) => {
+          const cell = document.createElement(i === 0 ? "th" : "td");
+          cell.textContent = value;
+          tr.append(cell);
+        });
+        if (!copy) return;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Copy";
+        button.setAttribute("aria-label", "Copy " + cells[0]);
+        button.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(cells[1]);
+            button.textContent = "Copied";
+          } catch {
+            button.textContent = "Failed";
+          }
+          setTimeout(() => (button.textContent = "Copy"), 1200);
+        };
+        tr.insertCell().append(button);
+      }
+
+      function calculate() {
+        $("error").textContent = $("checkResult").textContent = $("splitNote").textContent = "";
+        $("details").replaceChildren();
+        $("subnets").replaceChildren();
+        current = null;
+        try {
+          const parts = $("cidr").value.trim().split("/");
+          if (parts.length !== 2) throw new Error("Use the form address/prefix, such as 192.168.1.10/24.");
+          const d = (current = describe(parseIp(parts[0]), parsePrefix(parts[1])));
+          [
+            ["Network address", format(d.network)],
+            ["Broadcast address", d.broadcast === null ? "None for /" + d.prefix : format(d.broadcast)],
+            ["Subnet mask", format(d.mask)],
+            ["Wildcard mask", format(~d.mask >>> 0)],
+            ["Host range", format(d.first) + " - " + format(d.end)],
+            ["Usable hosts", d.hosts.toLocaleString("en-US")],
+            ["Address (binary)", binary(d.ip)],
+            ["Mask (binary)", binary(d.mask)]
+          ].forEach((cells) => row($("details"), cells, true));
+        } catch (e) {
+          $("error").textContent = e.message;
+        }
+      }
+
+      function check() {
+        try {
+          if (!current) throw new Error("Calculate a valid range first.");
+          const ip = parseIp($("check").value);
+          const inside = ip >= current.network && ip <= current.last;
+          $("checkResult").textContent = format(ip) + (inside ? " is" : " is not") + " in " + format(current.network) + "/" + current.prefix + ".";
+        } catch (e) {
+          $("checkResult").textContent = e.message;
+        }
+      }
+
+      function split() {
+        $("subnets").replaceChildren();
+        try {
+          if (!current) throw new Error("Calculate a valid range first.");
+          const prefix = parsePrefix($("prefix").value.trim());
+          if (prefix <= current.prefix) throw new Error("Enter a prefix longer than /" + current.prefix + ".");
+          const count = 2 ** (prefix - current.prefix);
+          const shown = Math.min(count, LIMIT);
+          $("splitNote").textContent = (shown < count ? "Showing first " + shown + " of " : "") + count.toLocaleString("en-US") + " subnets.";
+          row($("subnets"), ["Subnet", "Host range", "Usable hosts"]);
+          for (let i = 0; i < shown; i++) {
+            const s = describe(current.network + i * 2 ** (32 - prefix), prefix);
+            row($("subnets"), [format(s.network) + "/" + prefix, format(s.first) + " - " + format(s.end), s.hosts.toLocaleString("en-US")]);
+          }
+        } catch (e) {
+          $("splitNote").textContent = e.message;
+        }
+      }
+
+      [
+        ["calcForm", calculate],
+        ["checkForm", check],
+        ["splitForm", split]
+      ].forEach(([id, run]) =>
+        $(id).addEventListener("submit", (e) => {
+          e.preventDefault();
+          run();
+        })
+      );
+      calculate();
+    </script>
+  </body>
+</html>
