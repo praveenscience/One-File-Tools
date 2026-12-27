@@ -2,13 +2,15 @@
 
 /**
  * Validates data consistency across tools, quests, quizzes, and design-system.
- * Checks for missing files, bad categories, duplicates, orphans, fake screenshots, and case mismatches.
+ * Checks for missing files, bad categories, duplicates, orphans, fake screenshots, and case mismatches,
+ * and JavaScript syntax errors in inline scripts.
  *
  * Usage: node scripts/validate.js
  */
 
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 
 const rootDir = path.join(__dirname, "..");
 const issues = [];
@@ -81,12 +83,49 @@ function check(dir, jsonFile, key, label) {
   console.log(`  ${items.length} ${label.toLowerCase()}`);
 }
 
+// Compiles inline classic scripts to catch syntax errors. Page code is never run.
+function checkScripts(dir) {
+  const dirPath = path.join(rootDir, dir);
+  if (!fs.existsSync(dirPath)) return;
+
+  // Comments are matched too, so that commented-out scripts are ignored.
+  const pattern = /<!--[\s\S]*?-->|<script\b((?:"[^"]*"|'[^']*'|[^>"'])*)>([\s\S]*?)<\/script\s*>/gi;
+  const jsTypes = ["", "text/javascript", "application/javascript"];
+
+  fs.readdirSync(dirPath)
+    .filter((f) => f.endsWith(".html"))
+    .forEach((f) => {
+      const html = fs.readFileSync(path.join(dirPath, f), "utf-8");
+      let count = 0;
+
+      for (const match of html.matchAll(pattern)) {
+        const [, attrs, code] = match;
+        if (attrs === undefined) continue;
+        count++;
+
+        const type = attrs.match(/(?:^|\s)type\s*=\s*["']?([^"'\s>]*)/i);
+        if (/(?:^|\s)src\s*=/i.test(attrs)) continue;
+        if (!jsTypes.includes(type ? type[1].toLowerCase() : "")) continue;
+
+        const file = `${dir}/${f}`;
+        const startLine = html.slice(0, match.index).split("\n").length;
+        try {
+          new vm.Script(code, { filename: file, lineOffset: startLine - 1 });
+        } catch (error) {
+          const line = (error.stack.split("\n")[0].match(/:(\d+)$/) || [])[1] || startLine;
+          issues.push(`SYNTAX ERROR: ${file} (script ${count}, about line ${line}): ${error.message}`);
+        }
+      }
+    });
+}
+
 console.log("Validating One File Tools...\n");
 check("tools", "tools.json", "tools", "Tools");
 check("quests", "quests.json", "quests", "Quests");
 check("quizzes", "quizzes.json", "quizzes", "Quizzes");
 check("design-system", "design-system.json", "designs", "Design System");
 check("instruments", "instruments.json", "instruments", "Instruments");
+["tools", "quests", "quizzes", "design-system", "instruments"].forEach(checkScripts);
 
 console.log("");
 if (issues.length === 0) {
