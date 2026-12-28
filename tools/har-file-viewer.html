@@ -732,11 +732,11 @@
 
       // Names of headers, parameters, form fields and JSON keys. "auth" is also in "author" and ":authority", which are no
       // secrets, so it does not count there.
-      const SECRET_NAME = /token|secret(?!ar)|sess(ion|id)|csrf|xsrf|passw|passphrase|pwd|credential|signature|bearer|jwt|saml|(api|access|private|subscription)[-_. ]?key|auth(?!or(?!i[sz]))|^(set-)?cookies?$|(^|[^a-z])(sid|sig|pass|otp)([^a-z]|$)/i;
+      const SECRET_NAME = /token|secret(?!ar)|sess(ion|id)|csrf|xsrf|passw|passphrase|passcode|pwd|credential|signature|bearer|jwt|saml|verifier|(api|access|private|subscription|functions|master|signing|encryption)[-_. ]?key|auth(?!or(?!i[sz]))|(^|-)cookies?$|(^|[^a-z])(sid|sig|pass|pw|otp)([^a-z]|$)/i;
 
       // Tokens that show what they are by how they start, wherever they turn up.
       const TOKENS = [
-        ["JWT", /(?<![\w-])eyJ[\w-]+(?:\.[\w-]*){2}(?:\.[\w-]+){0,2}/g],
+        ["JWT", /(?<=%[\da-fA-F]{2}|(?<![\w-])(?:\w{1,30}_)?)eyJ[\w-]+(?:\.[\w-]*){2}(?:\.[\w-]+){0,2}/g],
         ["GitHub token", /gh[pousr]_\w{20,}|github_pat_\w{20,}/g],
         ["GitLab token", /glpat-[\w-]{16,}(?:\.[\w-]+)*/g],
         ["Slack token", /xox[abeoprs]-[\w-]{10,}|xapp-[\w-]{10,}/g],
@@ -754,20 +754,30 @@
       const LOGIN = /(:(?:\\?\/){2})([^/?#\s"'<>\\]+)(?=@)/g;
 
       // A digit or 16 letters have to follow, so "the bearer of this letter" stays as it is.
-      const BEARER = /(\bbearer\s+)(?:[\w.~+/-]*\d[\w.~+/-]*|[\w.~+/-]{16,})=*/gi;
+      const BEARER = /(\bbearer\s+)(?:[\w.~+/|:-]*\d[\w.~+/|:-]*|[\w.~+/|:-]{16,})=*/gi;
+
+      const BASIC = /(\bbasic\s+)([A-Za-z\d+/]{6,}={0,2})/gi; // only when it is user:password in base64, so "Basic training" stays
 
       // ?name=value and &name=value. The first field of a form has nothing in front of it. In an address or a form a value
       // goes on until the next &. In other text it also ends at a quote or a space, and a comma at the end is not a part of it.
       const PARAMETER = /(^|[?&#])([^=&?#;/]{1,100})=([^&#]*)/g;
       const PARAMETER_IN_TEXT = /(^|&amp;|[?&#"'])([^=&?#;/\s"'<>\\]{1,100})=(?!=)(\[removed\]|(?:[^&#\s"'<>\\]*[^&#\s"'<>\\;,)\]}])?)/gm;
+      const PARAMETER_IN_FORM = /(^|&)([^=&]{1,100})=([^&]*)/g; // some pages forget to encode it
       const PATH_SESSION = /(;\w*sessionid=)([^;?/#&\s"'<>\\]+)/gi; // /page;jsessionid=1
+      const PATH_PART = /(?<![^/;\s"'<>\\])[^/?#&=;\s"'<>\\]*%(?:3d|22)[^/?#&=;\s"'<>\\]*/gi; // /go/https%3A%2F%2Fexample.com%2F%3Ftoken%3D1
+      const PATH_PARAMETER = /([;/]([\w.-]{1,60})=)([^;?/#&]+)/g; // /page;token=1 and /#/access_token=1, only in an address
 
       // token = "a1b2..." in a script, or data-token="a1b2...". In code such a text is often just a word, so it needs a digit.
       const ASSIGNED = /(?<![\w$-])([\w$-]{1,60})(["']?\s*[:=]\s*)(["'])(?=[^"']*\d)([^"'\\\s<>]{8,})\3/g;
-      const ATTRIBUTE_JSON = /&quot;([^&"<>]{1,100})&quot;(\s*:\s*)&quot;([^"<>]*?)&quot;/g; // JSON in an HTML attribute
-      const ELEMENT = /(<([\w:.-]{1,60})(?:\s[^<>]*)?>)([^<>]+)(?=<\/\2>)/g; // <password>...</password> in XML
-      const FORM_FIELD = /<(?:input|meta)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
-      const FORM_PART = /^(content-disposition: {0,9}form-data;[^\r\n]{0,300}?\bname="([^"\r\n]{0,300})"[^\r\n]*(?:\r?\n[^\r\n]+){0,5}\r?\n\r?\n)([\s\S]*?)(?=\r?\n--|(?![\s\S]))/gim;
+      const POSTED = /(?<![\w$-])([\w$-]{1,60})(["']?\s*[:=]\s*)(["'])((?:\\.|(?!\3)[^\\\n<>]){1,500})\3/g; // what was sent is no code: password: "..." in GraphQL
+      const ESCAPED_JSON = /(&quot;|&#34;|&#x22;|\\u0022|\\x22)([^&"<>\\]{1,100})\1(\s*:\s*)\1([^"<>]*?)\1/gi; // JSON in an HTML attribute or in a 'text' of a script
+      const ELEMENT = /(<([\w:.-]{1,60})(?:\s[^<>]*)?>)([^<>]+|<!\[CDATA\[[^<>]*\]\]>)(?=<\/\2>)/g; // <password>...</password> in XML
+      const FORM_FIELD = /<(?:input|meta|button|param)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
+      const FORM_PART = /^(content-disposition: {0,9}form-data;[^\r\n]{0,300}?\bname=(?:"([^"\r\n]{0,300})"|([^"\s;]{1,300}))[^\r\n]*(?:\r?\n[^\r\n]+){0,5}\r?\n\r?\n)([\s\S]*?)(?=\r?\n--|(?![\s\S]))/gim;
+
+      // A header that is printed as a line of text. In code the name of a type can come after the colon, and then a comma or a semicolon.
+      const COOKIE_LINE = /^((?:set-)?cookie:[ \t]*)(?!\[removed\])(\S[^\r\n]*)$/gim;
+      const HEADER_LINE = /^([ \t]*([\w-]{1,60})[ \t]*:[ \t]*)([^\s"'\`{}()[\],;<>][^\r\n"'\`{}()[\],;<>]*)$/gm;
 
       const DEEPEST = 8; // an address in an address in an address, each one encoded again
 
@@ -848,25 +858,45 @@
 
         function cleanText(text, where, depth = 0) {
           if (depth > DEEPEST) return text && remove(where, "Packed too deep to look into");
-          let result = cleanParameters(cleanJson(text, where, depth), where, depth);
+          let result = text.replace(COOKIE_LINE, (all, start) => start + remove(where, "Cookie"));
+          result = cleanParameters(cleanJson(result, where, depth), where, depth);
           result = result.replace(PATH_SESSION, (all, name, value) => name + removeValue(value, where, name.slice(1, -1)));
-          result = result.replace(ATTRIBUTE_JSON, (all, name, colon, value) => (isSecretName(name) ? `&quot;${name}&quot;${colon}&quot;${removeValue(value, where, name)}&quot;` : all));
+          if (!/[\s"<>]/.test(text)) result = result.replace(PATH_PARAMETER, (all, start, name, value) => (isSecretName(name) ? start + removeValue(value, where, name) : all));
+          result = result.replace(PATH_PART, (part) => cleanPathPart(part, where, depth));
+          result = result.replace(ESCAPED_JSON, (all, quote, name, colon, value) => (isSecretName(name) ? quote + name + quote + colon + quote + removeValue(value, where, name) + quote : all));
           result = result.replace(ASSIGNED, (all, name, sign, quote, value) => (isSecretName(name) ? name + sign + quote + remove(where, name) + quote : all));
+          if (where === PLACES.request.postData) result = result.replace(POSTED, (all, name, sign, quote, value) => (isSecretName(name) ? name + sign + quote + removeValue(value, where, name) + quote : all));
           result = result.replace(ELEMENT, (all, start, name, value) => (isSecretName(name) ? start + removeValue(value, where, name) : all));
           result = result.replace(FORM_FIELD, (tag) => cleanTag(tag, where));
-          result = result.replace(FORM_PART, (all, head, name, value) => (isSecretName(name) ? head + removeValue(value, where, name) : all));
+          result = result.replace(FORM_PART, (all, head, quoted, plain, value) => (isSecretName(quoted ?? plain) ? head + removeValue(value, where, quoted ?? plain) : all));
           result = result.replace(LOGIN, (all, start, login) => start + removeValue(login, where, "User and password"));
           result = result.replace(BEARER, (all, start) => start + remove(where, "Bearer token"));
+          result = result.replace(BASIC, (all, start, value) => (readBase64(value)?.text?.includes(":") ? start + remove(where, "User and password") : all));
           for (const [name, sign] of TOKENS) result = result.replace(sign, () => remove(where, name));
-          return result;
+          return result.replace(HEADER_LINE, (all, start, name, value) => (isSecretName(name) && !/^(?:true|false|null)\s*$/.test(value) ? start + remove(where, name) : all));
         }
 
-        function cleanParameters(text, where, depth) {
-          return text.replace(/[\s"<>]/.test(text) ? PARAMETER_IN_TEXT : PARAMETER, (all, mark, name, value) => {
+        function cleanPathPart(part, where, depth) {
+          const plain = decodePart(part);
+          const cleaned = plain === part ? plain : cleanPacked(plain, where, depth + 1); // the same when the codes are no text
+          return cleaned === plain ? part : encodeURIComponent(cleaned);
+        }
+
+        // A value can be encoded once more than it has to be, and Chrome writes the lists of a request with all percent codes.
+        function cleanPacked(text, where, depth = 0) {
+          const cleaned = cleanText(text, where, depth);
+          const plain = decodePart(cleaned);
+          if (plain === cleaned || depth > DEEPEST) return cleaned;
+          const inside = cleanPacked(plain, where, depth + 1);
+          return inside === plain ? cleaned : encodeURIComponent(inside);
+        }
+
+        function cleanParameters(text, where, depth, sign = /[\s"<>]/.test(text) ? PARAMETER_IN_TEXT : PARAMETER) {
+          return text.replace(sign, (all, mark, name, value) => {
             const plain = decodePart(value);
             if (isSecretName(decodePart(name))) return value && plain !== REMOVED ? `${mark}${name}=${remove(where, decodePart(name))}` : all;
             // The value can be an address with parameters of its own, or JSON.
-            const cleaned = cleanText(plain, where, depth + 1);
+            const cleaned = cleanPacked(plain, where, depth + 1);
             if (cleaned === plain) return all;
             return `${mark}${name}=${plain === value ? cleaned : encodeURIComponent(cleaned)}`;
           });
@@ -877,30 +907,47 @@
           const strings = /"([^"\\\n]*(?:\\.[^"\\\n]*)*)"(\s*:\s*)?/g;
           let result = "";
           let done = 0;
+          let seen = 0;
+          let gap = -1; // where a quote can be the end of one string and the start of the next
+          let key = "";
+          let pair = ""; // the name in { "name": "token", "value": "..." }
           for (let match; (match = strings.exec(text));) {
             const [, inside, colon] = match;
             const plain = inside.includes("\\") ? attempt(() => JSON.parse(`"${inside}"`)) : inside;
+            const isGap = match.index === gap;
+            if (pair && (isGap ? inside : text.slice(seen, match.index)).includes("}")) pair = "";
+            seen = strings.lastIndex;
             if (colon) {
-              const end = isSecretName(plain ?? inside) ? endOfValue(text, strings.lastIndex) : 0;
+              key = plain ?? inside;
+              const name = key === "value" && pair ? pair : key;
+              const end = isSecretName(name) ? endOfValue(text, strings.lastIndex) : 0;
               if (!end) continue;
-              result += text.slice(done, strings.lastIndex) + `"${remove(where, plain ?? inside)}"`;
-              done = strings.lastIndex = end;
+              result += text.slice(done, strings.lastIndex) + `"${remove(where, name)}"`;
+              done = seen = strings.lastIndex = end;
               continue;
+            }
+            if (!isGap) {
+              if ((key === "name" || key === "key") && plain !== null && isSecretName(plain)) pair = plain;
+              key = "";
             }
             // JSON inside a JSON string has a \ before each quote, so it has to be unpacked first.
             const cleaned = plain === null || plain === inside ? plain : cleanText(plain, where, depth + 1);
             if (cleaned !== plain) {
               result += text.slice(done, match.index) + JSON.stringify(cleaned);
               done = strings.lastIndex;
-            } else strings.lastIndex--; // outside of JSON this quote can be the first one of the next string
+            } else {
+              strings.lastIndex--; // outside of JSON this quote can be the first one of the next string
+              gap = isGap ? -1 : strings.lastIndex;
+            }
           }
           return result + text.slice(done);
         }
 
         // <input name="csrf_token" value="..."> and <meta name="csrf-token" content="...">
         function cleanTag(tag, where) {
-          const name = /\s(?:name|id|property)\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
-          if (!name || !isSecretName(name)) return tag;
+          const names = Array.from(tag.matchAll(/\s(?:name|id|property|type)\s*=\s*["']?([^"'\s>]+)/gi), (match) => match[1]);
+          const name = names.find(isSecretName);
+          if (!name) return tag;
           return tag.replace(/(\s(?:value|content)\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/i, (all, start, value) => {
             const quote = /^["']/.exec(value)?.[0] ?? "";
             return start + quote + removeValue(quote ? value.slice(1, -1) : value, where, name) + quote;
@@ -913,6 +960,7 @@
           if (typeof value === "string") return cleanText(value, where);
           if (Array.isArray(value)) return value.map((each) => (PAIR_LISTS.includes(key) && isObject(each) ? copyPair(each, key, where) : copyOf(each, key, where)));
           if (!isObject(value)) return value;
+          if (key === "_webSocketMessages") return copyMessage(value, key, where);
           return key === "content" || key === "postData" ? copyBody(value, where) : mapObject(value, (name, each) => copyField(each, name, key, PLACES[key]?.[name] ?? where));
         }
 
@@ -925,15 +973,26 @@
 
         function copyPair(pair, list, where) {
           const name = asText(pair.name);
-          const isSecret = list === "cookies" || (list === "params" && bodies) || isSecretName(name);
-          return mapObject(pair, (key, value) => (key === "value" && isSecret ? removeValue(value, where, name) : copyOf(value, key, where)));
+          const isSecret = list === "cookies" || (list === "params" && bodies) || isSecretName(decodePart(name));
+          return mapObject(pair, (key, value) => {
+            if (key !== "value") return copyOf(value, key, where);
+            return isSecret ? removeValue(value, where, name) : typeof value === "string" ? cleanPacked(value, where) : copyOf(value, key, where);
+          });
+        }
+
+        // Chrome writes a binary message (opcode 2) in base64.
+        function copyMessage(message, key, where) {
+          const isEncoded = message.opcode === 2 && typeof message.data === "string" && !bodies;
+          return mapObject(message, (name, value) => (name === "data" && isEncoded ? cleanEncoded(value, "", where) : copyField(value, name, key, where)));
         }
 
         function copyBody(body, where) {
           const isEncoded = body.encoding === "base64";
+          const isForm = /^application\/x-www-form-urlencoded/i.test(asText(body.mimeType));
           const copy = mapObject(body, (name, value) => {
             if (name === "text" && bodies) return removeValue(value, where, "Whole text");
             if (name === "text" && isEncoded && typeof value === "string") return cleanEncoded(value, asText(body.mimeType), where);
+            if (name === "text" && isForm && typeof value === "string") return cleanText(cleanParameters(value, where, 0, PARAMETER_IN_FORM), where);
             return copyOf(value, name, where);
           });
           if (bodies) delete copy.encoding; // the text is no base64 any more
