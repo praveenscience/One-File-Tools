@@ -1,0 +1,1495 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HAR File Viewer - One File Tools</title>
+    <meta name="description" content="Open a .har file, see its requests as a waterfall, and save a clean copy without cookies and tokens. Nothing leaves the page." />
+    <style>
+      /* The paper of a chart recorder: warm white, thin red lines, blue ink */
+      :root {
+        color-scheme: light dark;
+        --page: #f3eee5;
+        --sheet: #fffdf9;
+        --tray: #e9e1d3;
+        --ink: #2a2420;
+        --quiet: #665a50;
+        --line: #cfc2ae;
+        --grid: #f0cbbd;
+        --blue: #1d4b7c;
+        --bad: #a3221c;
+        /* The phases have the same colors in the dark, they can be told from both backgrounds. */
+        --blocked: #7b8085;
+        --dns: #1f8a82;
+        --connect: #c06a14;
+        --tls: #9461b5;
+        --send: #cc4a76;
+        --wait: #5f8a34;
+        --receive: #3b7cc2;
+        --other: var(--quiet);
+        --label: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Avenir Next Condensed", system-ui, sans-serif;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #181513;
+          --sheet: #201c19;
+          --tray: #2e2824;
+          --ink: #ede5da;
+          --quiet: #b7a99a;
+          --line: #4d433a;
+          --grid: #50362d;
+          --blue: #9dc4ec;
+          --bad: #ff9f92;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 0 1.25rem 2rem;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          0.92rem/1.5 system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+        accent-color: var(--blue);
+      }
+      body.dragging {
+        outline: 3px dashed var(--blue);
+        outline-offset: -8px;
+      }
+      a {
+        color: var(--blue);
+      }
+      :focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      :is(h1, h2, h3, summary) {
+        font: 600 1.1rem/1.3 var(--label);
+      }
+      h1 {
+        font-size: 1.6rem;
+      }
+      :is(.quiet, .tick, .pairs dt, .plain th, .list th button) {
+        color: var(--quiet);
+      }
+      .bad {
+        color: var(--bad);
+      }
+
+      /* Header, buttons and fields */
+      :where(button, input, select, textarea, #start, .list, #details, #clean) {
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: var(--sheet);
+        color: inherit;
+        font: inherit;
+      }
+      :where(button, input, select) {
+        min-height: 1.95rem;
+        padding: 0.2rem 0.7rem;
+      }
+      :is(button, summary) {
+        cursor: pointer;
+      }
+      button:not(.main):hover:enabled {
+        border-color: var(--blue);
+        color: var(--blue);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      .main {
+        border-color: var(--blue);
+        background: var(--blue);
+        color: var(--sheet);
+      }
+      .bar,
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 0.7rem;
+      }
+      header {
+        padding: 0.9rem 0 0.7rem;
+      }
+      header svg {
+        width: 2.7rem;
+      }
+      header > div,
+      .wide {
+        flex: 1 1 15rem;
+      }
+
+      /* Before a file is open */
+      #start {
+        display: grid;
+        gap: 0.5rem;
+        padding: 1.5rem 1.4rem;
+        border-style: dashed;
+      }
+      textarea {
+        height: 7rem;
+        padding: 0.5rem 0.7rem;
+        background: var(--page);
+        font-family: var(--mono);
+        resize: vertical;
+      }
+      ::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+      #problem {
+        margin-bottom: 0.7rem;
+        padding: 0.5rem 0.8rem;
+        border-left: 4px solid var(--bad);
+        background: var(--sheet);
+        overflow-wrap: anywhere;
+      }
+
+      /* Filters */
+      :is(.filters, .url, .pairs, pre) {
+        margin: 0.5rem 0;
+      }
+      .filters label {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .filters :is(input, select) {
+        flex: 1;
+        min-width: 0;
+        max-width: 13rem;
+      }
+      .filters input {
+        max-width: none;
+      }
+
+      /* The list */
+      .stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+      }
+      .list {
+        max-height: clamp(15rem, 54vh, 46rem);
+        overflow: auto;
+        container-type: inline-size;
+      }
+      .list:has(table:focus-visible) {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .list table {
+        width: 100%;
+        border-spacing: 0;
+        outline: none;
+        table-layout: fixed;
+      }
+      .list th {
+        position: sticky;
+        z-index: 1;
+        top: 0;
+        width: 5.4rem;
+        height: 1.9rem;
+        padding: 0;
+        background: var(--tray);
+        text-align: left;
+      }
+      .list th button {
+        min-height: 0;
+        padding: 0.1rem 0.6rem;
+        border: 0;
+        background: none;
+        font-size: 0.85rem;
+      }
+      .list th button:focus-visible {
+        outline-offset: -3px;
+      }
+      .list [aria-sort] button {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .list [aria-sort="ascending"] button::after {
+        content: " \2191" / "";
+      }
+      .list [aria-sort="descending"] button::after {
+        content: " \2193" / "";
+      }
+      .list td {
+        height: 1.75rem;
+        padding: 0 0.6rem;
+        overflow: hidden;
+        border-bottom: 1px solid var(--tray);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .list .gap td {
+        height: 0;
+        border: 0;
+      }
+      .list tr[id] {
+        cursor: pointer;
+      }
+      .list tr[id]:hover {
+        background: var(--page);
+      }
+      .list tr.current {
+        background: var(--tray);
+        box-shadow: inset 4px 0 var(--blue);
+      }
+      .list .name {
+        width: auto;
+      }
+      .list .host {
+        width: 11rem;
+      }
+      .list :is(.size, .time) {
+        text-align: right;
+      }
+      td.name,
+      .url,
+      pre {
+        font: 0.84rem/1.5 var(--mono);
+        overflow-wrap: anywhere;
+      }
+
+      /* The waterfall */
+      .list .fall {
+        position: relative;
+        width: 34%;
+        background: var(--lines);
+      }
+      .list th.fall {
+        position: sticky;
+        background: var(--tray);
+      }
+      .tick {
+        position: absolute;
+        bottom: 0;
+        padding-left: 0.2rem;
+        border-left: 1px solid var(--grid);
+        font: 0.75rem/1.9rem var(--label);
+        white-space: nowrap;
+      }
+      .strip {
+        position: absolute;
+        top: 27%;
+        bottom: 27%;
+        display: flex;
+        min-width: 3px;
+      }
+      .swatch {
+        display: inline-block;
+        width: 0.8rem;
+        height: 0.6rem;
+        margin-right: 0.35rem;
+      }
+      .mark {
+        width: 2px;
+        height: 0.9rem;
+        vertical-align: middle;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+        margin: 0.45rem 0 0.9rem;
+        padding: 0;
+        font-size: 0.85rem;
+        list-style: none;
+      }
+
+      /* One request */
+      #details {
+        padding: 0.7rem 0.9rem;
+        overflow: auto;
+      }
+      #details h2 {
+        flex: 1;
+      }
+      .pairs {
+        display: grid;
+        grid-template-columns: fit-content(42%) minmax(0, 1fr);
+        gap: 0.1rem 0.8rem;
+        font-size: 0.88rem;
+        overflow-wrap: anywhere;
+      }
+      :is(pre, .pairs dd) {
+        white-space: pre-wrap;
+      }
+      #details details {
+        padding: 0.3rem 0;
+        border-top: 1px solid var(--tray);
+      }
+      pre {
+        max-height: 22rem;
+        padding: 0.5rem 0.7rem;
+        overflow: auto;
+        background: var(--page);
+      }
+
+      /* Hosts and the clean copy */
+      #slowest {
+        margin-bottom: 0.9rem;
+      }
+      .scroll {
+        max-height: 15rem;
+        overflow: auto;
+      }
+      .plain {
+        width: 100%;
+        border-spacing: 0;
+      }
+      .plain th {
+        font-weight: 400;
+      }
+      .plain :is(th, td) {
+        padding: 0.2rem 0.6rem 0.2rem 0;
+        border-bottom: 1px solid var(--line);
+        text-align: right;
+      }
+      .plain :is(th, td):first-child,
+      #clean :is(th, td):nth-child(2) {
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      #clean {
+        width: min(44rem, calc(100vw - 2rem));
+        max-height: calc(100vh - 2rem);
+        margin: auto;
+        padding: 1.1rem 1.3rem;
+      }
+      #clean::backdrop {
+        background: rgb(20 15 10 / 0.5);
+      }
+      #clean > * + *,
+      footer {
+        margin-top: 0.8rem;
+      }
+
+      @media (min-width: 1000px) {
+        .stage.open {
+          grid-template-columns: minmax(0, 1fr) 26rem;
+        }
+        .stage.open #details {
+          max-height: clamp(15rem, 54vh, 46rem);
+        }
+      }
+      @container (max-width: 860px) {
+        .list :is(.host, .kind, .size) {
+          display: none;
+        }
+      }
+      /* A phone has two lines for each request, with the waterfall in the second one. */
+      @container (max-width: 560px) {
+        .list :is(table, thead, tbody, .gap) {
+          display: block;
+        }
+        .list thead {
+          position: sticky;
+          z-index: 1;
+          top: 0;
+        }
+        .list tr:not(.gap) {
+          display: grid;
+          grid-template-columns: 4rem 3.6rem minmax(0, 1fr) 4.4rem;
+        }
+        .list tr:not(.gap) > * {
+          width: auto;
+          height: 1.6rem;
+          border: 0;
+          line-height: 1.6rem;
+        }
+        .list tr:not(.gap) > .fall {
+          grid-column: 1 / -1;
+          border-bottom: 1px solid var(--line);
+        }
+      }
+      @media (max-width: 760px) {
+        /* An iPhone zooms into fields with smaller text. */
+        :is(input, select, textarea) {
+          font-size: 1rem;
+        }
+        .filters label:not(.wide) {
+          flex: 1 1 9rem;
+          min-width: 0;
+        }
+        /* The uncompressed size, so that there is room for the name of the host */
+        main .plain :is(th, td):nth-child(4) {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M3.5 3.5h33v33h-33z" fill="var(--sheet)" stroke="var(--line)" />
+        <path d="M11.5 4v32M19.5 4v32M27.5 4v32" stroke="var(--grid)" />
+        <path d="M6 10.5h7M13 17.5h10" stroke="var(--wait)" stroke-width="4" />
+        <path d="M13 10.5h4M23 17.5h3M24 24.5h10" stroke="var(--receive)" stroke-width="4" />
+        <path d="M19 24.5h5" stroke="var(--connect)" stroke-width="4" />
+        <path d="M30 31.5h4" stroke="var(--bad)" stroke-width="4" />
+      </svg>
+      <div>
+        <h1>HAR File Viewer</h1>
+        <p class="quiet">See the requests in a .har file as a waterfall, and save a copy without your cookies and tokens.</p>
+      </div>
+      <button type="button" class="main" id="open">Open a file</button>
+      <button type="button" id="example">Load example</button>
+      <input type="file" id="file" accept=".har,.json,.txt,application/json" aria-label="HAR file" hidden />
+    </header>
+
+    <main>
+      <p id="problem" role="alert" hidden></p>
+      <section id="start" aria-labelledby="start-title">
+        <h2 id="start-title">No file is open</h2>
+        <p>In the network tab of your browser, save all requests as a HAR. Then open the file here, or drop it anywhere on this page.</p>
+        <label for="text">Or paste the text of a HAR</label>
+        <textarea id="text" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <p class="quiet">The file is only read in this page. Nothing is uploaded, and no address in it is opened.</p>
+      </section>
+
+      <section id="report" aria-labelledby="file-name" hidden>
+        <div class="bar">
+          <h2 id="file-name"></h2>
+          <p class="wide" id="totals" role="status"></p>
+          <button type="button" class="main" id="open-clean">Clean copy</button>
+        </div>
+        <div class="bar filters" role="search" aria-label="Filter the requests">
+          <label class="wide">Text <input type="search" id="filter-text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Address, method, status or MIME type" /></label>
+          <label
+            >Type
+            <select id="filter-kind"></select
+          ></label>
+          <label
+            >Status
+            <select id="filter-group"></select
+          ></label>
+          <label
+            >Host
+            <select id="filter-host"></select
+          ></label>
+          <label id="page-label"
+            >Page
+            <select id="filter-page"></select
+          ></label>
+        </div>
+
+        <div class="stage" id="stage">
+          <div class="list" id="list">
+            <table role="grid" id="grid" tabindex="0" aria-label="Requests. Arrow keys choose one, Enter opens it, Escape closes it.">
+              <thead>
+                <tr>
+                  <th class="method"><button type="button" data-sort="method">Method</button></th>
+                  <th class="status"><button type="button" data-sort="status">Status</button></th>
+                  <th class="name"><button type="button" data-sort="name">Name</button></th>
+                  <th class="host"><button type="button" data-sort="host">Host</button></th>
+                  <th class="kind"><button type="button" data-sort="kind">Type</button></th>
+                  <th class="size"><button type="button" data-sort="size">Size</button></th>
+                  <th class="time"><button type="button" data-sort="time">Time</button></th>
+                  <th class="fall" id="axis"><button type="button" data-sort="start">Start</button></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <section id="details" aria-label="Selected request" hidden></section>
+        </div>
+        <p id="empty"></p>
+        <ul class="legend quiet" id="legend" aria-label="Colors in the waterfall"></ul>
+        <div class="bar" id="slowest"></div>
+        <table class="plain">
+          <thead>
+            <tr>
+              <th>Host</th>
+              <th>Requests</th>
+              <th>Transferred</th>
+              <th>Uncompressed</th>
+              <th>Errors</th>
+            </tr>
+          </thead>
+          <tbody id="hosts"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <dialog id="clean" aria-labelledby="clean-title">
+      <h2 id="clean-title">Clean copy</h2>
+      <p>Cookies, logins and tokens are replaced with [removed]. Everything else stays, and the file you opened does not change.</p>
+      <div class="bar">
+        <label><input type="checkbox" id="remove-bodies" /> Also remove all bodies</label>
+        <label><input type="checkbox" id="remove-addresses" /> Also remove server IP addresses</label>
+      </div>
+      <p id="clean-summary" role="status"></p>
+      <div class="scroll" tabindex="0" role="group" aria-label="What will be removed">
+        <table class="plain">
+          <thead>
+            <tr>
+              <th>Where</th>
+              <th>Name</th>
+              <th>Times</th>
+            </tr>
+          </thead>
+          <tbody id="removed"></tbody>
+        </table>
+      </div>
+      <p class="quiet">This only finds what it knows: names like token, session or password, and tokens with a known form. A secret with another name, or one in a picture, stays in the file. Look through it before you share it.</p>
+      <div class="bar">
+        <button type="button" class="main" id="save">Save clean copy</button>
+        <button type="button" id="copy-list">Copy this list</button>
+        <button type="button" id="cancel">Close</button>
+      </div>
+    </dialog>
+
+    <footer class="quiet">
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Reading a HAR ---------- */
+
+      const PHASES = { blocked: "Blocked", dns: "DNS", connect: "Connect", tls: "TLS", send: "Send", wait: "Wait", receive: "Receive", other: "Not explained" };
+
+      // What browsers call the type of a request, in _resourceType (Chrome) or in the header Sec-Fetch-Dest.
+      const KIND_WORDS = new Map(Object.entries({ document: "document", iframe: "document", frame: "document", script: "script", worker: "script", sharedworker: "script", serviceworker: "script", stylesheet: "style", style: "style", image: "image", font: "font", fetch: "fetch", xhr: "fetch", empty: "fetch", preflight: "fetch", eventsource: "fetch" }));
+
+      // For files that have neither. The first one that fits counts, so image/svg+xml is an image.
+      const KIND_SIGNS = Object.entries({ document: /html/i, script: /javascript|ecmascript/i, style: /css/i, image: /^image\//i, font: /font/i, fetch: /json|xml|text\/plain|event-stream|graphql|protobuf/i });
+
+      // A HAR can come from any tool, so every field can be missing or something else than expected.
+      const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+      const asObject = (value) => (isObject(value) ? value : {});
+      const asList = (value) => (Array.isArray(value) ? value.filter(isObject) : []);
+      const asText = (value) => (typeof value === "object" && value ? JSON.stringify(value) : String(value ?? ""));
+
+      // The result of an action, or null when it throws.
+      function attempt(action) {
+        try {
+          return action();
+        } catch {
+          return null;
+        }
+      }
+
+      // In a HAR -1 means "not known". Here that is null, which counts as 0 in a sum.
+      function asNumber(value) {
+        const number = typeof value === "string" ? parseFloat(value) : value;
+        return Number.isFinite(number) && number >= 0 ? number : null;
+      }
+
+      function readHar(text) {
+        const plain = text.replace(/^\uFEFF/, "");
+        if (!/\S/.test(plain)) throw new Error("There is nothing in it.");
+        let har;
+        try {
+          har = JSON.parse(plain);
+        } catch {
+          throw new Error(`It is not valid JSON. ${whereJsonBreaks(plain)}`);
+        }
+        if (!isObject(har?.log)) throw new Error('It is JSON, but not a HAR: there is no "log" in it.');
+        if (!Array.isArray(har.log.entries)) throw new Error('It is JSON, but not a HAR: "log" has no list of "entries".');
+        return har;
+      }
+
+      // Every browser has other words for this and Safari does not say where it is, so this looks for the place again.
+      function whereJsonBreaks(text) {
+        const part = /[ \t\r\n]*(?:("[^"\\\u0000-\u001f]*(?:\\(?:["\\/bfnrt]|u[\dA-Fa-f]{4})[^"\\\u0000-\u001f]*)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)|([{}[\],:]))/y;
+        const open = []; // the brackets that have to be closed again
+        let wanted = "a value";
+        let from = 0;
+        for (let match; (match = part.exec(text)); from = part.lastIndex) {
+          const [, plain, sign] = match;
+          const canClose = sign && sign === open.at(-1);
+          if (wanted.startsWith("a value") && (plain || sign === "{" || sign === "[")) {
+            if (sign) open.push(sign === "{" ? "}" : "]");
+            wanted = plain ? "" : sign === "{" ? 'a name in "quotes" or }' : "a value or ]";
+          } else if (wanted.startsWith("a name") && plain?.startsWith('"')) wanted = "a colon";
+          else if (wanted === "a colon" && sign === ":") wanted = "a value";
+          else if (wanted === "" && sign === "," && open.length) wanted = open.at(-1) === "}" ? 'a name in "quotes"' : "a value";
+          else if (canClose && (wanted === "" || wanted.endsWith(sign))) {
+            open.pop();
+            wanted = "";
+          } else break;
+        }
+        const at = from + /^[ \t\r\n]*/.exec(text.slice(from, from + 1000))[0].length;
+        const lines = text.slice(0, at).split("\n");
+        if (at >= text.length) return `It stops in the middle, in line ${lines.length}. Maybe the file was cut off.`;
+        if (!wanted) wanted = open.length ? `a comma or ${open.at(-1)}` : "the end";
+        return `Line ${lines.length}, character ${lines.at(-1).length + 1}: ${wanted} should be there, not ${text.slice(at, at + 24).split("\n")[0]}`;
+      }
+
+      function readRow(entry, index) {
+        const request = asObject(entry.request);
+        const response = asObject(entry.response);
+        const content = asObject(response.content);
+        const url = asText(request.url);
+        const phases = readPhases(entry);
+        const sum = Object.values(phases).reduce((all, each) => all + each, 0);
+        const time = asNumber(entry.time) ?? sum;
+        const start = Date.parse(entry.startedDateTime); // not a number when it is missing
+        const status = asNumber(response.status) ?? 0; // 0 when there was no answer
+        const method = asText(request.method);
+        const mimeType = asText(content.mimeType);
+        const facts = { method, status, group: status >= 100 ? `${Math.floor(status / 100)}xx` : "failed", isError: status < 100 || status >= 400, kind: kindOf(entry, request, mimeType), page: asText(entry.pageref) };
+        const sizes = { size: transferredSize(entry, response), fullSize: asNumber(content.size) ?? textSize(content) };
+        const words = `${method} ${status} ${url.slice(0, 5000)} ${mimeType}`.toLowerCase(); // for the text filter
+        return { index, entry, request, response, content, url, ...splitUrl(url), ...facts, ...sizes, words, phases, time, start, end: start + Math.max(time, sum) };
+      }
+
+      function splitUrl(text) {
+        const url = attempt(() => new URL(text));
+        if (url?.host) return { host: url.host, name: (url.pathname + url.search).slice(0, 500) };
+        return { host: url?.protocol ?? "", name: text.slice(0, 500) }; // data: and blob: have no host
+      }
+
+      function kindOf(entry, request, mimeType) {
+        const header = asList(request.headers).find(({ name }) => /^sec-fetch-dest$/i.test(name));
+        const word = asText(entry._resourceType ?? header?.value);
+        if (word) return KIND_WORDS.get(word.toLowerCase()) ?? "other";
+        return KIND_SIGNS.find(([, sign]) => sign.test(mimeType))?.[0] ?? "other";
+      }
+
+      // HAR 1.2 counts TLS inside "connect", and Chrome and Safari do that. Firefox has the two one after the other. The
+      // total is the sum of all phases, so it shows which one it is: then it only fits when TLS is added, to the millisecond.
+      function readPhases(entry) {
+        const given = asObject(entry.timings);
+        const [blocked, dns, connect, ssl, send, wait, receive] = ["blocked", "dns", "connect", "ssl", "send", "wait", "receive"].map((name) => asNumber(given[name]));
+        const total = asNumber(entry.time);
+        const sum = blocked + dns + connect + send + wait + receive;
+        const isApart = total === null ? ssl > connect : Math.abs(total - sum - ssl) < Math.min(1, Math.abs(total - sum));
+        const tls = isApart || ssl === null ? ssl : Math.min(ssl, connect);
+        const phases = { blocked, dns, connect: isApart || connect === null ? connect : connect - tls, tls, send, wait, receive };
+        const rest = total - sum - (isApart ? ssl : 0);
+        phases.other = rest > 0.5 ? rest : null; // less than that is only rounding
+        return phases;
+      }
+
+      // What came over the network, with the headers. Chrome and Safari have their own field for it. Firefox has the headers
+      // in bodySize already, and it is the only one that writes _securityState.
+      function transferredSize(entry, response) {
+        const known = asNumber(response._transferSize);
+        const body = asNumber(response.bodySize);
+        if (known !== null || body === null) return known;
+        return "_securityState" in entry ? body : body + asNumber(response.headersSize);
+      }
+
+      function textSize(content) {
+        if (typeof content.text !== "string") return null;
+        if (content.encoding === "base64") return Math.floor((content.text.replace(/[\s=]/g, "").length * 3) / 4);
+        return new Blob([content.text]).size;
+      }
+
+      function readPages(har) {
+        return asList(har.log.pages).map((page) => {
+          const start = Date.parse(page.startedDateTime);
+          const timings = asObject(page.pageTimings);
+          const at = (time) => (asNumber(time) === null ? null : start + asNumber(time));
+          return { id: asText(page.id), title: asText(page.title), contentLoad: at(timings.onContentLoad), load: at(timings.onLoad) };
+        });
+      }
+
+      function totalsOf(rows) {
+        const totals = { requests: rows.length, size: 0, unknown: 0, fullSize: 0, errors: 0, first: Infinity, last: -Infinity, span: 0 };
+        for (const row of rows) {
+          totals.size += row.size;
+          totals.fullSize += row.fullSize;
+          if (row.size === null) totals.unknown++;
+          if (row.isError) totals.errors++;
+          if (row.start < totals.first) totals.first = row.start;
+          if (row.end > totals.last) totals.last = row.end;
+        }
+        if (totals.last > totals.first) totals.span = totals.last - totals.first;
+        return totals;
+      }
+
+      function hostsOf(rows) {
+        const lists = new Map();
+        for (const row of rows) {
+          if (!lists.has(row.host)) lists.set(row.host, []);
+          lists.get(row.host).push(row);
+        }
+        return Array.from(lists, ([host, list]) => ({ host, ...totalsOf(list) })).sort((a, b) => b.requests - a.requests || b.size - a.size);
+      }
+
+      /* ---------- The clean copy ---------- */
+
+      const REMOVED = "[removed]";
+
+      // Names of headers, parameters, form fields and JSON keys. "auth" is also in "author" and ":authority", which are no
+      // secrets, so it does not count there.
+      const SECRET_NAME = /token|secret(?!ar)|sess(ion|id)|csrf|xsrf|passw|passphrase|pwd|credential|signature|bearer|jwt|saml|(api|access|private|subscription)[-_. ]?key|auth(?!or(?!i[sz]))|^(set-)?cookies?$|(^|[^a-z])(sid|sig|pass|otp)([^a-z]|$)/i;
+
+      // Tokens that show what they are by how they start, wherever they turn up.
+      const TOKENS = [
+        ["JWT", /(?<![\w-])eyJ[\w-]+(?:\.[\w-]*){2}(?:\.[\w-]+){0,2}/g],
+        ["GitHub token", /gh[pousr]_\w{20,}|github_pat_\w{20,}/g],
+        ["GitLab token", /glpat-[\w-]{16,}(?:\.[\w-]+)*/g],
+        ["Slack token", /xox[abeoprs]-[\w-]{10,}|xapp-[\w-]{10,}/g],
+        ["Stripe key", /(?<![a-z])[rs]k_(?:live|test)_\w{10,}|whsec_[\w+/]{10,}=*/g],
+        ["npm token", /npm_[A-Za-z\d]{30,}/g],
+        ["AWS key", /(?:AKIA|ASIA)[A-Z\d]{16}/g],
+        ["Google key", /AIza[\w-]{30,}|ya29\.[\w-]{20,}/g],
+        ["Shopify token", /shp(?:at|ca|pa|ss)_[\da-fA-F]{20,}/g],
+        ["SendGrid key", /(?<![A-Za-z])SG\.[\w-]{16,}\.[\w-]{16,}/g],
+        ["Telegram bot token", /\d{8,10}:AA[\w-]{30,}/g],
+        ["key with sk-", /(?<![\w-])sk-(?=[\w-]*\d)[\w-]{20,}/g]
+      ];
+
+      // https://user:password@example.com
+      const LOGIN = /(:(?:\\?\/){2})([^/?#\s"'<>\\]+)(?=@)/g;
+
+      // A digit or 16 letters have to follow, so "the bearer of this letter" stays as it is.
+      const BEARER = /(\bbearer\s+)(?:[\w.~+/-]*\d[\w.~+/-]*|[\w.~+/-]{16,})=*/gi;
+
+      // ?name=value and &name=value. The first field of a form has nothing in front of it. In an address or a form a value
+      // goes on until the next &. In other text it also ends at a quote or a space, and a comma at the end is not a part of it.
+      const PARAMETER = /(^|[?&#])([^=&?#;/]{1,100})=([^&#]*)/g;
+      const PARAMETER_IN_TEXT = /(^|&amp;|[?&#"'])([^=&?#;/\s"'<>\\]{1,100})=(?!=)(\[removed\]|(?:[^&#\s"'<>\\]*[^&#\s"'<>\\;,)\]}])?)/gm;
+      const PATH_SESSION = /(;\w*sessionid=)([^;?/#&\s"'<>\\]+)/gi; // /page;jsessionid=1
+
+      // token = "a1b2..." in a script, or data-token="a1b2...". In code such a text is often just a word, so it needs a digit.
+      const ASSIGNED = /(?<![\w$-])([\w$-]{1,60})(["']?\s*[:=]\s*)(["'])(?=[^"']*\d)([^"'\\\s<>]{8,})\3/g;
+      const ATTRIBUTE_JSON = /&quot;([^&"<>]{1,100})&quot;(\s*:\s*)&quot;([^"<>]*?)&quot;/g; // JSON in an HTML attribute
+      const ELEMENT = /(<([\w:.-]{1,60})(?:\s[^<>]*)?>)([^<>]+)(?=<\/\2>)/g; // <password>...</password> in XML
+      const FORM_FIELD = /<(?:input|meta)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
+      const FORM_PART = /^(content-disposition: {0,9}form-data;[^\r\n]{0,300}?\bname="([^"\r\n]{0,300})"[^\r\n]*(?:\r?\n[^\r\n]+){0,5}\r?\n\r?\n)([\s\S]*?)(?=\r?\n--|(?![\s\S]))/gim;
+
+      const DEEPEST = 8; // an address in an address in an address, each one encoded again
+
+      // What the list calls the places in a HAR.
+      const PLACES = {
+        log: { pages: "Page" },
+        entries: { serverIPAddress: "Server", _initiator: "Initiator", _webSocketMessages: "WebSocket message", _eventSourceMessages: "Event message" },
+        request: { url: "Request URL", headers: "Request header", cookies: "Request cookie", queryString: "Query parameter", postData: "Posted data" },
+        response: { headers: "Response header", cookies: "Response cookie", redirectURL: "Redirect URL", content: "Response body" }
+      };
+      const PAIR_LISTS = ["headers", "cookies", "queryString", "params"]; // lists of { name, value }
+
+      function isSecretName(name) {
+        // Access-Control-Allow-Credentials and the ones like it only say what is allowed.
+        return SECRET_NAME.test(name) && !/^access-control-/i.test(name);
+      }
+
+      function mapObject(object, change) {
+        return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(key, value)]));
+      }
+
+      function decodePart(text) {
+        return text.replaceAll("+", " ").replace(/(?:%[\da-f]{2})+/gi, (codes) => attempt(() => decodeURIComponent(codes)) ?? codes);
+      }
+
+      // "binary" has one letter for each byte. "text" is null when the bytes are no UTF-8.
+      function readBase64(base64) {
+        const binary = attempt(() => atob(base64));
+        if (binary === null) return null;
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+        return { binary, bytes, text: attempt(() => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)) };
+      }
+
+      function toBase64(text) {
+        const bytes = new TextEncoder().encode(text);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        return btoa(binary);
+      }
+
+      // Where a JSON value ends, or 0 when there is nothing to hide in it: true, false, null, empty or removed before.
+      function endOfValue(text, start) {
+        const value = /"[^"\\\n]*(?:\\.[^"\\\n]*)*"?|-?\d[\d.eE+-]*|[[{]/y;
+        value.lastIndex = start;
+        const found = value.exec(text)?.[0];
+        if (!found || found === '""' || found === `"${REMOVED}"`) return 0;
+        if (found !== "{" && found !== "[") return value.lastIndex;
+        const parts = /"[^"\\\n]*(?:\\.[^"\\\n]*)*"?|[[\]{}]/g; // a bracket in a string does not count
+        parts.lastIndex = start;
+        let depth = 0;
+        for (let match; (match = parts.exec(text));) {
+          if (match[0] === "{" || match[0] === "[") depth++;
+          else if ((match[0] === "}" || match[0] === "]") && --depth === 0) return /[^[\]{}\s]/.test(text.slice(start, parts.lastIndex)) ? parts.lastIndex : 0;
+        }
+        return text.length; // the text was cut off
+      }
+
+      // Makes a new object and leaves the old one alone. `removed` says what is gone and where it was, never the value.
+      function cleanCopy(har, { bodies = false, addresses = false } = {}) {
+        const removed = new Map();
+
+        function remove(where, name) {
+          let shown = name.length > 60 ? name.slice(0, 60) + "..." : name;
+          for (const [, sign] of TOKENS) shown = shown.replace(sign, REMOVED); // a name can be a token too
+          const key = where + "\n" + shown;
+          if (!removed.has(key)) removed.set(key, { where, name: shown, count: 0 });
+          removed.get(key).count++;
+          return REMOVED;
+        }
+
+        function removeValue(value, where, name) {
+          const isEmpty = value === "" || value === REMOVED || value == null || typeof value === "boolean" || (typeof value === "object" && !Object.keys(value).length);
+          return isEmpty ? value : remove(where, name);
+        }
+
+        /* Text: only the secret changes. What is packed inside (percent codes, JSON in a string) is packed again after it. */
+
+        function cleanText(text, where, depth = 0) {
+          if (depth > DEEPEST) return text && remove(where, "Packed too deep to look into");
+          let result = cleanParameters(cleanJson(text, where, depth), where, depth);
+          result = result.replace(PATH_SESSION, (all, name, value) => name + removeValue(value, where, name.slice(1, -1)));
+          result = result.replace(ATTRIBUTE_JSON, (all, name, colon, value) => (isSecretName(name) ? `&quot;${name}&quot;${colon}&quot;${removeValue(value, where, name)}&quot;` : all));
+          result = result.replace(ASSIGNED, (all, name, sign, quote, value) => (isSecretName(name) ? name + sign + quote + remove(where, name) + quote : all));
+          result = result.replace(ELEMENT, (all, start, name, value) => (isSecretName(name) ? start + removeValue(value, where, name) : all));
+          result = result.replace(FORM_FIELD, (tag) => cleanTag(tag, where));
+          result = result.replace(FORM_PART, (all, head, name, value) => (isSecretName(name) ? head + removeValue(value, where, name) : all));
+          result = result.replace(LOGIN, (all, start, login) => start + removeValue(login, where, "User and password"));
+          result = result.replace(BEARER, (all, start) => start + remove(where, "Bearer token"));
+          for (const [name, sign] of TOKENS) result = result.replace(sign, () => remove(where, name));
+          return result;
+        }
+
+        function cleanParameters(text, where, depth) {
+          return text.replace(/[\s"<>]/.test(text) ? PARAMETER_IN_TEXT : PARAMETER, (all, mark, name, value) => {
+            const plain = decodePart(value);
+            if (isSecretName(decodePart(name))) return value && plain !== REMOVED ? `${mark}${name}=${remove(where, decodePart(name))}` : all;
+            // The value can be an address with parameters of its own, or JSON.
+            const cleaned = cleanText(plain, where, depth + 1);
+            if (cleaned === plain) return all;
+            return `${mark}${name}=${plain === value ? cleaned : encodeURIComponent(cleaned)}`;
+          });
+        }
+
+        // "name": value in JSON, and in everything that has JSON in it: HTML, several objects in a row, or half of a file.
+        function cleanJson(text, where, depth) {
+          const strings = /"([^"\\\n]*(?:\\.[^"\\\n]*)*)"(\s*:\s*)?/g;
+          let result = "";
+          let done = 0;
+          for (let match; (match = strings.exec(text));) {
+            const [, inside, colon] = match;
+            const plain = inside.includes("\\") ? attempt(() => JSON.parse(`"${inside}"`)) : inside;
+            if (colon) {
+              const end = isSecretName(plain ?? inside) ? endOfValue(text, strings.lastIndex) : 0;
+              if (!end) continue;
+              result += text.slice(done, strings.lastIndex) + `"${remove(where, plain ?? inside)}"`;
+              done = strings.lastIndex = end;
+              continue;
+            }
+            // JSON inside a JSON string has a \ before each quote, so it has to be unpacked first.
+            const cleaned = plain === null || plain === inside ? plain : cleanText(plain, where, depth + 1);
+            if (cleaned !== plain) {
+              result += text.slice(done, match.index) + JSON.stringify(cleaned);
+              done = strings.lastIndex;
+            } else strings.lastIndex--; // outside of JSON this quote can be the first one of the next string
+          }
+          return result + text.slice(done);
+        }
+
+        // <input name="csrf_token" value="..."> and <meta name="csrf-token" content="...">
+        function cleanTag(tag, where) {
+          const name = /\s(?:name|id|property)\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
+          if (!name || !isSecretName(name)) return tag;
+          return tag.replace(/(\s(?:value|content)\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/i, (all, start, value) => {
+            const quote = /^["']/.exec(value)?.[0] ?? "";
+            return start + quote + removeValue(quote ? value.slice(1, -1) : value, where, name) + quote;
+          });
+        }
+
+        /* The HAR: every text in it goes through the rules, also in fields that only one browser has. */
+
+        function copyOf(value, key, where) {
+          if (typeof value === "string") return cleanText(value, where);
+          if (Array.isArray(value)) return value.map((each) => (PAIR_LISTS.includes(key) && isObject(each) ? copyPair(each, key, where) : copyOf(each, key, where)));
+          if (!isObject(value)) return value;
+          return key === "content" || key === "postData" ? copyBody(value, where) : mapObject(value, (name, each) => copyField(each, name, key, PLACES[key]?.[name] ?? where));
+        }
+
+        function copyField(value, name, parent, where) {
+          if (name === "serverIPAddress" && addresses) return removeValue(value, where, "IP address");
+          if (name === "data" && bodies && /^_(webSocket|eventSource)Messages$/.test(parent)) return removeValue(value, where, "Whole text");
+          const isPairs = PAIR_LISTS.includes(name) && Array.isArray(value);
+          return isSecretName(name) && !isPairs ? removeValue(value, where, name) : copyOf(value, name, where);
+        }
+
+        function copyPair(pair, list, where) {
+          const name = asText(pair.name);
+          const isSecret = list === "cookies" || (list === "params" && bodies) || isSecretName(name);
+          return mapObject(pair, (key, value) => (key === "value" && isSecret ? removeValue(value, where, name) : copyOf(value, key, where)));
+        }
+
+        function copyBody(body, where) {
+          const isEncoded = body.encoding === "base64";
+          const copy = mapObject(body, (name, value) => {
+            if (name === "text" && bodies) return removeValue(value, where, "Whole text");
+            if (name === "text" && isEncoded && typeof value === "string") return cleanEncoded(value, asText(body.mimeType), where);
+            return copyOf(value, name, where);
+          });
+          if (bodies) delete copy.encoding; // the text is no base64 any more
+          return copy;
+        }
+
+        function cleanEncoded(base64, mimeType, where) {
+          if (/^(image|audio|video|font)\/(?!.*xml)/i.test(mimeType)) return base64; // no text to search in
+          const body = readBase64(base64);
+          if (!body) return cleanText(base64, where);
+          const text = body.text ?? body.binary;
+          const cleaned = cleanText(text, where);
+          if (cleaned === text) return base64;
+          if (body.text !== null) return toBase64(cleaned);
+          // Here each letter is one byte. A longer one can only come from a \u in JSON, so it becomes that again.
+          return btoa(cleaned.replace(/[^\0-\xff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`));
+        }
+
+        const copy = copyOf(har, "", "Other field");
+        const list = Array.from(removed.values()).sort((a, b) => a.where.localeCompare(b.where) || a.name.localeCompare(b.name));
+        return { copy, removed: list };
+      }
+
+      /* ---------- The page ---------- */
+
+      const LARGEST = 500e6; // a browser can't hold much more in one text
+      const LONG_TEXT = 100000; // more letters than this show up after a click, because they make the page slow
+      const EXTRA = 8; // rows above and below the ones that can be seen
+      const BIGGEST_FIRST = ["size", "time"]; // what the first click on these columns puts on top
+      const FILTERS = { kind: ["All types"], group: ["Every status"], host: ["All hosts", "no host"], page: ["All pages", "without a page"] };
+      const byId = (id) => document.getElementById(id);
+      const list = byId("list");
+      const grid = byId("grid");
+      const details = byId("details");
+      const dialog = byId("clean");
+      const closedParts = new Set(["Request headers", "Response headers", "Cookies"]); // the parts of the details that are folded
+
+      let har = null;
+      let fileName = "";
+      let rows = []; // all requests
+      let shown = []; // the ones that fit the filters, in the order of the list
+      let pages = [];
+      let axis = { start: 0, length: 1 };
+      let sort = { by: "start", down: false };
+      let current = null; // the row the keyboard is on
+      let isOpen = false; // if its details are open
+      let rowHeight = 28;
+      let cleaned = null; // the clean copy, while its window is open
+
+      // What comes from the file is only text in the page: here, in the filters and in tooltips. It is never read as HTML.
+      function element(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function actionButton(label, action) {
+        const button = element("button", label);
+        button.type = "button";
+        button.addEventListener("click", () => action(button));
+        return button;
+      }
+
+      function tableRow(...cells) {
+        const row = element("tr");
+        row.append(...cells.map((cell) => element("td", cell)));
+        return row;
+      }
+
+      function colored(color, className = "") {
+        const node = element("i", "", className);
+        node.style.backgroundColor = color;
+        return node;
+      }
+
+      const withCommas = (number) => number.toLocaleString("en");
+      const count = (number, word) => `${withCommas(number)} ${word}${number === 1 ? "" : "s"}`;
+      const shorten = (text, length) => (text.length > length ? `${text.slice(0, length)}... (${count(text.length, "letter")})` : text);
+
+      function bytes(number) {
+        if (number === null) return "?";
+        if (number < 1000) return `${number} B`;
+        return number < 1e6 ? `${(number / 1e3).toFixed(1)} kB` : `${(number / 1e6).toFixed(1)} MB`;
+      }
+
+      function duration(ms) {
+        if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
+        return `${ms < 10 ? Number(ms.toFixed(1)) : Math.round(ms)} ms`;
+      }
+
+      /* Opening a file */
+
+      function showProblem(text) {
+        byId("problem").textContent = text;
+        byId("problem").hidden = !text;
+      }
+
+      async function openFile(file) {
+        if (file.size > LARGEST) return showProblem(`${file.name} has ${bytes(file.size)}, and this page can take ${bytes(LARGEST)}.`);
+        const text = await file.text().catch(() => null); // null for a folder
+        if (text === null) showProblem(`${file.name} can't be read.`);
+        else openText(text, file.name);
+      }
+
+      function openText(text, name) {
+        let next;
+        try {
+          next = readHar(text);
+        } catch (error) {
+          return showProblem(`${name} can't be opened. ${error.message}`);
+        }
+        showProblem("");
+        dialog.close(); // its clean copy is from the file before
+        har = next;
+        fileName = name;
+        rows = har.log.entries.map((entry, index) => readRow(asObject(entry), index));
+        pages = readPages(har);
+        sort = { by: "start", down: false };
+        current = null;
+        byId("text").value = byId("filter-text").value = "";
+        fillFilters();
+        byId("file-name").textContent = name;
+        byId("start").hidden = true;
+        byId("report").hidden = false;
+        list.scrollTop = 0;
+        render();
+        grid.focus({ preventScroll: true });
+      }
+
+      /* Filters */
+
+      // The first choice is empty and stands for everything. The others have a "=" in front, because a host can be empty too.
+      function fillFilters() {
+        for (const [field, [everything, nothing]] of Object.entries(FILTERS)) {
+          const counts = new Map();
+          for (const row of rows) counts.set(row[field], (counts.get(row[field]) ?? 0) + 1);
+          const options = [...counts.keys()].sort().map((value) => {
+            const title = field === "page" ? pages.find(({ id }) => id === value)?.title : "";
+            return new Option(`${(title || value || nothing).slice(0, 80)} (${withCommas(counts.get(value))})`, "=" + value);
+          });
+          byId("filter-" + field).replaceChildren(new Option(everything, ""), ...options);
+        }
+        byId("page-label").hidden = !pages.length;
+      }
+
+      function makeFilter() {
+        const words = byId("filter-text").value.toLowerCase().split(/\s+/);
+        const wanted = Object.keys(FILTERS)
+          .map((field) => [field, byId("filter-" + field).value])
+          .filter(([, value]) => value);
+        return (row) => wanted.every(([field, value]) => value === "=" + row[field]) && words.every((word) => row.words.includes(word));
+      }
+
+      function compare(a, b) {
+        const [first, second] = [a[sort.by], b[sort.by]].map((value) => (Number.isNaN(value) ? null : value));
+        if (first === second) return a.index - b.index;
+        if (first === null || second === null) return first === null ? 1 : -1; // what is not known is last both ways
+        return first < second === sort.down ? 1 : -1;
+      }
+
+      function render() {
+        shown = rows.filter(makeFilter()).sort(compare);
+        if (!shown.includes(current)) current = null;
+        const totals = totalsOf(shown);
+        const part = shown.length === rows.length ? "" : `${withCommas(shown.length)} of `;
+        const unknown = totals.unknown ? ` (${withCommas(totals.unknown)} not known)` : "";
+        const text = `${part}${count(rows.length, "request")}, ${bytes(totals.size)} transferred${unknown}, ${bytes(totals.fullSize)} uncompressed, ${duration(totals.span)} from first to last, `;
+        byId("totals").replaceChildren(text, element("span", count(totals.errors, "error"), totals.errors ? "bad" : ""));
+        byId("empty").textContent = shown.length ? "" : rows.length ? "No request is like that." : "There are no requests in this file.";
+        for (const button of grid.querySelectorAll("[data-sort]")) {
+          if (button.dataset.sort === sort.by) button.parentElement.setAttribute("aria-sort", sort.down ? "descending" : "ascending");
+          else button.parentElement.removeAttribute("aria-sort");
+        }
+        grid.setAttribute("aria-rowcount", shown.length + 1);
+        showAxis(totals);
+        showSlowest();
+        byId("hosts").replaceChildren(...hostsOf(shown).map((host) => tableRow(host.host || "no host", withCommas(host.requests), bytes(host.size), bytes(host.fullSize), withCommas(host.errors))));
+        showDetails();
+        showRows();
+      }
+
+      /* The list and the waterfall */
+
+      const share = (time) => (100 * (time - axis.start)) / axis.length; // the place on the axis in percent
+
+      // The lines are backgrounds, so that a row needs no elements for them.
+      function showAxis({ first, last, span }) {
+        const page = byId("filter-page").value;
+        const inView = pages.filter(({ id }) => !page || page === "=" + id);
+        const marks = [...inView.map(({ contentLoad }) => ({ time: contentLoad, color: "var(--receive)" })), ...inView.map(({ load }) => ({ time: load, color: "var(--bad)" }))];
+        const known = marks.filter(({ time }) => time >= first && time <= last + span / 10); // the load event comes just after the last request
+        axis = span ? { start: first, length: Math.max(last, ...known.map(({ time }) => time)) - first } : { start: Number.isFinite(first) ? first : 0, length: 1 };
+        const step = [1, 2, 5, 10].map((each) => each * 10 ** Math.floor(Math.log10(axis.length / 5))).find((each) => each >= axis.length / 5);
+        const ticks = span ? Array.from({ length: Math.ceil(axis.length / step) - 1 }, (_, i) => axis.start + (i + 1) * step) : [];
+        const lines = [...known, ...ticks.map((time) => ({ time, color: "var(--grid)" }))];
+        list.style.setProperty("--lines", lines.map(({ time, color }) => `linear-gradient(${color} 0 0) ${share(time)}% 0 / 1px 100% no-repeat`).join(", ") || "none");
+
+        for (const old of byId("axis").querySelectorAll(".tick")) old.remove();
+        for (const time of ticks) {
+          if (share(time) < 16 || share(time) > 90) continue; // no room next to the word "Start" and at the end
+          const ms = time - axis.start;
+          const tick = element("span", ms < 1000 ? `${Number(ms.toPrecision(3))} ms` : `${Number((ms / 1000).toPrecision(3))} s`, "tick");
+          tick.style.left = `${share(time)}%`;
+          byId("axis").append(tick);
+        }
+      }
+
+      // Only the rows in sight are in the page. An empty row above and one below take the room of all the others.
+      function showRows() {
+        const first = Math.max(0, Math.floor(list.scrollTop / rowHeight) - EXTRA);
+        const last = Math.min(shown.length, first + Math.ceil(window.innerHeight / rowHeight) + 2 * EXTRA);
+        const nodes = shown.slice(first, last).map((row, i) => rowElement(row, first + i));
+        byId("rows").replaceChildren(gap(first), ...nodes, gap(shown.length - last));
+        if (nodes.some((node) => node.classList.contains("current"))) grid.setAttribute("aria-activedescendant", `row-${current.index}`);
+        else grid.removeAttribute("aria-activedescendant");
+      }
+
+      // A narrow list has higher rows, and the text size of the browser changes them too.
+      function measureRows() {
+        const height = byId("rows").querySelector("[id]")?.getBoundingClientRect().height;
+        if (!height) return;
+        const top = list.scrollTop / rowHeight;
+        rowHeight = height;
+        showRows();
+        list.scrollTop = top * rowHeight;
+      }
+
+      function gap(number) {
+        const row = tableRow("");
+        row.className = "gap";
+        row.ariaHidden = "true";
+        row.style.height = `${number * rowHeight}px`;
+        return row;
+      }
+
+      function rowElement(row, position) {
+        const node = element("tr", "", row === current ? "current" : "");
+        node.id = `row-${row.index}`;
+        node.setAttribute("aria-rowindex", position + 2);
+        node.setAttribute("aria-selected", String(row === current));
+        const cells = { method: row.method, status: row.status || "failed", name: row.name, host: row.host, kind: row.kind, size: bytes(row.size), time: duration(row.time), fall: "" };
+        node.append(...Object.entries(cells).map(([name, text]) => element("td", text, name)));
+        if (row.isError) node.children[1].classList.add("bad");
+        node.children[2].title = row.url.slice(0, 2000);
+        if (!Number.isNaN(row.start)) node.lastChild.append(strip(row));
+        return node;
+      }
+
+      function strip(row) {
+        const bar = colored("", "strip");
+        const length = row.end - row.start;
+        const phases = Object.entries(row.phases).filter(([, ms]) => ms);
+        bar.style.left = `min(${share(row.start)}%, 100% - 3px)`;
+        bar.style.width = `${(100 * length) / axis.length}%`;
+        bar.title = phases.map(([phase, ms]) => `${PHASES[phase]} ${duration(ms)}`).join(", ");
+        for (const [phase, ms] of phases) {
+          const part = colored(`var(--${phase})`);
+          part.style.width = `${(100 * ms) / length}%`;
+          bar.append(part);
+        }
+        if (!phases.length) bar.style.backgroundColor = "var(--other)";
+        return bar;
+      }
+
+      function choose(position) {
+        if (!shown.length) return;
+        const index = Math.max(0, Math.min(shown.length - 1, position));
+        current = shown[index];
+        const top = index * rowHeight;
+        const room = list.clientHeight - grid.tHead.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (top + rowHeight > list.scrollTop + room) list.scrollTop = top + rowHeight - room;
+        if (isOpen) showDetails();
+        showRows();
+      }
+
+      function openRow(row) {
+        current = row;
+        isOpen = true;
+        showDetails(); // first, because it makes the list narrower
+        measureRows();
+        choose(shown.indexOf(row));
+        grid.focus({ preventScroll: true });
+        details.scrollIntoView({ block: "nearest" }); // on a phone it is below the list
+      }
+
+      function closeRow() {
+        isOpen = false;
+        showDetails();
+        grid.focus();
+      }
+
+      function showSlowest() {
+        const slowest = [...shown].sort((a, b) => b.time - a.time || a.index - b.index).slice(0, 5);
+        const buttons = slowest.map((row) => {
+          const button = actionButton(`${duration(row.time)} ${row.name.split("?")[0].slice(-40)}`, () => openRow(row));
+          button.title = row.url.slice(0, 2000);
+          return button;
+        });
+        byId("slowest").replaceChildren(element("h2", "Slowest"), ...buttons);
+      }
+
+      /* The details of one request */
+
+      function showDetails() {
+        isOpen = isOpen && Boolean(current);
+        byId("stage").classList.toggle("open", isOpen);
+        details.hidden = !isOpen;
+        if (!isOpen) return details.replaceChildren();
+        const { request, response, content } = current;
+        const head = element("div", "", "bar");
+        head.append(element("h2", `${current.method} ${current.status || "failed"} ${asText(response.statusText).slice(0, 80)}`), copyButton("Copy URL", current.url), actionButton("Close", closeRow));
+        const posted = asObject(request.postData);
+        const params = asList(posted.params).map((param) => ({ name: param.name, value: param.value ?? param.fileName }));
+        const cookies = [...asList(request.cookies).map(({ name, value }) => ({ name: `sent: ${asText(name)}`, value })), ...asList(response.cookies).map(({ name, value }) => ({ name: `set: ${asText(name)}`, value }))];
+        const noText = element("p", current.fullSize === 0 ? "The response was empty." : "The file has no text for this response.", "quiet");
+        const parts = [detailsPart("Query parameters", pairList(request.queryString)), detailsPart("Request headers", pairList(request.headers)), detailsPart("Posted data", pairList(params), ...bodyNodes(posted)), detailsPart("Response headers", pairList(response.headers)), detailsPart("Cookies", pairList(cookies)), detailsPart("Response text", ...(content.text ? bodyNodes(content) : [noText]))];
+        details.replaceChildren(head, element("p", shorten(current.url, 5000), "url"), pairList(factsOf(current)), element("h3", "Timing"), phaseList(current), ...parts.filter(Boolean));
+        details.scrollTop = 0;
+      }
+
+      function pairList(items) {
+        if (!asList(items).length) return null;
+        const node = element("dl", "", "pairs");
+        for (const { name, value } of asList(items)) node.append(element("dt", shorten(asText(name), 300)), element("dd", shorten(asText(value), 20000)));
+        return node;
+      }
+
+      function detailsPart(title, ...nodes) {
+        if (!nodes.some(Boolean)) return null;
+        const node = element("details");
+        node.open = !closedParts.has(title);
+        node.append(element("summary", title), ...nodes.filter(Boolean));
+        node.addEventListener("toggle", () => (node.open ? closedParts.delete(title) : closedParts.add(title)));
+        return node;
+      }
+
+      function factsOf({ entry, request, response, content, size, fullSize, start, page }) {
+        const exact = (number) => (number === null ? "not known" : count(number, "byte"));
+        const initiator = asObject(entry._initiator);
+        const facts = {
+          Type: content.mimeType,
+          Transferred: exact(size),
+          Uncompressed: exact(fullSize),
+          Started: Number.isNaN(start) ? "not known" : `${new Date(start).toLocaleString()}, ${duration(start - axis.start)} after the first one in the list`,
+          Protocol: response.httpVersion || request.httpVersion,
+          Server: entry.serverIPAddress,
+          "Redirects to": response.redirectURL,
+          Page: pages.find(({ id }) => id === page)?.title || page,
+          "Started by": initiator.url ?? asList(asObject(initiator.stack).callFrames)[0]?.url ?? initiator.type,
+          Priority: entry._priority,
+          "From cache": entry._fromCache,
+          Error: response._error ?? entry._error,
+          Comment: entry.comment
+        };
+        return Object.entries(facts).flatMap(([name, value]) => (value ? [{ name, value }] : []));
+      }
+
+      function phaseList({ phases, time }) {
+        const node = element("dl", "", "pairs");
+        const row = (label, ms, ...marks) => {
+          const name = element("dt");
+          name.append(...marks, label);
+          node.append(name, element("dd", ms === null ? "not known" : `${Number(ms.toFixed(3))} ms`));
+        };
+        for (const [phase, label] of Object.entries(PHASES)) if (phase !== "other" || phases.other) row(label, phases[phase], colored(`var(--${phase})`, "swatch"));
+        row("All", time);
+        return node;
+      }
+
+      // Only text is shown, and only as text. A picture or a page in the file is never drawn.
+      function bodyNodes(body) {
+        let text = asText(body.text);
+        if (!text) return [];
+        const packed = body.encoding === "base64" ? readBase64(text) : null;
+        if (packed && (packed.text === null || /[\0-\x08]/.test(packed.text))) return [element("p", `Binary data, ${count(packed.bytes.length, "byte")}.`, "quiet")];
+        text = packed?.text ?? text;
+        const pretty = prettyJson(text);
+        const node = element("pre", pretty.slice(0, LONG_TEXT));
+        node.tabIndex = 0;
+        if (pretty.length <= LONG_TEXT) return [node, copyButton("Copy text", text)];
+        const more = actionButton(`Show all ${count(pretty.length, "letter")}`, () => {
+          node.textContent = pretty;
+          more.remove();
+          node.focus();
+        });
+        return [node, more, copyButton("Copy text", text)];
+      }
+
+      // Only changes the spaces. JSON.stringify would also write some numbers in another way.
+      function prettyJson(text) {
+        const value = attempt(() => JSON.parse(text));
+        if (value === null || typeof value !== "object") return text;
+        let depth = 0;
+        const line = (step) => "\n" + "  ".repeat(Math.min((depth += step), 40));
+        return text.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|\s+|[[{]\s*[\]}]|[[\]{},:]/g, (part) => {
+          if (part === "{" || part === "[") return part + line(1);
+          if (part === "}" || part === "]") return line(-1) + part;
+          if (part === ",") return part + line(0);
+          return part === ":" ? ": " : part.trim();
+        });
+      }
+
+      /* The clean copy */
+
+      function showCleanState(text) {
+        byId("clean-summary").textContent = text;
+      }
+
+      function openClean() {
+        cleaned = null;
+        byId("removed").replaceChildren();
+        showCleanState("Looking through the file...");
+        byId("save").disabled = byId("copy-list").disabled = true;
+        if (!dialog.open) dialog.showModal();
+        setTimeout(showClean, 30); // so that a big file does not hold back the window
+      }
+
+      function showClean() {
+        if (!dialog.open) return;
+        cleaned = attempt(() => cleanCopy(har, { bodies: byId("remove-bodies").checked, addresses: byId("remove-addresses").checked }));
+        if (!cleaned) return showCleanState("This file is too big or too deep to make a clean copy.");
+        const total = cleaned.removed.reduce((sum, each) => sum + each.count, 0);
+        showCleanState(total ? `${count(total, "value")} will be removed:` : "Nothing in this file looks like a secret.");
+        byId("removed").replaceChildren(...cleaned.removed.map((each) => tableRow(each.where, each.name, withCommas(each.count))));
+        byId("save").disabled = false;
+        byId("copy-list").disabled = !total;
+      }
+
+      function saveClean() {
+        const text = attempt(() => JSON.stringify(cleaned.copy, null, 2));
+        if (text === null) return showCleanState("The copy is too big to save it.");
+        const link = element("a");
+        link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+        link.download = `${fileName.replace(/\.(har|json|txt)$/i, "")}-clean.har`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        showCleanState(`Saved as ${link.download}${cleaned.removed.length ? " without these values:" : "."}`);
+      }
+
+      /* Buttons, keys and dropping */
+
+      function copyButton(label, text) {
+        return actionButton(label, (button) => copyText(button, label, text));
+      }
+
+      async function copyText(button, label, text) {
+        let isCopied = true;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          // Some browsers do not offer the clipboard to a page that was opened from disk. The older way says if it worked.
+          const field = element("textarea", text);
+          button.after(field);
+          field.select();
+          isCopied = document.execCommand("copy");
+          field.remove();
+          button.focus();
+        }
+        button.textContent = isCopied ? "Copied" : "Not copied";
+        setTimeout(() => (button.textContent = label), 1500);
+      }
+
+      for (const [color, label, shape = ""] of [...Object.entries(PHASES), ["receive", "DOMContentLoaded", "mark"], ["bad", "Load event", "mark"]]) {
+        const item = element("li");
+        item.append(colored(`var(--${color})`, `swatch ${shape}`), label);
+        byId("legend").append(item);
+      }
+
+      byId("open").addEventListener("click", () => byId("file").click());
+      byId("file").addEventListener("change", async () => {
+        if (byId("file").files.length) await openFile(byId("file").files[0]);
+        byId("file").value = ""; // so that the same file can be opened again
+      });
+      byId("example").addEventListener("click", () => openText(EXAMPLE, "example.har"));
+      byId("text").addEventListener("input", () => byId("text").value.trim() && openText(byId("text").value, "Pasted text"));
+
+      document.querySelector(".filters").addEventListener("input", () => {
+        list.scrollTop = 0;
+        render();
+      });
+      grid.tHead.addEventListener("click", (event) => {
+        const by = event.target.closest("[data-sort]")?.dataset.sort;
+        if (!by) return;
+        sort = { by, down: sort.by === by ? !sort.down : BIGGEST_FIRST.includes(by) };
+        render();
+      });
+      byId("rows").addEventListener("click", (event) => {
+        const node = event.target.closest("tr[id]");
+        if (node) openRow(rows[node.id.slice("row-".length)]);
+      });
+      list.addEventListener("scroll", () => requestAnimationFrame(showRows)); // in the event itself it could hold back the scrolling
+      new ResizeObserver(measureRows).observe(list);
+
+      grid.addEventListener("keydown", (event) => {
+        if (event.target !== grid || event.ctrlKey || event.altKey || event.metaKey) return;
+        const position = shown.indexOf(current);
+        const page = Math.max(1, Math.floor(list.clientHeight / rowHeight) - 2);
+        const steps = { ArrowDown: position + 1, ArrowUp: position - 1, PageDown: position + page, PageUp: position - page, Home: 0, End: shown.length - 1 };
+        if (event.key in steps) choose(steps[event.key]);
+        else if (event.key === "Enter" && current) openRow(current);
+        else return;
+        event.preventDefault();
+      });
+      byId("stage").addEventListener("keydown", (event) => event.key === "Escape" && isOpen && closeRow());
+
+      for (const id of ["open-clean", "remove-bodies", "remove-addresses"]) byId(id).addEventListener("click", openClean);
+      byId("save").addEventListener("click", saveClean);
+      byId("copy-list").addEventListener("click", () => {
+        const lines = cleaned.removed.map((each) => `${each.where}\t${each.name}\t${each.count}`);
+        copyText(byId("copy-list"), "Copy this list", ["Where\tName\tTimes", ...lines].join("\n"));
+      });
+      byId("cancel").addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => (cleaned = null)); // it can be as big as the file
+
+      // A paste anywhere opens the text. It stays out of the field, because a long text makes that very slow.
+      window.addEventListener("paste", (event) => {
+        if (dialog.open || event.target.closest?.("input")) return;
+        const text = event.clipboardData.getData("text/plain");
+        const file = event.clipboardData.files[0];
+        if (!text.trim() && !file) return;
+        event.preventDefault();
+        if (text.trim()) openText(text, "Pasted text");
+        else openFile(file);
+      });
+
+      let dragDepth = 0; // every element under the pointer sends its own enter and leave
+      const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
+      const showDrag = (depth) => document.body.classList.toggle("dragging", (dragDepth = Math.max(0, depth)) > 0);
+      window.addEventListener("dragenter", (event) => hasFiles(event) && showDrag(dragDepth + 1));
+      window.addEventListener("dragleave", (event) => hasFiles(event) && showDrag(dragDepth - 1));
+      window.addEventListener("dragover", (event) => hasFiles(event) && event.preventDefault());
+      window.addEventListener("drop", (event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        showDrag(0);
+        if (event.dataTransfer.files.length) openFile(event.dataTransfer.files[0]);
+      });
+
+      /* The example: a visit to a shop that does not exist. The tokens in it are made up and open nothing. */
+
+      const EXAMPLE = String.raw`{"log":{"version":"1.2","creator":{"name":"Example","version":"1"},"pages":[{"id":"page_1","title":"https://shop.example.com/","startedDateTime":"2027-01-04T09:30:00.000Z","pageTimings":{"onContentLoad":508,"onLoad":640}}],"entries":[
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.000Z","time":97,"request":{"method":"GET","url":"http://shop.example.com/","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":301,"statusText":"Moved Permanently","httpVersion":"h2","headers":[{"name":"Content-Type","value":"text/plain"},{"name":"Location","value":"https://shop.example.com/"}],"cookies":[],"content":{"size":0,"mimeType":"text/plain"},"redirectURL":"https://shop.example.com/","headersSize":-1,"bodySize":-1,"_transferSize":310},"cache":{},"timings":{"blocked":2,"dns":24,"connect":31,"ssl":-1,"send":1,"wait":38,"receive":1},"serverIPAddress":"192.0.2.10","_resourceType":"document"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.098Z","time":220,"request":{"method":"GET","url":"https://shop.example.com/","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"text/html"}],"cookies":[],"content":{"size":38400,"mimeType":"text/html","text":"<!doctype html>\n<html lang=\"en\">\n  <head>\n    <title>Tea shop</title>\n    <meta name=\"csrf-token\" content=\"example-token-0003\">\n  </head>\n</html>"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":9120},"cache":{},"timings":{"blocked":3,"dns":-1,"connect":74,"ssl":45,"send":1,"wait":128,"receive":14},"serverIPAddress":"192.0.2.10","_resourceType":"document"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.322Z","time":133,"request":{"method":"GET","url":"https://assets.example.com/shop.css","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"text/css"}],"cookies":[],"content":{"size":61800,"mimeType":"text/css"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":14200},"cache":{},"timings":{"blocked":4,"dns":19,"connect":58,"ssl":33,"send":1,"wait":42,"receive":9},"serverIPAddress":"192.0.2.20","_resourceType":"stylesheet"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.324Z","time":181,"request":{"method":"GET","url":"https://assets.example.com/shop.js","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"text/javascript"}],"cookies":[],"content":{"size":301200,"mimeType":"text/javascript"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":88400},"cache":{},"timings":{"blocked":5,"dns":18,"connect":60,"ssl":34,"send":1,"wait":51,"receive":46},"serverIPAddress":"192.0.2.20","_resourceType":"script"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.326Z","time":185,"request":{"method":"GET","url":"https://assets.example.com/label.woff2","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"font/woff2"}],"cookies":[],"content":{"size":23600,"mimeType":"font/woff2"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":23800},"cache":{},"timings":{"blocked":133,"dns":-1,"connect":-1,"ssl":-1,"send":1,"wait":39,"receive":12},"serverIPAddress":"192.0.2.20","_resourceType":"font"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.472Z","time":92,"request":{"method":"GET","url":"https://assets.example.com/img/green-tea.avif","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"image/avif"}],"cookies":[],"content":{"size":41700,"mimeType":"image/avif"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":41900},"cache":{},"timings":{"blocked":6,"dns":-1,"connect":-1,"ssl":-1,"send":1,"wait":47,"receive":38},"serverIPAddress":"192.0.2.20","_resourceType":"image"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.474Z","time":112,"request":{"method":"GET","url":"https://assets.example.com/img/tea-pot.avif","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"image/avif"}],"cookies":[],"content":{"size":52400,"mimeType":"image/avif"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":52600},"cache":{},"timings":{"blocked":7,"dns":-1,"connect":-1,"ssl":-1,"send":1,"wait":55,"receive":49},"serverIPAddress":"192.0.2.20","_resourceType":"image"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.476Z","time":53,"request":{"method":"GET","url":"https://assets.example.com/img/tea-cup.avif","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":404,"statusText":"Not Found","httpVersion":"h2","headers":[{"name":"Content-Type","value":"text/html"}],"cookies":[],"content":{"size":162,"mimeType":"text/html"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":420},"cache":{},"timings":{"blocked":7,"dns":-1,"connect":-1,"ssl":-1,"send":1,"wait":44,"receive":1},"serverIPAddress":"192.0.2.20","_resourceType":"image"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.512Z","time":243,"request":{"method":"GET","url":"https://shop.example.com/api/items?page=1&token=example-token-0001","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"},{"name":"Authorization","value":"Bearer example-token-0001"},{"name":"Cookie","value":"session=example-session-0001; theme=dark"}],"queryString":[{"name":"page","value":"1"},{"name":"token","value":"example-token-0001"}],"cookies":[{"name":"session","value":"example-session-0001"},{"name":"theme","value":"dark"}],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"application/json"}],"cookies":[],"content":{"size":160,"mimeType":"application/json","text":"{\"items\":[{\"id\":41,\"title\":\"Green tea\",\"author\":\"Ravi\",\"price\":4.5},{\"id\":42,\"title\":\"Tea pot\",\"author\":\"Mei\",\"price\":21}],\"nextPageToken\":\"example-token-0002\"}"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":1240},"cache":{},"timings":{"blocked":2,"dns":-1,"connect":-1,"ssl":-1,"send":1,"wait":236,"receive":4},"serverIPAddress":"192.0.2.10","_resourceType":"fetch"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.530Z","time":200,"request":{"method":"GET","url":"https://stats.example.com/visit?ref=https%3A%2F%2Fshop.example.com%2F%3Ftoken%3Dexample-token-0001","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[{"name":"ref","value":"https://shop.example.com/?token=example-token-0001"}],"cookies":[],"headersSize":-1,"bodySize":0},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"application/json"}],"cookies":[],"content":{"size":2,"mimeType":"application/json","text":"{}"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":260},"cache":{},"timings":{"blocked":3,"dns":36,"connect":88,"ssl":52,"send":1,"wait":71,"receive":1},"serverIPAddress":"192.0.2.10","_resourceType":"fetch"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:00.790Z","time":417,"request":{"method":"POST","url":"https://shop.example.com/login","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"}],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":35,"postData":{"mimeType":"application/x-www-form-urlencoded","params":[{"name":"name","value":"Asha"},{"name":"password","value":"example-password"}],"text":"name=Asha&password=example-password"}},"response":{"status":200,"statusText":"OK","httpVersion":"h2","headers":[{"name":"Content-Type","value":"application/json"},{"name":"Set-Cookie","value":"session=example-session-0002; Path=/; HttpOnly"}],"cookies":[{"name":"session","value":"example-session-0002"}],"content":{"size":71,"mimeType":"application/json","text":"{\"ok\":true,\"name\":\"Asha\",\"sessionId\":\"example-session-0002\",\"visits\":7}"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":980},"cache":{},"timings":{"blocked":1,"dns":-1,"connect":-1,"ssl":-1,"send":2,"wait":412,"receive":2},"serverIPAddress":"192.0.2.10","_resourceType":"fetch"},
+{"pageref":"page_1","startedDateTime":"2027-01-04T09:30:01.216Z","time":678,"request":{"method":"GET","url":"https://shop.example.com/api/cart","httpVersion":"h2","headers":[{"name":"Accept","value":"*/*"},{"name":"Referer","value":"https://shop.example.com/"},{"name":"Authorization","value":"Bearer example-token-0001"},{"name":"Cookie","value":"session=example-session-0001; theme=dark"}],"queryString":[],"cookies":[{"name":"session","value":"example-session-0001"},{"name":"theme","value":"dark"}],"headersSize":-1,"bodySize":0},"response":{"status":500,"statusText":"Internal Server Error","httpVersion":"h2","headers":[{"name":"Content-Type","value":"application/json"}],"cookies":[],"content":{"size":52,"mimeType":"application/json","text":"{\"error\":\"The cart service did not answer in time.\"}"},"redirectURL":"","headersSize":-1,"bodySize":-1,"_transferSize":610},"cache":{},"timings":{"blocked":2,"dns":-1,"connect":-1,"ssl":-1,"send":1,"wait":674,"receive":1},"serverIPAddress":"192.0.2.10","_resourceType":"fetch"}
+]}}`;
+    </script>
+  </body>
+</html>
