@@ -1,0 +1,1498 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lockfile Diff Viewer - One File Tools</title>
+    <meta name="description" content="Compare two package-lock.json, yarn.lock or pnpm-lock.yaml files. See which packages came in, went out or changed, who needs them, and what deserves a look. Nothing leaves the page." />
+    <style>
+      /* A shipping label on a cardboard box */
+      :root {
+        color-scheme: light dark;
+        --box: #dcc8a6;
+        --tape: #d2bb94;
+        --label: #fffefb;
+        --shade: #f5f0e6;
+        --ink: #1d1a15;
+        --rule: #1d1a15;
+        --quiet: #61594b;
+        --hair: #ddd5c5;
+        --blue: #1b4d86;
+        --green: #1c6839;
+        --red: #b0271c;
+        --side: 1.4rem;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --box: #2d251b;
+          --tape: #362d21;
+          --label: #191816;
+          --shade: #242119;
+          --ink: #efeae0;
+          --rule: #857a67;
+          --quiet: #b6ac9b;
+          --hair: #3a352c;
+          --blue: #9cc6f2;
+          --green: #8fd9a8;
+          --red: #ff9d8e;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+
+      body {
+        position: relative;
+        min-height: 100vh;
+        padding: 0 max(1.25rem, 50% - 580px) 1.5rem;
+        background: var(--box);
+        color: var(--ink);
+        font: 0.95rem/1.5 system-ui;
+      }
+
+      /* The tape that closes the box */
+      body::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: 0 calc(50% - 3.5rem);
+        background: var(--tape);
+      }
+
+      :focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+
+      button,
+      input,
+      textarea {
+        padding: 0.3rem 0.7rem;
+        border: 1.5px solid var(--rule);
+        border-radius: 3px;
+        background: var(--label);
+        color: inherit;
+        font: inherit;
+        font-size: 0.9rem;
+      }
+
+      button {
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--shade);
+      }
+
+      code,
+      .version,
+      .name {
+        font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.86em;
+        overflow-wrap: anywhere;
+      }
+
+      .name,
+      .major {
+        font-weight: 700;
+      }
+
+      .quiet {
+        color: var(--quiet);
+        font-size: 0.88rem;
+      }
+
+      .problem,
+      h3 {
+        color: var(--red);
+        font-size: 0.95rem;
+        font-weight: 650;
+        overflow-wrap: anywhere;
+      }
+
+      /* Small capitals, like the captions on a form */
+      h2,
+      thead,
+      .counts span {
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+      }
+
+      /* ---------- Header ---------- */
+
+      header,
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+      }
+
+      header {
+        padding: 0.9rem 0;
+      }
+
+      header div {
+        flex: 1 1 17rem;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+
+      /* ---------- The two files ---------- */
+
+      main {
+        margin-bottom: 0.8rem;
+        border: 2px solid var(--rule);
+        border-radius: 5px;
+        background: var(--label);
+      }
+
+      .files {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .side {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        align-content: start;
+        gap: 0.35rem 0.6rem;
+        padding: 0.6rem var(--side) 0.8rem;
+      }
+
+      .side + .side {
+        border-left: 2px solid var(--rule);
+      }
+
+      .side h2,
+      .side .problem {
+        flex: 1 0 100%;
+      }
+
+      .facts,
+      textarea {
+        flex: 1 1 14rem;
+        overflow-wrap: anywhere;
+      }
+
+      textarea {
+        height: 4.4rem;
+        border: 1.5px dashed var(--quiet);
+        background: var(--shade);
+        resize: none;
+      }
+
+      ::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+
+      #swap {
+        position: absolute;
+        top: 50%;
+        left: -1px;
+        display: grid;
+        padding: 0.3rem;
+        transform: translate(-50%, -50%);
+      }
+
+      .dragging main {
+        outline: 3px dashed var(--blue);
+        outline-offset: 5px;
+      }
+
+      .part {
+        padding: 0.65rem var(--side) 0.8rem;
+        border-top: 2px solid var(--rule);
+      }
+
+      /* ---------- Numbers, which are also the filter ---------- */
+
+      .counts {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 2px;
+        border-top: 2px solid var(--rule);
+        background: var(--rule);
+      }
+
+      .counts button {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 0.5rem;
+        padding: 0.35rem var(--side) 0.45rem;
+        border: 0;
+        border-radius: 0;
+        outline-offset: -5px;
+        text-align: left;
+      }
+
+      .counts strong {
+        font-size: 1.5rem;
+        line-height: 1.3;
+      }
+
+      .counts [aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--label);
+      }
+
+      /* ---------- What deserves a look ---------- */
+
+      .bar h2 {
+        margin-right: auto;
+      }
+
+      #stamp {
+        padding: 0 0.6rem;
+        border: 2px solid;
+        border-radius: 3px;
+        color: var(--red);
+        font-weight: 800;
+        text-transform: uppercase;
+        transform: rotate(-2.5deg);
+      }
+
+      .look {
+        display: grid;
+        grid-template-columns: 19rem minmax(0, 1fr);
+        gap: 0 1.25rem;
+        margin: 0.45rem 0;
+        padding-top: 0.45rem;
+        border-top: 1px solid var(--hair);
+      }
+
+      .look code {
+        display: block;
+        color: var(--quiet);
+        font-size: 0.78em;
+      }
+
+      /* ---------- All changes ---------- */
+
+      #search {
+        flex: 0 1 19rem;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+
+      th,
+      td {
+        width: 14%;
+        padding: 0.28rem 0.75rem;
+        border-top: 1px solid var(--hair);
+        text-align: left;
+        vertical-align: baseline;
+        overflow-wrap: anywhere;
+      }
+
+      th:first-child,
+      td:first-child {
+        width: 28%;
+        padding-left: var(--side);
+      }
+
+      th:last-child {
+        width: auto;
+      }
+
+      .group th {
+        border-top: 2px solid var(--rule);
+        background: var(--shade);
+      }
+
+      .mark {
+        margin-left: 0.4rem;
+        padding: 0 0.35rem;
+        border: 1.5px solid;
+        border-radius: 3px;
+        font-size: 0.75rem;
+        font-weight: 750;
+      }
+
+      .added {
+        color: var(--green);
+      }
+
+      .upgraded {
+        color: var(--blue);
+      }
+
+      .removed,
+      .downgraded,
+      .changed,
+      .mark {
+        color: var(--red);
+      }
+
+      /* ---------- Phones: everything in one column ---------- */
+
+      @media (max-width: 760px) {
+        body {
+          --side: 1rem;
+          padding: 0 0.6rem 1rem;
+        }
+
+        .files,
+        .look {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .side + .side {
+          border-top: 2px solid var(--rule);
+          border-left: 0;
+        }
+
+        #swap {
+          top: -1px;
+          left: 50%;
+        }
+
+        #swap svg {
+          transform: rotate(90deg);
+        }
+
+        .counts {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .counts button {
+          flex-direction: column;
+        }
+
+        #search {
+          flex: 1 1 100%;
+        }
+
+        thead {
+          display: none;
+        }
+
+        table,
+        tbody,
+        .group,
+        .group th {
+          display: block;
+          width: auto;
+        }
+
+        .row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0 0.5rem;
+          padding: 0.4rem var(--side);
+          border-top: 1px solid var(--hair);
+        }
+
+        .row td {
+          width: auto;
+          padding: 0;
+          border: 0;
+        }
+
+        .row td:first-child,
+        .row td:last-child {
+          flex: 1 0 100%;
+        }
+
+        .row td:last-child::before {
+          content: "needed by ";
+        }
+
+        .row td:empty {
+          display: none;
+        }
+
+        .row .to::before {
+          content: "→ ";
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg width="40" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9.5 16 3l13 6.5v13L16 29 3 22.5zM3 9.5 16 16l13-6.5M16 16v13m-6.5-22.8 13 6.6v5" />
+      </svg>
+      <div>
+        <h1>Lockfile Diff Viewer</h1>
+        <p>See what really changed between two lock files. They stay on this page.</p>
+      </div>
+      <button type="button" id="example">Load example</button>
+      <button type="button" id="clear">Clear</button>
+    </header>
+
+    <main>
+      <section class="files" aria-label="Lock files">
+        <div class="side" id="before" role="group" aria-label="Before">
+          <h2>Before</h2>
+          <textarea aria-label="Lock file before" placeholder="Paste the old lock file here, or drop both files on the page." autocomplete="off" spellcheck="false"></textarea>
+          <p class="facts"><strong></strong><br /><span class="quiet"></span></p>
+          <button type="button">Open file</button>
+          <p class="problem" role="alert"></p>
+        </div>
+        <div class="side" id="after" role="group" aria-label="After">
+          <h2>After</h2>
+          <textarea aria-label="Lock file after" placeholder="Paste the new lock file here." autocomplete="off" spellcheck="false"></textarea>
+          <p class="facts"><strong></strong><br /><span class="quiet"></span></p>
+          <button type="button">Open file</button>
+          <p class="problem" role="alert"></p>
+          <button type="button" id="swap" aria-label="Swap before and after" title="Swap before and after">
+            <svg width="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h15m-4-4 4 4M20 15.5H5m4 4-4-4" /></svg>
+          </button>
+        </div>
+      </section>
+      <p id="hint" class="part quiet">It reads package-lock.json, yarn.lock and pnpm-lock.yaml. Git gives you the old one: <code>git show main:package-lock.json &gt; old-lock.json</code></p>
+      <p id="mismatch" class="part problem" role="alert"></p>
+
+      <div id="report">
+        <div class="counts" role="group" aria-label="Show only"></div>
+        <section class="part" aria-labelledby="looks-title">
+          <div class="bar">
+            <h2 id="looks-title">Deserves a look</h2>
+            <span id="stamp"></span>
+          </div>
+          <div id="looks"></div>
+          <p id="notes" class="quiet"></p>
+        </section>
+        <section aria-labelledby="changes-title">
+          <div class="part">
+            <div class="bar">
+              <h2 id="changes-title">All changes</h2>
+              <input type="search" id="search" aria-label="Search the changes" placeholder="Search, like express or major" autocomplete="off" spellcheck="false" />
+              <button type="button" id="copy">Copy as Markdown</button>
+            </div>
+            <p id="summary" class="quiet" role="status" tabindex="-1"></p>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Package</th>
+                <th scope="col">Before</th>
+                <th scope="col">After</th>
+                <th scope="col">Change</th>
+                <th scope="col">Needed by</th>
+              </tr>
+            </thead>
+          </table>
+        </section>
+      </div>
+      <input type="file" id="file" multiple hidden />
+    </main>
+
+    <footer>
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Small helpers ---------- */
+
+      const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Map);
+      const asText = (value) => (typeof value === "string" ? value : "");
+      const count = (number, word) => `${number.toLocaleString("en")} ${word}${number === 1 ? "" : "s"}`;
+      const lineAt = (text, index) => text.slice(0, index).split("\n").length; // without an index it is the last line
+      const lineError = (index, line) => new Error(`Line ${index + 1} can't be read: ${line.trim().slice(0, 120)}`);
+      // The rest of a file that was cut can be read, but everything behind the cut would look like it was removed.
+      const incomplete = (asker, name) => new Error(`${asker} needs ${name}, and that is not in it. A part of the file is missing.`);
+
+      // The result of an action, or undefined when it throws.
+      function attempt(action) {
+        try {
+          return action();
+        } catch {
+          return undefined;
+        }
+      }
+
+      const decode = (text) => attempt(() => decodeURIComponent(text)) ?? text;
+
+      /* ---------- Versions ---------- */
+
+      // null for everything that is not a version, like the address of a git repository.
+      function parseVersion(text) {
+        const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?(?:\+[\w.-]+)?$/.exec(text);
+        return match && { numbers: match.slice(1, 4), pre: match[4]?.split(".") ?? [] };
+      }
+
+      // Compared as text, because the date in a prerelease can have more digits than a number can hold.
+      const compareDigits = (a, b) => a.length - b.length || (a > b) - (a < b);
+
+      // Below zero when a is older than b, and 0 when they are the same or one of them is not a version.
+      function compareVersions(a, b) {
+        const [old, now] = [parseVersion(a), parseVersion(b)];
+        if (!old || !now) return 0;
+        for (let i = 0; i < 3; i++) {
+          const difference = compareDigits(old.numbers[i], now.numbers[i]);
+          if (difference) return difference;
+        }
+        // 1.0.0-beta comes before 1.0.0.
+        if (!old.pre.length || !now.pre.length) return now.pre.length - old.pre.length;
+        for (let i = 0; i < Math.min(old.pre.length, now.pre.length); i++) {
+          const [x, y] = [old.pre[i], now.pre[i]];
+          const [isNumber, otherIsNumber] = [/^\d+$/.test(x), /^\d+$/.test(y)];
+          if (x === y) continue;
+          if (isNumber !== otherIsNumber) return isNumber ? -1 : 1; // numbers come before words
+          return isNumber ? compareDigits(x, y) : x < y ? -1 : 1;
+        }
+        return old.pre.length - now.pre.length;
+      }
+
+      function stepBetween(a, b) {
+        const [old, now] = [parseVersion(a), parseVersion(b)];
+        if (!old || !now) return "";
+        const first = old.numbers.findIndex((number, i) => number !== now.numbers[i]);
+        return ["major", "minor", "patch"][first] ?? "prerelease";
+      }
+
+      const majorOf = (version) => parseVersion(version)?.numbers[0];
+
+      /* ---------- What every reader returns ---------- */
+
+      const NO_SCRIPTS = "which packages run a script when they are installed";
+      const NO_REGISTRY = "which registry the project is set up to use";
+      const NO_MANIFEST = "what package.json asks for, so packages that no other package needs count as direct";
+      const manifestIn = (folder) => (folder && folder !== "." ? `${folder}/package.json` : "package.json");
+
+      // `packages` has one entry for every place where a package is, and `hidden` is what this kind of file does not tell.
+      function newLock(kind, format, hidden) {
+        return { kind, format, hidden, packages: new Map() };
+      }
+
+      // `needs` are the packages that it asks for, and `askers` are the package.json files that ask for it. `script` says if it
+      // runs one when it is installed, or null when the file does not tell.
+      function addPackage(lock, id, { name, version, address, sums, needsSum = true, script = null }) {
+        if (!version) throw new Error(`${name} has no version.`);
+        lock.packages.set(id, { name, version, address, sums, needsSum, script, needs: [], askers: [], aliases: [] });
+      }
+
+      // The asker is a package or a package.json. It can have its own name for what it asks for, an alias.
+      function addNeed(lock, asker, name, id) {
+        const target = lock.packages.get(id);
+        if (!target) return; // an optional package that was left out, or a workspace
+        if (target.name !== name) target.aliases.push(name);
+        if (lock.packages.has(asker)) lock.packages.get(asker).needs.push(id);
+        else target.askers.push(asker);
+      }
+
+      // "@babel/core@npm:^7.0.0" is a name and what comes after it.
+      function splitKey(key) {
+        const at = key.indexOf("@", 1);
+        return at < 0 ? [key, ""] : [key.slice(0, at), key.slice(at + 1)];
+      }
+
+      // "sha1-... sha512-..." can have several checksums in one text.
+      const splitSums = (text) => asText(text).split(/\s+/).filter(Boolean);
+
+      /* ---------- package-lock.json ---------- */
+
+      // Version 1 nests the packages like the folders in node_modules. Here it becomes the flat list of the later versions.
+      function flattenNested(dependencies, folder = "", flat = new Map()) {
+        for (const [name, entry] of Object.entries(dependencies ?? {})) {
+          const path = `${folder}node_modules/${name}`;
+          const [, realName, version] = /^npm:(.+)@(.+)$/.exec(entry?.version) ?? [];
+          flat.set(path, entry && { ...entry, name: realName, version: version ?? entry.version, inBundle: entry.bundled, dependencies: entry.requires });
+          flattenNested(entry?.dependencies, `${path}/`, flat);
+        }
+        return flat;
+      }
+
+      function rangesOf({ dependencies, devDependencies, optionalDependencies, peerDependencies }) {
+        return Object.entries({ ...peerDependencies, ...optionalDependencies, ...devDependencies, ...dependencies });
+      }
+
+      // Node looks for a package in the node_modules of the folder, then of the folder above, and so on.
+      function findFolder(entries, folder, name) {
+        for (;;) {
+          const path = `${folder ? `${folder}/` : ""}node_modules/${name}`;
+          if (entries.has(path)) return path;
+          if (!folder) return "";
+          folder = folder.slice(0, Math.max(0, folder.lastIndexOf("/")));
+        }
+      }
+
+      function readNpm({ lockfileVersion, packages, dependencies = {} }) {
+        if (![1, 2, 3].includes(lockfileVersion)) throw new Error(`Its lockfileVersion is ${JSON.stringify(lockfileVersion)}, and this page reads 1, 2 and 3.`);
+        const isOld = lockfileVersion === 1;
+        if (!isObject(isOld ? dependencies : packages)) throw new Error("The list of packages is missing.");
+        const lock = newLock("npm", `package-lock.json, version ${lockfileVersion}`, isOld ? [NO_SCRIPTS, NO_MANIFEST] : []);
+        const entries = isOld ? flattenNested(dependencies) : new Map(Object.entries(packages));
+        for (const [path, entry] of entries) if (!isObject(entry)) throw new Error(`There is nothing about ${path} in it.`);
+
+        // Outside of node_modules are the project itself, its workspaces, and folders that somebody asks for with "file:".
+        const folders = new Map([...entries].filter(([path]) => !path.includes("node_modules/")));
+        const local = new Set([...folders.values()].flatMap((entry) => rangesOf(entry).flatMap(([name, range]) => (/^(file|link):/.test(range) ? name : []))));
+        for (const [path, entry] of entries) {
+          const name = path.split("node_modules/").pop();
+          if (!path.includes("node_modules/") || (entry.link && !local.has(name))) continue;
+          if (entry.link) folders.delete(entry.resolved);
+          addPackage(lock, path, { ...npmFacts(name, entry, entry.link ? entries.get(entry.resolved) : entry), script: isOld ? null : Boolean(entry.hasInstallScript) });
+        }
+        for (const id of lock.packages.keys()) {
+          const { link, resolved } = entries.get(id);
+          const folder = link ? resolved : id;
+          for (const [name] of rangesOf(entries.get(folder) ?? {})) addNeed(lock, id, name, findFolder(entries, folder, name));
+        }
+        for (const [folder, entry] of folders) {
+          for (const [name] of rangesOf(entry)) addNeed(lock, manifestIn(folder), name, findFolder(entries, folder, name));
+        }
+        if (isOld) {
+          const needed = new Set([...lock.packages.values()].flatMap((each) => each.needs));
+          for (const id of lock.packages.keys()) {
+            const [, name, inner] = id.split("node_modules/");
+            if (!inner && !needed.has(id)) addNeed(lock, "package.json", name, id);
+          }
+        }
+        return lock;
+      }
+
+      function npmFacts(name, entry, target = {}) {
+        const version = asText(target.version);
+        // Version 1 has the address of a git repository or a download where the version belongs.
+        const address = entry.link ? `file:${entry.resolved}` : asText(entry.resolved) || (/[:/]/.test(version) ? version : "");
+        const [, inAddress] = /\/-\/[^/]*?-(\d+\.\d+\.\d+[^/]*)\.tgz$/.exec(address) ?? [];
+        return {
+          name: asText(entry.name) || name,
+          version: parseVersion(version) ? version : inAddress || version || address,
+          address,
+          sums: splitSums(entry.integrity),
+          needsSum: !entry.inBundle // it comes inside of another package
+        };
+      }
+
+      /* ---------- yarn.lock of yarn 1 ---------- */
+
+      const WORD = String.raw`(?:"(?:[^"\\]|\\.)*"|[a-zA-Z][^\s",:[\]\\]*)`;
+      const WORDS = new RegExp(WORD, "g");
+      const CLASSIC_LINE = new RegExp(`^( *)(${WORD}(?:, *${WORD})*)(?::| +(${WORD}))$`);
+
+      function readClassic(text) {
+        const lock = newLock("yarn", "yarn.lock of yarn 1", [NO_SCRIPTS, NO_MANIFEST]);
+        const blocks = [];
+        const ids = new Map(); // every name and range → the first one of its block
+        let section = "";
+        text.split(/\r?\n/).forEach((line, i) => {
+          if (!line || line.startsWith("#")) return;
+          const [, indent, keys, value] = CLASSIC_LINE.exec(line) ?? [];
+          const words = keys && attempt(() => `${keys} ${value ?? ""}`.match(WORDS).map((word) => (word[0] === '"' ? JSON.parse(word) : word)));
+          const block = blocks.at(-1);
+          if (words && indent === "" && !value) {
+            for (const key of words) {
+              if (ids.has(key)) throw new Error(`Line ${i + 1} has ${key} for the second time.`);
+              ids.set(key, words[0]);
+            }
+            blocks.push({ keys: words, fields: new Map(), needs: [] });
+            section = "";
+          } else if (words && indent === "  " && block && words.length === (value ? 2 : 1)) {
+            section = value ? "" : words[0];
+            if (value) block.fields.set(...words);
+          } else if (words && indent === "    " && section && value && words.length === 2) {
+            if (/^(?:d|optionalD)ependencies$/.test(section)) block.needs.push(words);
+          } else throw lineError(i, line);
+        });
+
+        for (const { keys, fields } of blocks) {
+          const [name, range] = splitKey(keys[0]);
+          // "old-name@npm:real-name@^1.0.0" is an alias.
+          const [realName] = keys.flatMap((key) => /^npm:(.+?)(?:@[^@/]*)?$/.exec(splitKey(key)[1])?.[1] ?? []);
+          const { address, sums } = splitResolved(fields.get("resolved") ?? (/^(file|link):/.test(range) ? range : ""));
+          addPackage(lock, keys[0], { name: realName ?? name, version: fields.get("version"), address, sums: [...splitSums(fields.get("integrity")), ...sums] });
+        }
+        const names = new Set([...ids.keys()].map((key) => splitKey(key)[0]));
+        const asked = new Set();
+        for (const { keys, needs } of blocks) {
+          for (const [name, range] of needs) {
+            const key = `${name}@${range}`;
+            // A workspace is not in the file either. But yarn sorts the packages, so one that belongs behind the last was cut off.
+            if (!names.has(name) && key > blocks.at(-1).keys[0]) throw incomplete(keys[0], name);
+            asked.add(key);
+            addNeed(lock, keys[0], name, ids.get(key) ?? theOnly(lock, name));
+          }
+        }
+        for (const [key, id] of ids) if (!asked.has(key)) addNeed(lock, "package.json", splitKey(key)[0], id);
+        return lock;
+      }
+
+      // yarn 1 writes the SHA-1 of the download behind the address. Behind a git address it is the commit.
+      function splitResolved(resolved) {
+        const [, address, hash] = /^(.+)#([\da-f]{40})$/.exec(resolved) ?? [];
+        if (!hash || /^git|\.git$/.test(address)) return { address: resolved, sums: [] };
+        const bytes = hash.match(/../g).map((pair) => parseInt(pair, 16));
+        return { address, sums: [`sha1-${btoa(String.fromCharCode(...bytes))}`] };
+      }
+
+      // "resolutions" in package.json can replace what a package asks for. If only one version is there, it gets that one.
+      function theOnly(lock, name) {
+        const ids = [...lock.packages.keys()].filter((id) => splitKey(id)[0] === name);
+        return new Set(ids.map((id) => lock.packages.get(id).version)).size === 1 ? ids[0] : "";
+      }
+
+      /* ---------- YAML, as far as yarn and pnpm use it ---------- */
+
+      // This is not a YAML parser. It knows what these two write: maps and lists by indentation, {a: b} and [a, b] in one
+      // line, text with and without quotes, and long text after | or >. Everything else is an error, because a wrong guess
+      // would be a wrong diff. All values stay text, so version 1.10 does not turn into the number 1.1.
+      const ESCAPED = String.raw`\\(?:x[\da-fA-F]{2}|u[\da-fA-F]{4}|U[\da-fA-F]{8}|[0abtnvfreNLP_"\\/ ])`;
+      const QUOTED = `"(?:[^"\\\\]|${ESCAPED})*"|'(?:[^']|'')*'`;
+      const PLAIN_START = String.raw`(?![?:-](?:\s|$))[^\s"'#&*!|>%@{}[\],\x60]`;
+      const PAIR = new RegExp(`^(${QUOTED}|${PLAIN_START}.*?):(?: +(.*))?$`);
+      const IS_QUOTED = new RegExp(`^(?:${QUOTED})$`);
+      const IS_PLAIN = new RegExp(`^${PLAIN_START}`);
+      const PART = new RegExp(`${QUOTED}|[{}[\\],]|:(?= )|(?:[^\\s{}[\\],:]|:(?! ))(?:[^{}[\\],:]|:(?! ))*`, "g");
+      const ESCAPES = { 0: "\0", a: "\x07", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r", e: "\x1b", N: "\x85", _: "\xa0", L: "\u2028", P: "\u2029" };
+
+      // Returns a list, because a file can have several documents with --- between them.
+      function readYaml(text) {
+        const lines = text.split(/\r\n?|\n/).map((line) => line.trimEnd());
+        const documents = [];
+        let at = 0;
+        const fail = (line = at) => {
+          throw lineError(line, lines[line]);
+        };
+
+        // Goes on to the next line with something in it and returns its indentation, or -1 at the end of the document.
+        function nextDepth() {
+          while (at < lines.length && /^\s*(?:#|$)/.test(lines[at])) at++;
+          return at < lines.length && lines[at] !== "---" ? lines[at].search(/[^ ]/) : -1;
+        }
+
+        function readBlock(depth) {
+          if (lines[at].startsWith("- ", depth)) return readList(depth);
+          if (/^[{[]/.test(lines[at].slice(depth))) return readOneLine(lines[at++].slice(depth));
+          const map = new Map();
+          while (nextDepth() === depth) {
+            if (lines[at].startsWith("? ", depth)) {
+              // A key with more than 1024 letters stands behind a question mark, and its colon starts the next line.
+              if (!lines[at + 1]?.startsWith(":", depth)) fail();
+              lines[at] = `${lines[at].replace("? ", "")}:`;
+              lines[at + 1] = lines[at + 1].replace(":", " ");
+            }
+            const [, key, value = ""] = PAIR.exec(lines[at].slice(depth)) ?? fail();
+            const name = readText(key, at);
+            if (map.has(name)) throw new Error(`Line ${at + 1} has ${name} for the second time.`);
+            map.set(name, readValue(value, depth));
+          }
+          return map;
+        }
+
+        function readList(depth) {
+          const list = [];
+          while (nextDepth() === depth && lines[at].startsWith("- ", depth)) {
+            // Without the dash, the item is a normal value or the first line of a map.
+            lines[at] = lines[at].replace("-", " ");
+            const item = lines[at].trim();
+            list.push(PAIR.test(item) ? readBlock(nextDepth()) : readOneLine(item, at++));
+          }
+          return list;
+        }
+
+        function readValue(value, depth) {
+          const start = at++;
+          if (/^[|>][+\d-]*$/.test(value)) {
+            while (nextDepth() > depth) at++;
+            return lines.slice(start + 1, at).join("\n");
+          }
+          if (value) return readOneLine(value, start);
+          const next = nextDepth();
+          return next > depth || (next === depth && lines[at].startsWith("- ", depth)) ? readBlock(next) : "";
+        }
+
+        function readOneLine(value, line = at - 1) {
+          if (!/^[{[]/.test(value)) return readText(value, line);
+          // With every text in quotes this is JSON, and JSON.parse finds every mistake in it.
+          const json = value.replace(PART, (part) => (/^[{}[\],:]$/.test(part) ? part : JSON.stringify(readText(part.trim(), line))));
+          return attempt(() => JSON.parse(json, (_, each) => (isObject(each) ? new Map(Object.entries(each)) : each))) ?? fail(line);
+        }
+
+        // Text without quotes does not start with a sign that means something else, has no pair, comment or tab in it, and no
+        // space at the end.
+        function readText(text, line) {
+          if (IS_QUOTED.test(text)) return unquote(text);
+          return IS_PLAIN.test(text) && !/: |:$| #|\t| $/.test(text) ? text : fail(line);
+        }
+
+        while (at < lines.length) {
+          if (lines[at] === "---") at++;
+          if (nextDepth() >= 0) documents.push(readBlock(nextDepth()));
+          if (nextDepth() >= 0) fail();
+        }
+        return documents;
+      }
+
+      function unquote(word) {
+        if (word[0] === "'") return word.slice(1, -1).replaceAll("''", "'");
+        return word.slice(1, -1).replace(/\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|U([\da-fA-F]{8})|(.))/g, (_, two, four, eight, sign) => (sign ? (ESCAPES[sign] ?? sign) : String.fromCodePoint(parseInt(two ?? four ?? eight, 16))));
+      }
+
+      function mapIn(map, key) {
+        const value = map.get(key) || new Map();
+        if (!(value instanceof Map)) throw new Error(`"${key}" should have names and values in it, not ${String(value).slice(0, 80)}`);
+        return value;
+      }
+
+      /* ---------- yarn.lock of yarn 2 and later ---------- */
+
+      function readBerry(text) {
+        const [file, ...more] = readYaml(text);
+        if (more.length) throw new Error("There is more than one document in it.");
+        const lock = newLock("yarn", "yarn.lock of yarn 2 or later", [NO_SCRIPTS, NO_REGISTRY]);
+        const cacheKey = mapIn(file, "__metadata").get("cacheKey") ?? "";
+        file.delete("__metadata");
+        const ids = new Map();
+        for (const key of file.keys()) {
+          const entry = mapIn(file, key);
+          const [name, source] = splitKey(asText(entry.get("resolution")));
+          if (!source) throw new Error(`${key} has no resolution.`);
+          for (const each of key.split(/ *, */)) ids.set(each, key);
+          if (source.startsWith("workspace:")) continue; // a part of the project itself
+          // This is the checksum of the package as yarn stores it, so it only fits other ones with the same cache key.
+          const checksum = asText(entry.get("checksum"));
+          const sums = checksum ? [checksum.includes("/") ? checksum.replace("/", "-") : `${cacheKey}-${checksum}`] : [];
+          // Packages for another platform have conditions, and no checksum.
+          addPackage(lock, key, { name, version: asText(entry.get("version")) || source, address: berryAddress(source), sums, needsSum: !entry.has("conditions") });
+        }
+        const names = new Set([...ids.keys()].map((each) => splitKey(each)[0]));
+        for (const key of file.keys()) {
+          const [, folder] = /^[^:]*@workspace:(.*)$/.exec(file.get(key).get("resolution")) ?? [];
+          for (const [name, range] of mapIn(file.get(key), "dependencies")) {
+            if (!names.has(name)) throw incomplete(key, name);
+            const id = ids.get(`${name}@${range}`) ?? ids.get(`${name}@npm:${range}`) ?? theOnly(lock, name);
+            addNeed(lock, folder === undefined ? key : manifestIn(folder), name, id);
+          }
+        }
+        return lock;
+      }
+
+      // "npm:1.0.0", "https://github.com/a/b.git#commit=...", or "patch:a@npm%3A1.0.0#..." for a package that yarn changes.
+      function berryAddress(source) {
+        if (source.startsWith("patch:")) return berryAddress(splitKey(decode(source.slice("patch:".length).split("#")[0]))[1]);
+        const [, archive] = /[:&]__archiveUrl=([^&]+)/.exec(source) ?? [];
+        if (archive) return decode(archive);
+        return source.startsWith("npm:") ? "" : source.split(source.startsWith("file:") ? "#" : "::")[0];
+      }
+
+      /* ---------- pnpm-lock.yaml ---------- */
+
+      function readPnpm(text) {
+        const documents = readYaml(text);
+        const version = documents.at(-1)?.get("lockfileVersion") ?? "";
+        if (!/^[69]\.\d+$/.test(version)) throw new Error(`It is version ${version} of pnpm-lock.yaml, and this page reads version 6 and 9.`);
+        const isOld = version.startsWith("6");
+        const lock = newLock("pnpm", `pnpm-lock.yaml, version ${version}`, [isOld ? "which optional packages run a script when they are installed" : NO_SCRIPTS, NO_REGISTRY]);
+        // When package.json says which pnpm to use, that pnpm is in a document of its own, in front of the packages.
+        documents.forEach((document, number) => readPnpmDocument(lock, document, number, isOld));
+        return lock;
+      }
+
+      function readPnpmDocument(lock, document, number, isOld) {
+        if (!isOld && !document.has("importers")) throw new Error("The part with the importers is missing.");
+        const packages = mapIn(document, "packages");
+        const snapshots = isOld ? packages : mapIn(document, "snapshots"); // version 9 has two lists
+        const importers = document.has("importers") ? mapIn(document, "importers") : new Map([[".", document]]);
+        // "4.3.4(supports-color@8.1.1)" is the version and what it is used with. An alias has the name in front of it.
+        const find = (asker, name, ref) => {
+          const key = [`${name}@${ref}`, `/${name}@${ref}`, ref].find((each) => snapshots.has(each));
+          if (!key && !/^link:/.test(ref)) throw incomplete(asker, name); // a link is another folder of the project
+          return `${number} ${key}`;
+        };
+
+        for (const key of snapshots.keys()) {
+          const plain = key.replace(/\(.*$/, "");
+          // Version 6 has a slash in front of the name.
+          addPackage(lock, `${number} ${key}`, pnpmFacts(splitKey(plain.replace(/^[^@/]*\//, "")), mapIn(packages, packages.has(key) ? key : plain), isOld));
+        }
+        for (const key of snapshots.keys()) {
+          const entry = mapIn(snapshots, key);
+          for (const [name, ref] of [...mapIn(entry, "dependencies"), ...mapIn(entry, "optionalDependencies")]) addNeed(lock, `${number} ${key}`, name, find(key, name, ref));
+        }
+        for (const [folder, importer] of importers) {
+          const own = manifestIn(folder);
+          const groups = { dependencies: own, devDependencies: own, optionalDependencies: own, packageManagerDependencies: "packageManager in package.json", configDependencies: "configDependencies in pnpm-workspace.yaml" };
+          for (const [group, asker] of Object.entries(groups)) {
+            for (const name of mapIn(importer, group).keys()) addNeed(lock, asker, name, find(asker, name, mapIn(importer.get(group), name).get("version")));
+          }
+        }
+      }
+
+      function pnpmFacts([name, ref], entry, isOld) {
+        // "work:1.0.0" is version 1.0.0 from the registry that the settings call work.
+        const [, registry, version] = /^([\w.-]+):(\d+\.\d+\.\d+.*)$/.exec(ref) ?? [];
+        const resolution = mapIn(entry, "resolution");
+        // A runtime like Node.js has one download for every platform.
+        const downloads = [resolution, ...(resolution.get("variants") || []).map((each) => mapIn(each, "resolution"))];
+        const first = (key) => downloads.map((each) => asText(each.get(key))).find(Boolean);
+        const [repo, folder] = [first("repo"), first("directory")];
+        const named = registry && registry !== "npmjs" ? `${registry}:` : "";
+        const address = first("tarball") ?? first("url") ?? (repo ? `git+${repo}#${first("commit")}` : folder ? `file:${folder}` : named);
+        return {
+          name: asText(entry.get("name")) || name,
+          version: asText(entry.get("version")) || version || ref || address,
+          address,
+          sums: downloads.flatMap((each) => splitSums(each.get("integrity"))),
+          // pnpm 8 writes requiresBuild for every optional package, without looking. Version 9 of the file does not have it.
+          script: isOld && entry.get("optional") !== "true" ? entry.get("requiresBuild") === "true" : null
+        };
+      }
+
+      /* ---------- Which kind of file is it? ---------- */
+
+      function readLock(text) {
+        const plain = text.replace(/^\uFEFF/, "");
+        if (!plain.trim()) throw new Error("There is nothing in it.");
+        const conflict = /^(?:<{7}|={7}|>{7})(?: |$)/m.exec(plain);
+        if (conflict) throw new Error(`Line ${lineAt(plain, conflict.index)} is from a merge conflict. Solve that first.`);
+        if (/^\s*\{\s*"lockfileVersion": *[01],\s*"(?:configVersion|workspaces)"/.test(plain)) throw new Error("It is a bun.lock, and this page does not know that kind.");
+        if (/^\s*"lockfileVersion": *"13/m.test(plain)) throw new Error("It is in the v13 format of pnpm, and this page reads version 6 and 9.");
+        if (/^\s*\{/.test(plain)) {
+          const file = JSON.parse(plain); // every browser says in its own words what is wrong with it
+          if (!("lockfileVersion" in file)) throw new Error("It is JSON, but without a lockfileVersion it is not a package-lock.json.");
+          return readNpm(file);
+        }
+        if (/^__metadata:/m.test(plain)) return readBerry(plain);
+        if (/^lockfileVersion:/m.test(plain)) return readPnpm(plain);
+        if (/^# yarn lockfile v1\r?$/m.test(plain) || /^ {2}version "/m.test(plain)) return readClassic(plain);
+        throw new Error("It is not a package-lock.json, yarn.lock or pnpm-lock.yaml.");
+      }
+
+      /* ---------- Comparing two lock files ---------- */
+
+      const isUsual = (source) => source === "registry.npmjs.org" || source === "registry.yarnpkg.com";
+
+      // Where a package comes from: "file", "git", or the host of the address. Without an address it is "".
+      function sourceOf(address) {
+        if (/^(?:file|link|portal):|^[^:]+$/.test(address)) return "file"; // a path has no colon
+        if (/^(?:git[+:@]|(?:github|gitlab|bitbucket|gist|ssh):)|\.git(?:#|$)|^https?:\/\/codeload\.github\.com\//.test(address)) return "git";
+        return attempt(() => new URL(address).host) || address.split(":")[0];
+      }
+
+      // The registry has every package under its own name, like /@babel/core/-/core-7.0.0.tgz
+      function belongsTo(address, { name, version }) {
+        return decode(new URL(address).pathname) === `/${name}/-/${name.split("/").pop()}-${version}.tgz`;
+      }
+
+      const typeOfSum = (sum) => sum.split("-")[0];
+
+      // The shortest way from package.json to every package, as the id of the package that asks for it. The loop also gets
+      // the keys that are added on the way, so near packages come before far ones.
+      function findParents(packages) {
+        const parents = new Map([...packages].filter(([, { askers }]) => askers.length).map(([id]) => [id, ""]));
+        for (const id of parents.keys()) {
+          for (const next of packages.get(id).needs) if (!parents.has(next)) parents.set(next, id);
+        }
+        return parents;
+      }
+
+      // Name → version → what is known about it. The same version can be in several places, and one bad copy is enough.
+      function groupPackages({ packages }) {
+        const parents = findParents(packages);
+        const names = new Map();
+        for (const id of new Set([...parents.keys(), ...packages.keys()])) {
+          const copy = packages.get(id);
+          if (!names.has(copy.name)) names.set(copy.name, new Map());
+          const versions = names.get(copy.name);
+          if (!versions.has(copy.version)) {
+            const chain = [];
+            for (let at = parents.get(id); at; at = parents.get(at)) chain.unshift(packages.get(at).name);
+            versions.set(copy.version, { version: copy.version, chain, copies: [], askers: new Set(), aliases: new Set() });
+          }
+          const group = versions.get(copy.version);
+          group.copies.push(copy);
+          for (const asker of copy.askers) group.askers.add(asker);
+          for (const alias of copy.aliases) group.aliases.add(alias);
+        }
+        return names;
+      }
+
+      // Takes one version from each list as long as both have some. The same major version belongs together, then the newest.
+      function pairUp(gone, came) {
+        const pairs = [];
+        for (const list of [gone, came]) list.sort((a, b) => compareVersions(b, a));
+        for (const sameMajor of [true, false]) {
+          for (const from of [...gone]) {
+            const to = came.find((version) => !sameMajor || majorOf(version) === majorOf(from));
+            if (to === undefined) continue;
+            pairs.push([from, to]);
+            gone.splice(gone.indexOf(from), 1);
+            came.splice(came.indexOf(to), 1);
+          }
+        }
+        return pairs;
+      }
+
+      // Which version became which? What package.json asks for goes first, because its new version can have been there
+      // before, for another package.
+      function pairVersions(was, is) {
+        const only = (these, others) => [...these.keys()].filter((version) => !others.has(version));
+        const direct = (groups) => new Map([...groups].filter(([, { askers }]) => askers.size));
+        const pairs = pairUp(only(direct(was), direct(is)), only(direct(is), direct(was)));
+        const gone = only(was, is).filter((version) => !pairs.some(([from]) => from === version));
+        const came = only(is, was).filter((version) => !pairs.some(([, to]) => to === version));
+        pairs.push(...pairUp(gone, came));
+        return [...pairs, ...gone.map((version) => [version]), ...came.map((version) => [undefined, version])];
+      }
+
+      // Everything about the new version that deserves a second look. `from` is what was there before, in the same version or
+      // in another one.
+      function findLooks(from, to, hosts, canCompare) {
+        const looks = new Map();
+        const add = (kind, is = "", was = "", host = "") => looks.set([kind, is, was].join("\n"), { kind, is, was, host, isKnownHost: hosts.has(host) });
+        const old = from?.copies ?? [];
+        const isSameVersion = from?.version === to.version;
+        const oldSums = isSameVersion ? old.flatMap(({ sums }) => sums) : [];
+        const oldAddress = old.find(({ address }) => address && !isUsual(sourceOf(address)))?.address ?? "";
+
+        // Some copies never have a checksum, so in the same version one is only lost when fewer have one and more have none.
+        const [had, has] = [old, to.copies].map((copies) => copies.filter(({ sums }) => sums.length).length);
+        if (isSameVersion && has < had && to.copies.length - has > old.length - had) add("missing", "", oldSums.join(" "));
+
+        for (const copy of to.copies) {
+          const { address, sums } = copy;
+          const source = sourceOf(address);
+          const isPinned = source === "file" || source === "git"; // by the project or by the commit
+          const comparable = sums.filter((sum) => oldSums.some((each) => typeOfSum(each) === typeOfSum(sum)));
+          // The code in a local folder may change without a new version.
+          if (comparable.some((sum) => !oldSums.includes(sum))) add(source === "file" ? "file" : "checksum", sums.join(" "), oldSums.join(" "));
+          else if (sums.length && oldSums.length && !comparable.length && canCompare) add("type", sums.join(" "), oldSums.join(" "));
+          if (!isSameVersion && !sums.length && copy.needsSum && !isPinned) add("missing");
+          if (copy.script && old.every(({ script }) => script === false)) add("script");
+
+          if (isSameVersion && old.some((each) => each.address === address)) continue;
+          if (isPinned) add(source, address === to.version ? "" : address);
+          if (attempt(() => new URL(address).protocol) === "http:") add("http", address);
+          if (source && !isPinned && !isUsual(source)) add("host", address, sourceOf(oldAddress) === source ? "" : oldAddress, source);
+          if (isUsual(source) && !belongsTo(address, copy)) add("name", address);
+          if ((isUsual(source) || !source) && old.length && old.every((each) => each.address && !isUsual(sourceOf(each.address)))) add("moved", address, oldAddress);
+        }
+        return [...looks.values()];
+      }
+
+      function kindOf(from, to) {
+        if (!from) return "added";
+        if (!to) return "removed";
+        const order = compareVersions(from.version, to.version);
+        return order < 0 ? "upgraded" : order > 0 ? "downgraded" : "changed";
+      }
+
+      function compareLocks(before, after) {
+        const [old, now] = [groupPackages(before), groupPackages(after)];
+        const hosts = new Set([...before.packages.values()].map(({ address }) => sourceOf(address)));
+        const [oldTypes, types] = [before, after].map(({ packages }) => new Set([...packages.values()].flatMap(({ sums }) => sums.map(typeOfSum))));
+        const canCompare = !oldTypes.size || !types.size || [...types].some((type) => oldTypes.has(type));
+        const rows = [];
+        let unchanged = 0;
+
+        for (const name of [...new Set([...old.keys(), ...now.keys()])].sort()) {
+          const [was, is] = [old, now].map((names) => names.get(name) ?? new Map());
+          const addRow = (from, to, looks) => {
+            const kind = kindOf(from, to);
+            if (kind === "downgraded") looks.push({ kind: "downgrade", is: "", was: from.version, host: "" });
+            // The old version when somebody else still needs it, or the other versions of a package that came or went.
+            const inBoth = [...is.keys()].filter((version) => was.has(version));
+            const staying = from && to ? inBoth.filter((version) => version === from.version && version !== to.version) : inBoth;
+            const { chain, askers } = to ?? from;
+            const aliases = [...new Set([...(from?.aliases ?? []), ...(to?.aliases ?? [])])];
+            rows.push({ name, aliases, from: from?.version, to: to?.version, kind, step: from && to ? stepBetween(from.version, to.version) : "", isDirect: Boolean(from?.askers.size || to?.askers.size), askers: [...askers], chain, staying, looks });
+          };
+          // A version that was there before is compared with itself, below.
+          for (const [from, to] of pairVersions(was, is)) addRow(was.get(from), is.get(to), to === undefined || was.has(to) ? [] : findLooks(was.get(from), is.get(to), hosts, canCompare));
+          for (const version of [...is.keys()].filter((each) => was.has(each))) {
+            const looks = findLooks(was.get(version), is.get(version), hosts, canCompare);
+            if (looks.length) addRow(was.get(version), is.get(version), looks);
+            else unchanged++;
+          }
+        }
+        return { before, after, rows, unchanged, canCompare };
+      }
+
+      /* ---------- Words for the result ---------- */
+
+      const FILE_NAMES = { npm: "package-lock.json", yarn: "yarn.lock", pnpm: "pnpm-lock.yaml" };
+      const KINDS = { added: "Added", removed: "Removed", upgraded: "Upgraded", downgraded: "Downgraded", changed: "Other" };
+
+      // What deserves a look, the most unusual first: a title and why it matters.
+      const LOOKS = {
+        checksum: ["Other checksum, same version", "A published version does not change, so find out why."],
+        name: ["Address of another package", "It does not belong to this name and version."],
+        host: ["From ", "This is not the npm registry"],
+        moved: ["From another place than before", "Now it comes from the registry. Is it still the same package?"],
+        http: ["Not encrypted", "The address starts with http."],
+        git: ["From a git repository", "You get a commit, not a version from a registry."],
+        file: ["From a local file or folder", "Its code does not come from a registry."],
+        missing: ["No checksum", "Nothing proves that the download is the right one."],
+        type: ["Another type of checksum", "The old and the new one can't be compared."],
+        script: ["Runs a script on install", "The new file says so, and the old one did not."],
+        downgrade: ["Older than before", "The version number went down."]
+      };
+
+      // The looks of all rows, in groups with a title, a reason and the packages. Every host has a group of its own.
+      function groupLooks(rows) {
+        const groups = new Map();
+        const all = rows.flatMap((row) => row.looks.map((look) => ({ ...look, name: row.name, version: row.to })));
+        for (const [kind, [title, reason]] of Object.entries(LOOKS)) {
+          for (const look of all.filter((each) => each.kind === kind)) {
+            const key = kind + look.host;
+            const known = look.isKnownHost ? ". The old file has packages from there too." : ", and the old file has nothing from there.";
+            if (!groups.has(key)) groups.set(key, { title: title + look.host, reason: reason + (look.host && known), items: [] });
+            groups.get(key).items.push(look);
+          }
+        }
+        return [...groups.values()];
+      }
+
+      function describeChange({ kind, step, from, to }) {
+        if (kind === "added" || kind === "removed") return kind;
+        if (kind === "changed") return from === to ? "same version" : "other source";
+        return `${step} ${kind === "upgraded" ? "upgrade" : "downgrade"}`;
+      }
+
+      function describeNeed({ askers, chain }) {
+        if (askers.length > 2) return `${askers.slice(0, 2).join(", ")} and ${askers.length - 2} more`;
+        return askers.join(", ") || chain.join(" › ") || "nobody in this file";
+      }
+
+      function describeCounts({ rows, unchanged }) {
+        const words = Object.keys(KINDS).map((kind) => [rows.filter((row) => row.kind === kind).length, kind === "changed" ? "changed in another way" : kind]);
+        const parts = words.filter(([number]) => number).map(([number, word]) => `${number.toLocaleString("en")} ${word}`);
+        return `${parts.join(", ") || "Nothing changed"}. ${count(unchanged, "package")} ${unchanged === 1 ? "is" : "are"} the same.`;
+      }
+
+      // Names and addresses go into code marks, so that nothing in them becomes a link, a mention or a new column.
+      function toMarkdown(result) {
+        const most = 100; // GitHub does not take very long comments
+        const code = (text) => (text ? `\`${text.replace(/[`|\s]+/g, " ")}\`` : "");
+        const lines = [`### Changes in ${FILE_NAMES[result.after.kind]}`, "", describeCounts(result), ""];
+        const add = (title, list, head = [], end = []) => {
+          if (!list.length) return;
+          lines.push(title, "", ...head, ...list.slice(0, most), "");
+          if (list.length > most) lines.push(`And ${list.length - most} more.`, "");
+          lines.push(...end);
+        };
+        const looks = groupLooks(result.rows).flatMap(({ title, items }) => items.map(({ name, version, is, was, host }) => `- ${host ? `From ${code(host)}` : title}: ${code(`${name} ${version}`)}${is && `, ${code(is)}`}${was && `, before ${code(was)}`}`));
+        const table = (rows) => rows.map((row) => `| ${[code(row.name), code(row.from), code(row.to), describeChange(row), code(describeNeed(row))].join(" | ")} |`);
+        const head = ["| Package | Before | After | Change | Needed by |", "| --- | --- | --- | --- | --- |"];
+        const [direct, others] = [true, false].map((isDirect) => table(result.rows.filter((row) => row.isDirect === isDirect)));
+        add("**Deserves a look**", looks);
+        add("**Direct dependencies**", direct, head);
+        add(`<details><summary>${count(others.length, "package")} came along</summary>`, others, head, ["</details>", ""]);
+        return lines.join("\n");
+      }
+
+      /* ---------- The page ---------- */
+
+      const byId = (id) => document.getElementById(id);
+      const sides = { before: {}, after: {} }; // each one gets a name, its number of lines and a lock, or a problem
+      let target = "before"; // the side that gets the next file
+      let result = null;
+      let kind = ""; // the number that is pressed
+      let limit = 300; // rows in the table, until somebody wants to see all of them
+
+      // What comes from the files gets into the page only here, as text. It is never read as HTML, and no address becomes a link.
+      function element(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function actionButton(label, action) {
+        const button = element("button", label);
+        button.type = "button";
+        button.addEventListener("click", action);
+        return button;
+      }
+
+      /* Opening files */
+
+      // PowerShell saves the output of git show as UTF-16.
+      async function readFile(file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const isUtf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
+        return new TextDecoder(isUtf16 ? "utf-16le" : "utf-8").decode(bytes);
+      }
+
+      // Two lock files at once are before and after. A name like old-lock.json says which one is which, else it is their order,
+      // and there is a button to swap them.
+      async function openFiles(files, side) {
+        const isOld = ({ name }) => Number(/(?:^|[^a-z])(?:old|before|base|prev|orig)/i.test(name));
+        const locks = [...files].sort((a, b) => isOld(b) - isOld(a)).slice(0, 2);
+        const places = locks.length > 1 ? ["before", "after"] : [side || (sides.before.lock ? "after" : "before")];
+        for (const [i, file] of locks.entries()) openText(await readFile(file).catch(() => ""), file.name, places[i]); // "" for a folder
+        render();
+      }
+
+      function openText(text, name, side) {
+        try {
+          sides[side] = { name, lines: lineAt(text.trimEnd()), lock: readLock(text) };
+        } catch (error) {
+          sides[side] = { problem: `${name || "This text"} can't be read. ${error.message}` };
+        }
+      }
+
+      /* Showing the result */
+
+      function render() {
+        const [before, after] = [sides.before.lock, sides.after.lock];
+        const isReady = Boolean(before && after);
+        result = isReady && before.kind === after.kind ? compareLocks(before, after) : null;
+        kind = "";
+        limit = 300;
+        byId("search").value = "";
+        for (const side of Object.keys(sides)) showSide(side);
+        byId("hint").hidden = isReady;
+        byId("mismatch").hidden = !isReady || Boolean(result);
+        byId("mismatch").textContent = byId("mismatch").hidden ? "" : `Before is a ${FILE_NAMES[before.kind]} and after is a ${FILE_NAMES[after.kind]}. Both have to be of the same kind.`;
+        byId("report").hidden = !result;
+        if (!result) return;
+        showLooks();
+        showChanges();
+      }
+
+      function showSide(side) {
+        const { name, lines, lock, problem = "" } = sides[side];
+        const find = (selector) => document.querySelector(`#${side} ${selector}`);
+        find("textarea").hidden = Boolean(lock);
+        find(".facts").hidden = !lock;
+        find("button").textContent = lock ? "Open another" : "Open file";
+        find(".problem").textContent = problem;
+        if (!lock) return;
+        const versions = new Set([...lock.packages.values()].map((each) => `${each.name}@${each.version}`));
+        find("strong").textContent = name || "Pasted text";
+        find("span").textContent = `${lock.format}. ${count(versions.size, "package")}, ${count(lines, "line")}`;
+      }
+
+      function showLooks() {
+        const groups = groupLooks(result.rows);
+        const number = groups.reduce((sum, { items }) => sum + items.length, 0);
+        byId("stamp").textContent = `${number} to check`;
+        byId("stamp").hidden = !number;
+        byId("looks").replaceChildren(...(number ? groups.map(lookGroup) : [element("p", "Nothing stands out. That does not prove that every package is harmless.")]));
+
+        const hidden = [...new Set([...result.before.hidden, ...result.after.hidden])];
+        const notes = hidden.length ? `This kind of file does not say ${hidden.join(", or ")}. ` : "";
+        byId("notes").textContent = notes + (result.canCompare ? "" : "The two files have different types of checksums, so a changed one can't be found.");
+      }
+
+      function lookGroup({ title, reason, items }) {
+        const group = element("div", "", "look");
+        const lines = items.map(({ name, version, is, was }) => {
+          const line = element("div");
+          line.append(element("span", name, "name"), " ", element("span", version, "version"));
+          if (was) line.append(element("code", `before ${was}`));
+          if (is) line.append(element("code", was ? `after ${is}` : is));
+          return line;
+        });
+        const list = element("div");
+        list.append(...lines.slice(0, 6));
+        if (lines.length > 6) {
+          const rest = element("details");
+          rest.append(element("summary", `${count(lines.length - 6, "more package")}`), ...lines.slice(6));
+          list.append(rest);
+        }
+        const words = element("div");
+        words.append(element("h3", title), element("p", reason, "quiet"));
+        group.append(words, list);
+        return group;
+      }
+
+      function showChanges() {
+        const { rows } = result;
+        const boxes = [["", "Changes"], ...Object.entries(KINDS)].map(([each, label]) => {
+          const button = actionButton("", () => {
+            kind = each;
+            showChanges();
+            document.querySelector(".counts [aria-pressed=true]").focus(); // the buttons are new
+          });
+          const number = each ? rows.filter((row) => row.kind === each).length : rows.length;
+          button.setAttribute("aria-pressed", String(kind === each));
+          button.append(element("strong", number.toLocaleString("en")), element("span", label));
+          return button;
+        });
+        document.querySelector(".counts").replaceChildren(...boxes);
+        byId("summary").textContent = describeCounts(result);
+        showRows();
+      }
+
+      function showRows() {
+        const text = byId("search").value.trim().toLowerCase();
+        const wordsOf = (row) => [row.name, ...row.aliases, row.from, row.to, describeChange(row), describeNeed(row)].join(" ").toLowerCase();
+        const rows = result.rows.filter((row) => (!kind || row.kind === kind) && wordsOf(row).includes(text)).sort((a, b) => b.isDirect - a.isDirect);
+        const body = element("tbody");
+        const wide = (tag, className, ...content) => {
+          const cell = element(tag);
+          cell.colSpan = 5;
+          cell.append(...content);
+          const line = element("tr", "", className);
+          line.append(cell);
+          body.append(line);
+        };
+        for (const [i, row] of rows.slice(0, limit).entries()) {
+          if (row.isDirect !== rows[i - 1]?.isDirect) {
+            const number = rows.filter((each) => each.isDirect === row.isDirect).length;
+            wide("th", "group", row.isDirect ? "Direct dependencies " : "Came along with them ", element("span", number.toLocaleString("en"), "quiet"));
+          }
+          body.append(changeRow(row));
+        }
+        if (!rows.length) wide("td", "", result.rows.length ? "No change fits." : "Nothing changed.");
+        const all = actionButton(`Show all ${rows.length.toLocaleString("en")}`, () => {
+          limit = Infinity;
+          showRows();
+          byId("search").focus(); // the button is gone
+        });
+        if (rows.length > limit) wide("td", "", all);
+        document.querySelector("tbody")?.remove();
+        document.querySelector("table").append(body);
+      }
+
+      function changeRow(row) {
+        const line = element("tr", "", "row");
+        const name = element("td");
+        name.append(element("span", row.name, "name"));
+        if (row.looks.length) name.append(element("span", "look", "mark"));
+        if (row.aliases.length) name.append(element("span", ` as ${row.aliases.join(", ")}`, "quiet"));
+        const change = element("td", describeChange(row), `${row.kind} ${row.step}`);
+        if (row.staying.length) change.append(element("span", row.kind === "added" ? ` next to ${row.staying.join(", ")}` : `, ${row.staying.join(", ")} stays`, "quiet"));
+        line.append(name, element("td", row.from, "version"), element("td", row.to, "version to"), change, element("td", describeNeed(row), "quiet"));
+        return line;
+      }
+
+      /* Buttons, pasting and dropping */
+
+      async function copySummary() {
+        const button = byId("copy");
+        const text = toMarkdown(result);
+        let isCopied = true;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          // Some browsers do not offer the clipboard to a page that was opened from disk. The older way says if it worked.
+          const field = element("textarea", text);
+          button.after(field);
+          field.select();
+          isCopied = document.execCommand("copy");
+          field.remove();
+          button.focus();
+        }
+        button.textContent = isCopied ? "Copied" : "Not copied";
+        setTimeout(() => (button.textContent = "Copy as Markdown"), 1500);
+      }
+
+      // A field goes away when its text could be read, so the next one gets the focus, or the result.
+      function focusNext() {
+        (document.querySelector(".side textarea:not([hidden])") ?? byId("summary")).focus();
+      }
+
+      for (const side of Object.keys(sides)) {
+        const field = document.querySelector(`#${side} textarea`);
+        // The text never gets into the field. Chrome needs seconds to show 40,000 lines, and nobody reads them there.
+        field.addEventListener("paste", async (event) => {
+          event.preventDefault();
+          const { files } = event.clipboardData;
+          openText(event.clipboardData.getData("text"), "", side);
+          if (files.length) await openFiles(files, side);
+          else render();
+          if (field.hidden) focusNext();
+        });
+        field.addEventListener("change", () => {
+          if (field.value.trim()) openText(field.value, "", side);
+          field.value = "";
+          render();
+        });
+        document.querySelector(`#${side} button`).addEventListener("click", () => {
+          target = side;
+          byId("file").click();
+        });
+      }
+
+      byId("file").addEventListener("change", async () => {
+        await openFiles(byId("file").files, target);
+        byId("file").value = ""; // so that the same file can be opened again
+      });
+      byId("swap").addEventListener("click", () => {
+        [sides.before, sides.after] = [sides.after, sides.before];
+        render();
+      });
+      byId("clear").addEventListener("click", () => {
+        Object.assign(sides, { before: {}, after: {} });
+        render();
+        focusNext();
+      });
+      byId("example").addEventListener("click", () => {
+        openText(exampleLock(0), "old-lock.json", "before");
+        openText(exampleLock(1), "package-lock.json", "after");
+        render();
+      });
+      byId("copy").addEventListener("click", copySummary);
+      byId("search").addEventListener("input", showRows);
+
+      let dragDepth = 0; // every element under the pointer sends its own enter and leave
+      const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
+      const showDrag = (depth) => document.body.classList.toggle("dragging", (dragDepth = Math.max(0, depth)) > 0);
+      window.addEventListener("dragenter", (event) => hasFiles(event) && showDrag(dragDepth + 1));
+      window.addEventListener("dragleave", (event) => hasFiles(event) && showDrag(dragDepth - 1));
+      window.addEventListener("dragover", (event) => hasFiles(event) && event.preventDefault());
+      window.addEventListener("drop", (event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        showDrag(0);
+        openFiles(event.dataTransfer.files, event.target.closest?.(".side")?.id);
+      });
+
+      /* The example is a made up shop. None of these packages exist. */
+
+      // Name, version before and after, who needs it, and what else the new file says about it
+      const EXAMPLE = [
+        ["kettle-server", ["2.4.1", "2.5.0"], ""],
+        ["leaf-router", ["1.8.2", "2.0.0"], ""],
+        ["steep-timer", ["3.1.0", "3.1.0"], "", { integrity: exampleSum("another file") }],
+        ["cup-lint", ["5.0.3", "5.0.4"], ""],
+        ["spoon-log", ["2.0.0", ""], ""],
+        ["brew-build", ["", "0.9.3"], "", { hasInstallScript: true }],
+        ["hot-water", ["1.2.0", "1.1.9"], "kettle-server"],
+        ["lid-check", ["3.0.2", "3.0.2"], "kettle-server"],
+        ["path-steam", ["6.2.1", "8.1.0"], "leaf-router"],
+        ["tiny-sieve", ["", "0.4.2"], "leaf-router", { resolved: "https://packages.example.net/tiny-sieve/-/tiny-sieve-0.4.2.tgz" }],
+        ["mug-parser", ["4.1.0", "4.1.0"], "cup-lint"],
+        ["color-spout", ["2.0.1", ""], "spoon-log"]
+      ];
+
+      // The package-lock.json before (0) or after (1)
+      function exampleLock(side) {
+        const packages = { "": { name: "tea-shop", dependencies: {} } };
+        for (const [name, versions, asker, more] of EXAMPLE) {
+          const version = versions[side];
+          if (!version) continue;
+          const facts = { version, resolved: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`, integrity: exampleSum(name + version), dependencies: {} };
+          packages[`node_modules/${name}`] = { ...facts, ...(side ? more : {}) };
+          packages[asker && `node_modules/${asker}`].dependencies[name] = `^${version}`;
+        }
+        return JSON.stringify({ name: "tea-shop", lockfileVersion: 3, packages }, null, 2);
+      }
+
+      // As long as a real checksum, but it is only the text again and again.
+      function exampleSum(text) {
+        return `sha512-${btoa(text.repeat(64).slice(0, 64))}`;
+      }
+
+      render();
+    </script>
+  </body>
+</html>
