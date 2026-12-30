@@ -83,7 +83,9 @@ export async function onRequestGet(context) {
     const text = await response.text();
 
     const responseHeaders = {
-      "Content-Type": response.headers.get("content-type") || "text/html; charset=utf-8",
+      // Never serve fetched pages as HTML on our own origin
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
       "X-Proxy-Success": "true"
     };
     if (origin) {
