@@ -1,12 +1,47 @@
+const BLOCKED_HOSTNAMES = /^(localhost|127\.|0\.0\.0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::$|::1$|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::ffff:)/i;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+function isBlockedHost(hostname) {
+  const bareHost = hostname.replace(/^\[|\]$/g, "");
+  return BLOCKED_HOSTNAMES.test(bareHost);
+}
+
+function validateUrl(urlString) {
+  const parsedUrl = new URL(urlString);
+  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+    return new Response("Invalid URL protocol. Only http and https are supported.", {
+      status: 400,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8"
+      }
+    });
+  }
+
+  if (isBlockedHost(parsedUrl.hostname)) {
+    return new Response("Forbidden: private addresses are not allowed.", {
+      status: 403,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8"
+      }
+    });
+  }
+
+  return null;
+}
+
 export async function onRequestGet(context) {
   const { request } = context;
   const requestUrl = new URL(request.url);
   const origin = request.headers.get("origin");
   const referer = request.headers.get("referer");
+  const secFetchSite = request.headers.get("sec-fetch-site");
 
   // Validate that the request originates from our own domain (or localhost during dev)
-  let isAllowed = true;
-  if (origin) {
+  let isAllowed = false;
+  if (secFetchSite === "same-origin") {
+    isAllowed = true;
+  } else if (origin) {
     try {
       isAllowed = new URL(origin).origin === requestUrl.origin;
     } catch {
@@ -42,26 +77,6 @@ export async function onRequestGet(context) {
   }
 
   try {
-    const parsedUrl = new URL(targetUrl);
-    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-      return new Response("Invalid URL protocol. Only http and https are supported.", {
-        status: 400,
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8"
-        }
-      });
-    }
-
-    const BLOCKED_HOSTNAMES = /^(localhost|127\.|0\.0\.0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1|fc00:|fe80:)/i;
-    if (BLOCKED_HOSTNAMES.test(parsedUrl.hostname)) {
-      return new Response("Forbidden: private addresses are not allowed.", {
-        status: 403,
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8"
-        }
-      });
-    }
-
     // Use a standard browser User-Agent so we are less likely to get blocked by websites
     const headers = new Headers();
     headers.set(
@@ -74,11 +89,36 @@ export async function onRequestGet(context) {
     );
     headers.set("Accept-Language", "en-US,en;q=0.5");
 
-    const response = await fetch(targetUrl, {
-      method: "GET",
-      headers,
-      redirect: "follow"
-    });
+    let currentUrl = targetUrl;
+    let response;
+    for (let hops = 0; ; hops++) {
+      const validationError = validateUrl(currentUrl);
+      if (validationError) {
+        return validationError;
+      }
+
+      response = await fetch(currentUrl, {
+        method: "GET",
+        headers,
+        redirect: "manual"
+      });
+
+      const location = response.headers.get("location");
+      if (!REDIRECT_STATUSES.has(response.status) || !location) {
+        break;
+      }
+
+      if (hops >= MAX_REDIRECTS) {
+        return new Response("Too many redirects (maximum 5 allowed).", {
+          status: 400,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8"
+          }
+        });
+      }
+
+      currentUrl = new URL(location, currentUrl).toString();
+    }
 
     const text = await response.text();
 
