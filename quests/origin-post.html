@@ -624,6 +624,11 @@
         border-color: var(--quarantine-border);
       }
 
+      .verdict-box.preflight {
+        background: var(--preflight-bg);
+        border-color: var(--preflight-border);
+      }
+
       .verdict-head {
         display: flex;
         flex-wrap: wrap;
@@ -636,6 +641,10 @@
 
       .verdict-box.correct .verdict-head {
         color: var(--allow);
+      }
+
+      .verdict-box.preflight .verdict-head {
+        color: var(--preflight);
       }
 
       .verdict-box.wrong .verdict-head {
@@ -798,6 +807,28 @@
         border: 1px solid var(--border);
         background: var(--desk-subtle);
         color: var(--ink);
+      }
+
+      .field-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        font-size: 0.82rem;
+        color: var(--ink);
+      }
+
+      .field-check input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: var(--navy);
+      }
+
+      .field textarea {
+        resize: vertical;
+        min-height: 54px;
+        line-height: 1.4;
       }
 
       .selftest-list {
@@ -1392,41 +1423,73 @@
         }
 
         function matchesCspToken(token, candidateInfo, pageInfo) {
-          var t = String(token || "")
-            .trim()
-            .toLowerCase();
-          if (!t) return false;
-          if (t === "'none'") return false;
-          if (t === "*") {
+          var raw = String(token || "").trim();
+          var lower = raw.toLowerCase();
+          if (!raw) return false;
+          if (lower === "'none'") return false;
+          if (lower === "*") {
             return candidateInfo.protocol === "http:" || candidateInfo.protocol === "https:";
           }
-          if (t === "'self'") {
+          if (lower === "'self'") {
             return pageInfo.ok && candidateInfo.origin === pageInfo.origin;
           }
-          if (t === "https:" || t === "http:") {
-            return candidateInfo.protocol === t;
+          if (lower === "https:" || lower === "http:") {
+            // Per MDN CSP scheme-source: http: also matches upgraded https: resources
+            if (lower === "http:") {
+              return candidateInfo.protocol === "http:" || candidateInfo.protocol === "https:";
+            }
+            return candidateInfo.protocol === "https:";
           }
 
-          // Wildcard subdomain source e.g. https://*.cdn.example
-          var wildMatch = t.match(/^(https?:)\/\/\*\.([^/:]+)(?::(\d+))?$/);
-          if (wildMatch) {
-            var wProto = wildMatch[1];
-            var wDomain = wildMatch[2];
-            var wPort = wildMatch[3] || (wProto === "https:" ? "443" : "80");
-            var suffix = "." + wDomain;
-            return candidateInfo.protocol === wProto && candidateInfo.port === wPort && candidateInfo.hostname.length > suffix.length && candidateInfo.hostname.slice(-suffix.length) === suffix;
+          // Host-source per MDN: [scheme://]host[:port|*][/path]
+          // Only scheme and host ignore case; paths remain case-sensitive.
+          var hostMatch = raw.match(/^(?:(https?):\/\/)?(\*|\*\.[a-z0-9-]+(?:\.[a-z0-9-]+)*|[a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(\d+|\*))?(\/[^?#]*)?(?:[?#].*)?$/i);
+          if (!hostMatch) return false;
+
+          var rawScheme = hostMatch[1] ? hostMatch[1].toLowerCase() + ":" : "";
+          var rawHost = hostMatch[2].toLowerCase();
+          var rawPort = hostMatch[3] || "";
+          var rawPath = hostMatch[4] || "";
+
+          // Scheme check: scheme-less host inherits page scheme; http: also allows https:
+          var effectiveScheme = rawScheme || (pageInfo.ok ? pageInfo.protocol : "https:");
+          if (effectiveScheme === "http:") {
+            if (candidateInfo.protocol !== "http:" && candidateInfo.protocol !== "https:") return false;
+          } else if (candidateInfo.protocol !== effectiveScheme) {
+            return false;
           }
 
-          // Exact origin source (optional path ignored at origin level for this model)
-          var parsedSrc = normalizeOriginInfo(t);
-          if (parsedSrc.ok) {
-            if (parsedSrc.pathname !== "/" && !candidateInfo.pathname.startsWith(parsedSrc.pathname)) {
+          // Host check (case-insensitive exact or *.subdomain wildcard)
+          if (rawHost !== "*") {
+            if (rawHost.indexOf("*.") === 0) {
+              var suffix = rawHost.slice(1); // includes leading "."
+              if (candidateInfo.hostname.length <= suffix.length || candidateInfo.hostname.slice(-suffix.length) !== suffix) {
+                return false;
+              }
+            } else if (candidateInfo.hostname !== rawHost) {
               return false;
             }
-            return candidateInfo.origin === parsedSrc.origin;
           }
 
-          return false;
+          // Port check (supports explicit port, :*, or default port for candidate scheme)
+          if (rawPort && rawPort !== "*") {
+            if (candidateInfo.port !== rawPort) return false;
+          } else if (!rawPort) {
+            var defaultPort = candidateInfo.protocol === "https:" ? "443" : "80";
+            if (candidateInfo.port !== defaultPort) return false;
+          }
+
+          // Path check (case-sensitive): exact match unless ending with "/" (directory prefix)
+          if (rawPath && rawPath !== "/") {
+            var candidatePath = candidateInfo.pathname || "/";
+            if (rawPath.charAt(rawPath.length - 1) === "/") {
+              if (candidatePath.indexOf(rawPath) !== 0) return false;
+            } else if (candidatePath !== rawPath) {
+              return false;
+            }
+          }
+
+          return true;
         }
 
         function evaluateCspDispatch(parcel) {
@@ -1876,6 +1939,105 @@
             }).verdict,
             "quarantine"
           );
+          check(
+            "CSP scheme-less host matches https: on an https: page",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "https://desk.post.example",
+              resourceUrl: "https://cdn.example.com/app.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src cdn.example.com"
+            }).verdict,
+            "allow"
+          );
+          check(
+            "CSP scheme-less wildcard matches https: subdomain on an https: page",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "https://desk.post.example",
+              resourceUrl: "https://cdn.example.com/app.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src *.example.com"
+            }).verdict,
+            "allow"
+          );
+          check(
+            "CSP path matching is case-sensitive (exact case matches)",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "https://desk.post.example",
+              resourceUrl: "https://cdn.example.com/App.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src https://cdn.example.com/App.js"
+            }).verdict,
+            "allow"
+          );
+          check(
+            "CSP path matching is case-sensitive (wrong case blocked)",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "https://desk.post.example",
+              resourceUrl: "https://cdn.example.com/app.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src https://cdn.example.com/App.js"
+            }).verdict,
+            "quarantine"
+          );
+          check(
+            "CSP file path matches exactly and rejects suffix extension",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "https://desk.post.example",
+              resourceUrl: "https://cdn.example.com/app.js.evil",
+              cspDirective: "script-src",
+              cspPolicy: "script-src https://cdn.example.com/app.js"
+            }).verdict,
+            "quarantine"
+          );
+          check(
+            "CSP directory path ending in / matches nested resource",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "https://desk.post.example",
+              resourceUrl: "https://cdn.example.com/assets/main.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src https://cdn.example.com/assets/"
+            }).verdict,
+            "allow"
+          );
+          check(
+            "CSP directory path ending in / rejects sibling prefix",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "https://desk.post.example",
+              resourceUrl: "https://cdn.example.com/assets-old/main.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src https://cdn.example.com/assets/"
+            }).verdict,
+            "quarantine"
+          );
+          check(
+            "CSP http: scheme source also allows https: resources",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "http://desk.post.example",
+              resourceUrl: "https://cdn.example.com/app.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src http:"
+            }).verdict,
+            "allow"
+          );
+          check(
+            "CSP http:// host source also allows upgraded https:// resource",
+            computeParcelVerdict({
+              kind: "csp",
+              pageUrl: "http://desk.post.example",
+              resourceUrl: "https://cdn.example.com/app.js",
+              cspDirective: "script-src",
+              cspPolicy: "script-src http://cdn.example.com"
+            }).verdict,
+            "allow"
+          );
 
           // Verify all 12 dispatches produce valid verdicts
           var validVerdicts = { allow: true, preflight: true, quarantine: true };
@@ -2316,14 +2478,15 @@
 
         function renderEndScreen() {
           var won = state.status === "won";
+          var breaches = state.strikesUsed;
           document.body.dataset.shiftStatus = state.status;
           var card = el("section", "card end-card");
           card.setAttribute("aria-labelledby", "endTitle");
-          card.appendChild(el("div", "parcel-meta", won ? "Shift Complete · Zero Breaches" : "Shift Terminated · 3 Integrity Breaches"));
+          card.appendChild(el("div", "parcel-meta", won ? "Shift Complete · " + (breaches === 0 ? "Zero Breaches" : breaches + (breaches === 1 ? " Breach" : " Breaches")) : "Shift Terminated · " + MAX_STRIKES + " Integrity Breaches"));
           var heading = el("h2", "parcel-title", won ? "Shift Cleared — All 12 Dispatches Sorted" : "Security Breach — Depot Locked Down");
           heading.id = "endTitle";
           card.appendChild(heading);
-          card.appendChild(el("p", "parcel-brief", won ? "Every parcel left the mailroom under valid origin, CORS, SameSite, and CSP rules." : "Three misrouted parcels depleted shift integrity. Review the computed verdicts below and try again."));
+          card.appendChild(el("p", "parcel-brief", won ? (breaches === 0 ? "Every parcel left the mailroom under valid origin, CORS, SameSite, and CSP rules." : "All 12 dispatches are sorted with " + breaches + (breaches === 1 ? " integrity breach" : " integrity breaches") + ". Review the computed verdicts below for the parcels that were misrouted.") : "Three misrouted parcels depleted shift integrity. Review the computed verdicts below and try again."));
 
           var kpis = el("div", "kpi-row");
           var correctCount = state.decisions.filter(function (d) {
@@ -2369,6 +2532,27 @@
           mainEl.appendChild(card);
         }
 
+        function parseInspectorHeaders(rawText, canonicalResponseHeaders) {
+          var out = {};
+          var lines = String(rawText || "").split(/\r?\n/);
+          for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+            if (!line) continue;
+            var colon = line.indexOf(":");
+            if (colon === -1) continue;
+            var name = line.slice(0, colon).trim();
+            var val = line.slice(colon + 1).trim();
+            if (!name) continue;
+            if (canonicalResponseHeaders) {
+              var lower = name.toLowerCase();
+              if (lower === "access-control-allow-origin") name = "Access-Control-Allow-Origin";
+              else if (lower === "access-control-allow-credentials") name = "Access-Control-Allow-Credentials";
+            }
+            out[name] = val;
+          }
+          return out;
+        }
+
         function renderInspector() {
           var card = el("section", "card");
           card.appendChild(el("h2", "parcel-title", "Live Rule Inspector"));
@@ -2376,48 +2560,171 @@
 
           var grid = el("div", "field-grid");
 
-          function addField(labelText, inputEl, full) {
+          function makeSelect(id, options, initialVal) {
+            var sel = document.createElement("select");
+            sel.id = id;
+            options.forEach(function (pair) {
+              var opt = document.createElement("option");
+              opt.value = pair[0];
+              opt.textContent = pair[1];
+              if (pair[0] === initialVal) opt.selected = true;
+              sel.appendChild(opt);
+            });
+            return sel;
+          }
+
+          function addField(targetGrid, labelText, inputEl, full) {
             var f = el("div", "field" + (full ? " full" : ""));
             var l = el("label", "", labelText);
             l.setAttribute("for", inputEl.id);
             f.appendChild(l);
             f.appendChild(inputEl);
-            grid.appendChild(f);
+            targetGrid.appendChild(f);
           }
 
-          var modeSel = document.createElement("select");
-          modeSel.id = "inspKind";
-          [
-            ["cors", "Origin / Same-Site / CORS"],
-            ["cookie", "SameSite Cookie Pouch"],
-            ["csp", "CSP Manifest Policy"]
-          ].forEach(function (pair) {
-            var opt = document.createElement("option");
-            opt.value = pair[0];
-            opt.textContent = pair[1];
-            modeSel.appendChild(opt);
-          });
-          addField("Rule Engine", modeSel, true);
+          var modeSel = makeSelect(
+            "inspKind",
+            [
+              ["cors", "Origin / Same-Site / CORS"],
+              ["cookie", "SameSite Cookie Pouch"],
+              ["csp", "CSP Manifest Policy"]
+            ],
+            "cors"
+          );
+          addField(grid, "Rule Engine", modeSel, true);
 
           var fromInput = document.createElement("input");
           fromInput.id = "inspFrom";
           fromInput.type = "text";
           fromInput.value = "https://a.github.io/page";
-          addField("Sender / Page URL", fromInput, false);
+          addField(grid, "Sender / Page URL", fromInput, false);
 
           var toInput = document.createElement("input");
           toInput.id = "inspTo";
           toInput.type = "text";
           toInput.value = "https://b.github.io/api/data";
-          addField("Destination / Resource URL", toInput, false);
+          addField(grid, "Destination / Resource URL", toInput, false);
+
+          // CORS-specific controls
+          var corsGrid = el("div", "field-grid");
+          corsGrid.id = "inspCorsFields";
+
+          var corsMethodSel = makeSelect(
+            "inspCorsMethod",
+            [
+              ["GET", "GET"],
+              ["HEAD", "HEAD"],
+              ["POST", "POST"],
+              ["PUT", "PUT"],
+              ["DELETE", "DELETE"],
+              ["PATCH", "PATCH"]
+            ],
+            "GET"
+          );
+          addField(corsGrid, "Method", corsMethodSel, false);
+
+          var credSel = makeSelect(
+            "inspCredentials",
+            [
+              ["omit", "omit (no credentials)"],
+              ["include", "include (cookies / auth)"]
+            ],
+            "omit"
+          );
+          addField(corsGrid, "Credentials", credSel, false);
+
+          var reqHeadersInput = document.createElement("textarea");
+          reqHeadersInput.id = "inspReqHeaders";
+          reqHeadersInput.rows = 2;
+          reqHeadersInput.placeholder = "Content-Type: application/json\nX-Desk-Token: demo";
+          addField(corsGrid, "Request Headers (one Name: value per line)", reqHeadersInput, false);
+
+          var resHeadersInput = document.createElement("textarea");
+          resHeadersInput.id = "inspResHeaders";
+          resHeadersInput.rows = 2;
+          resHeadersInput.placeholder = "Access-Control-Allow-Origin: https://a.github.io\nAccess-Control-Allow-Credentials: true";
+          addField(corsGrid, "Response Headers (one Name: value per line)", resHeadersInput, false);
+
+          // Cookie-specific controls
+          var cookieGrid = el("div", "field-grid hidden");
+          cookieGrid.id = "inspCookieFields";
+
+          var sameSiteSel = makeSelect(
+            "inspSameSite",
+            [
+              ["Lax", "Lax"],
+              ["Strict", "Strict"],
+              ["None", "None"]
+            ],
+            "Lax"
+          );
+          addField(cookieGrid, "SameSite Attribute", sameSiteSel, false);
+
+          var navTypeSel = makeSelect(
+            "inspNavType",
+            [
+              ["form", "form (form submission)"],
+              ["top-level", "top-level (navigation link)"],
+              ["fetch", "fetch (subresource / XHR)"]
+            ],
+            "form"
+          );
+          addField(cookieGrid, "Navigation Type", navTypeSel, false);
+
+          var cookieMethodSel = makeSelect(
+            "inspCookieMethod",
+            [
+              ["POST", "POST"],
+              ["GET", "GET"]
+            ],
+            "POST"
+          );
+          addField(cookieGrid, "HTTP Method", cookieMethodSel, false);
+
+          var secureWrap = el("div", "field");
+          var secureTitle = el("label", "", "Cookie Transport Flag");
+          secureTitle.setAttribute("for", "inspSecure");
+          var secureRow = el("label", "field-check");
+          var secureChk = document.createElement("input");
+          secureChk.id = "inspSecure";
+          secureChk.type = "checkbox";
+          secureChk.checked = true;
+          secureRow.appendChild(secureChk);
+          secureRow.appendChild(document.createTextNode("Secure (HTTPS destinations only)"));
+          secureWrap.appendChild(secureTitle);
+          secureWrap.appendChild(secureRow);
+          cookieGrid.appendChild(secureWrap);
+
+          // CSP-specific controls
+          var cspGrid = el("div", "field-grid hidden");
+          cspGrid.id = "inspCspFields";
+
+          var cspDirSel = makeSelect(
+            "inspCspDir",
+            [
+              ["script-src", "script-src"],
+              ["default-src", "default-src"],
+              ["img-src", "img-src"],
+              ["connect-src", "connect-src"],
+              ["style-src", "style-src"],
+              ["font-src", "font-src"],
+              ["frame-src", "frame-src"],
+              ["object-src", "object-src"]
+            ],
+            "script-src"
+          );
+          addField(cspGrid, "CSP Directive", cspDirSel, false);
 
           var extraInput = document.createElement("input");
           extraInput.id = "inspExtra";
           extraInput.type = "text";
           extraInput.value = "default-src 'self'; script-src https://*.trusted.example";
-          addField("CSP Policy (used in CSP mode)", extraInput, true);
+          addField(cspGrid, "CSP Policy Header", extraInput, true);
 
           card.appendChild(grid);
+          card.appendChild(corsGrid);
+          card.appendChild(cookieGrid);
+          card.appendChild(cspGrid);
 
           var runBtn = el("button", "btn btn-primary", "Compute Verdict");
           runBtn.type = "button";
@@ -2426,6 +2733,13 @@
           var outWrap = el("div");
           outWrap.id = "inspOut";
           card.appendChild(outWrap);
+
+          function syncInspectorFields() {
+            var kind = modeSel.value;
+            corsGrid.classList.toggle("hidden", kind !== "cors");
+            cookieGrid.classList.toggle("hidden", kind !== "cookie");
+            cspGrid.classList.toggle("hidden", kind !== "csp");
+          }
 
           function evaluateInspector() {
             outWrap.replaceChildren();
@@ -2436,7 +2750,7 @@
                 kind: "csp",
                 pageUrl: fromInput.value,
                 resourceUrl: toInput.value,
-                cspDirective: "script-src",
+                cspDirective: cspDirSel.value,
                 cspPolicy: extraInput.value
               };
             } else if (kind === "cookie") {
@@ -2444,23 +2758,25 @@
                 kind: "cookie",
                 fromUrl: fromInput.value,
                 toUrl: toInput.value,
-                method: "POST",
-                navigationType: "form",
-                cookieSameSite: "Lax",
-                cookieSecure: true
+                method: cookieMethodSel.value,
+                navigationType: navTypeSel.value,
+                cookieSameSite: sameSiteSel.value,
+                cookieSecure: secureChk.checked
               };
             } else {
               payload = {
                 kind: "cors",
                 fromUrl: fromInput.value,
                 toUrl: toInput.value,
-                method: "GET",
-                credentials: false,
-                responseHeaders: {}
+                method: corsMethodSel.value,
+                credentials: credSel.value === "include",
+                requestHeaders: parseInspectorHeaders(reqHeadersInput.value, false),
+                responseHeaders: parseInspectorHeaders(resHeadersInput.value, true)
               };
             }
             var res = computeParcelVerdict(payload);
-            var box = el("div", "verdict-box " + (res.verdict === "allow" ? "correct" : "wrong"));
+            var boxClass = res.verdict === "allow" ? "correct" : res.verdict === "preflight" ? "preflight" : "wrong";
+            var box = el("div", "verdict-box " + boxClass);
             var head = el("div", "verdict-head");
             head.appendChild(el("span", "", "Computed Verdict: " + labelForVerdict(res.verdict)));
             box.appendChild(head);
@@ -2474,8 +2790,13 @@
             announce("Inspector verdict: " + labelForVerdict(res.verdict) + ". " + res.summary);
           }
 
+          modeSel.addEventListener("change", function () {
+            syncInspectorFields();
+            evaluateInspector();
+          });
           runBtn.addEventListener("click", evaluateInspector);
           mainEl.appendChild(card);
+          syncInspectorFields();
           evaluateInspector();
         }
 
@@ -2531,6 +2852,8 @@
           state.currentDecision = record;
 
           render();
+          var nextBtn = document.getElementById("nextDispatchBtn");
+          if (nextBtn) nextBtn.focus();
           announce((correct ? "Correct! " : "Misrouted. Expected " + labelForVerdict(computed.verdict) + ". ") + computed.summary);
         }
 
@@ -2596,6 +2919,8 @@
             else if (e.key === "2") submitDecision("preflight");
             else if (e.key === "3") submitDecision("quarantine");
           } else if (e.key === "Enter" || e.key === "ArrowRight") {
+            var target = e.target;
+            if (target && typeof target.closest === "function" && target.closest("a, button")) return;
             e.preventDefault();
             advanceShift();
           }
