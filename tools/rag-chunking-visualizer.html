@@ -641,6 +641,7 @@
               <p id="result-summary" aria-live="polite">Adjust the split settings to explore the boundaries.</p>
             </div>
           </div>
+          <p class="helper" id="preview-limit-note" role="status" hidden></p>
 
           <div class="stats" aria-label="Chunk length statistics">
             <div class="stat">
@@ -700,6 +701,7 @@
       const averageLength = document.getElementById("average-length");
       const lengthRange = document.getElementById("length-range");
       const resultSummary = document.getElementById("result-summary");
+      const previewLimitNote = document.getElementById("preview-limit-note");
       const overlapSummary = document.getElementById("overlap-summary");
       const chunkMap = document.getElementById("chunk-map");
       const chunkList = document.getElementById("chunk-list");
@@ -723,7 +725,12 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
         paragraphs: { size: 2, overlap: 1 }
       };
 
+      const MAX_PREVIEW_CHUNKS = 300;
+      const MAX_CHUNKS = 50000;
+      const MAX_TOTAL_CHUNK_CHARACTERS = 5000000;
+
       let chunks = [];
+      let renderTimer = null;
 
       function characterSpans(text) {
         const spans = [];
@@ -775,12 +782,17 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
 
       function paragraphSpans(text) {
         const spans = [];
-        const paragraphBreak = /(?:\r?\n)[ \t]*(?:\r?\n)+/g;
+        const paragraphBreak = /(?:\r?\n[ \t]*){2,}/g;
         let start = 0;
         for (const match of text.matchAll(paragraphBreak)) {
           const end = match.index + match[0].length;
-          if (end > start) spans.push({ start, end });
-          start = end;
+          if (match.index > start) {
+            spans.push({ start, end });
+            start = end;
+          } else if (spans.length) {
+            spans[spans.length - 1].end = end;
+            start = end;
+          }
         }
         if (start < text.length) spans.push({ start, end: text.length });
         if (!spans.length && text.length) spans.push({ start: 0, end: text.length });
@@ -820,11 +832,15 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
       }
 
       function updateStatistics(currentChunks, mode) {
-        const lengths = currentChunks.map((chunk) => chunk.length);
-        const total = lengths.reduce((sum, length) => sum + length, 0);
-        const average = lengths.length ? Math.round(total / lengths.length) : 0;
-        const minimum = lengths.length ? Math.min(...lengths) : 0;
-        const maximum = lengths.length ? Math.max(...lengths) : 0;
+        let total = 0;
+        let minimum = currentChunks.length ? Infinity : 0;
+        let maximum = 0;
+        for (const chunk of currentChunks) {
+          total += chunk.length;
+          minimum = Math.min(minimum, chunk.length);
+          maximum = Math.max(maximum, chunk.length);
+        }
+        const average = currentChunks.length ? Math.round(total / currentChunks.length) : 0;
         chunkCount.textContent = formatNumber(currentChunks.length);
         averageLength.textContent = formatNumber(average);
         lengthRange.textContent = formatNumber(minimum) + "–" + formatNumber(maximum);
@@ -834,6 +850,25 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
         }, 0);
         resultSummary.textContent = currentChunks.length + " " + (currentChunks.length === 1 ? "chunk" : "chunks") + " · " + formatNumber(repeated) + " UTF-16 positions repeated across boundaries";
         overlapSummary.textContent = "Lengths: Unicode code points · offsets: UTF-16 · " + unitNames[mode] + "/chunk";
+      }
+
+      function getChunkLimitError(units, size, overlap) {
+        const step = size - overlap;
+        const count = units.length ? Math.ceil(Math.max(0, units.length - size) / step) + 1 : 0;
+        if (count > MAX_CHUNKS) {
+          return "This split would create " + formatNumber(count) + " chunks. The maximum is " + formatNumber(MAX_CHUNKS) + "; reduce the input or increase the chunk size.";
+        }
+
+        let totalCharacters = 0;
+        for (let unitStart = 0; unitStart < units.length; unitStart += step) {
+          const unitEnd = Math.min(unitStart + size, units.length);
+          totalCharacters += units[unitEnd - 1].end - units[unitStart].start;
+          if (totalCharacters > MAX_TOTAL_CHUNK_CHARACTERS) {
+            return "This split would generate more than " + formatNumber(MAX_TOTAL_CHUNK_CHARACTERS) + " characters across all chunks. Reduce the input, chunk size, or overlap.";
+          }
+          if (unitEnd === units.length) break;
+        }
+        return "";
       }
 
       function renderMap(text, currentChunks) {
@@ -879,12 +914,12 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
         }
       }
 
-      function renderChunkList(currentChunks) {
+      function renderChunkList(currentChunks, emptyMessage = "No chunks yet. Add text to preview the split.") {
         chunkList.replaceChildren();
         if (!currentChunks.length) {
           const emptyItem = document.createElement("li");
           emptyItem.className = "empty-state";
-          emptyItem.textContent = "No chunks yet. Add text to preview the split.";
+          emptyItem.textContent = emptyMessage;
           chunkList.append(emptyItem);
           return;
         }
@@ -917,6 +952,8 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
       }
 
       function render() {
+        window.clearTimeout(renderTimer);
+        renderTimer = null;
         const text = sourceInput.value;
         const mode = modeInput.value;
         const size = sizeInput.valueAsNumber;
@@ -936,6 +973,7 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
         setError(validationError);
         if (validationError) {
           chunks = [];
+          previewLimitNote.hidden = true;
           downloadButton.disabled = true;
           updateStatistics(chunks, mode);
           renderMap(text, chunks);
@@ -944,12 +982,36 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
           return;
         }
 
-        chunks = makeChunks(text, getUnits(text, mode), size, overlap);
+        const units = getUnits(text, mode);
+        const limitError = getChunkLimitError(units, size, overlap);
+        if (limitError) {
+          chunks = [];
+          previewLimitNote.hidden = true;
+          downloadButton.disabled = true;
+          setError(limitError);
+          updateStatistics(chunks, mode);
+          renderMap(text, chunks);
+          renderChunkList(chunks, "Preview unavailable because the generated output exceeds the size limit.");
+          resultSummary.textContent = "Reduce the generated output to preview or export the split.";
+          return;
+        }
+
+        setError("");
+        chunks = makeChunks(text, units, size, overlap);
         downloadButton.disabled = chunks.length === 0;
         updateStatistics(chunks, mode);
-        renderMap(text, chunks);
-        renderChunkList(chunks);
+        const previewChunks = chunks.slice(0, MAX_PREVIEW_CHUNKS);
+        previewLimitNote.hidden = previewChunks.length === chunks.length;
+        previewLimitNote.textContent = previewLimitNote.hidden ? "" : "Showing " + formatNumber(previewChunks.length) + " of " + formatNumber(chunks.length) + " chunks in the map and list. JSON export includes all chunks.";
+        renderMap(text, previewChunks);
+        renderChunkList(previewChunks);
         if (!text.length) resultSummary.textContent = "Add text to preview the split.";
+      }
+
+      function scheduleRender() {
+        window.clearTimeout(renderTimer);
+        downloadButton.disabled = true;
+        renderTimer = window.setTimeout(render, 200);
       }
 
       function loadExample() {
@@ -987,9 +1049,9 @@ Overlap repeats text between neighbors. It can keep ideas together across bounda
         overlapInput.value = String(defaults.overlap);
         render();
       });
-      sourceInput.addEventListener("input", render);
-      sizeInput.addEventListener("input", render);
-      overlapInput.addEventListener("input", render);
+      sourceInput.addEventListener("input", scheduleRender);
+      sizeInput.addEventListener("input", scheduleRender);
+      overlapInput.addEventListener("input", scheduleRender);
       document.getElementById("load-example").addEventListener("click", loadExample);
       downloadButton.addEventListener("click", exportChunks);
 
