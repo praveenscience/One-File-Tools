@@ -22,6 +22,7 @@
         --border: #dce3ee;
         --accent: #315ee8;
         --accent-hover: #244bc4;
+        --accent-foreground: #ffffff;
         --good: #087443;
         --good-bg: #e7f7ee;
         --bad: #b42318;
@@ -41,6 +42,7 @@
           --border: #354156;
           --accent: #8aa8ff;
           --accent-hover: #b0c2ff;
+          --accent-foreground: #10141c;
           --good: #74d6a5;
           --good-bg: #16392b;
           --bad: #ff9a92;
@@ -204,13 +206,13 @@
         margin-top: 14px;
         border-color: var(--accent);
         background: var(--accent);
-        color: #fff;
+        color: var(--accent-foreground);
         font-size: 0.9rem;
       }
 
       .validate-button:hover {
         background: var(--accent-hover);
-        color: #fff;
+        color: var(--accent-foreground);
       }
 
       .result {
@@ -368,7 +370,7 @@
       const definitionInput = document.getElementById("definition");
       const argumentsInput = document.getElementById("arguments");
       const result = document.getElementById("result");
-      const supportedKeywords = new Set(["$schema", "$id", "$comment", "title", "description", "type", "properties", "required", "items", "additionalProperties", "enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems"]);
+      const supportedKeywords = new Set(["$schema", "$id", "$comment", "title", "description", "default", "examples", "deprecated", "type", "properties", "required", "items", "additionalProperties", "enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems"]);
 
       const examples = {
         working: {
@@ -452,6 +454,9 @@
         if (definition.function && typeof definition.function === "object" && definition.function.parameters) {
           return definition.function.parameters;
         }
+        if (definition.function && typeof definition.function === "object") {
+          return { type: "object", properties: {}, additionalProperties: false };
+        }
         if (definition.input_schema) {
           return definition.input_schema;
         }
@@ -532,6 +537,26 @@
         }
       }
 
+      function collectSchemaErrors(schema, path, errors, visited) {
+        if (!schema || typeof schema !== "object" || Array.isArray(schema) || visited.has(schema)) return;
+        visited.add(schema);
+
+        if (Object.prototype.hasOwnProperty.call(schema, "enum") && !Array.isArray(schema.enum)) {
+          errors.push("enum at " + schemaPath(path, "enum") + " must be an array.");
+        }
+        if (schema.properties && typeof schema.properties === "object" && !Array.isArray(schema.properties)) {
+          Object.keys(schema.properties).forEach((key) => {
+            collectSchemaErrors(schema.properties[key], schemaPath(schemaPath(path, "properties"), key), errors, visited);
+          });
+        }
+        if (schema.items && typeof schema.items === "object" && !Array.isArray(schema.items)) {
+          collectSchemaErrors(schema.items, schemaPath(path, "items"), errors, visited);
+        }
+        if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+          collectSchemaErrors(schema.additionalProperties, schemaPath(path, "additionalProperties"), errors, visited);
+        }
+      }
+
       function validateValue(value, schema, path, errors) {
         if (typeof schema === "boolean") {
           if (!schema) errors.push({ path, message: "Value is not allowed by the false schema." });
@@ -585,7 +610,7 @@
         }
 
         if (Array.isArray(value)) {
-          if (schema.items && (typeof schema.items === "object" || typeof schema.items === "boolean")) {
+          if (schema.items && !Array.isArray(schema.items) && (typeof schema.items === "object" || typeof schema.items === "boolean")) {
             value.forEach((item, index) => validateValue(item, schema.items, path + "[" + index + "]", errors));
           }
           if (schema.minItems !== undefined && value.length < schema.minItems) {
@@ -647,6 +672,9 @@
       }
 
       function validate() {
+        result.replaceChildren();
+        result.className = "result";
+
         const parsedDefinition = parseJson(definitionInput.value, "Tool definition");
         if (parsedDefinition.error) {
           showResult("invalid", "Could not read the tool definition", [parsedDefinition.error]);
@@ -668,6 +696,13 @@
         }
         if (!schema || (typeof schema !== "object" && typeof schema !== "boolean")) {
           showResult("invalid", "Could not find a parameter schema", ["Expected a JSON Schema object or boolean."]);
+          return;
+        }
+
+        const schemaErrors = [];
+        collectSchemaErrors(schema, "$", schemaErrors, new WeakSet());
+        if (schemaErrors.length) {
+          showResult("invalid", "Invalid schema", schemaErrors);
           return;
         }
 
