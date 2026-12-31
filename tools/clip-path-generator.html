@@ -806,6 +806,7 @@ Built for One File Tools.
       let history = [];
       let activeDrag = null;
       let uploadedImageUrl = null;
+      let lastGradient = "linear-gradient(135deg, #f43f5e 0%, #8b5cf6 100%)";
 
       function cloneState() {
         return JSON.stringify({
@@ -912,12 +913,18 @@ Built for One File Tools.
       }
 
       verticesRange.addEventListener("pointerdown", pushHistory);
+      verticesRange.addEventListener("keydown", (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) pushHistory();
+      });
       verticesRange.addEventListener("input", (e) => {
         verticesVal.textContent = e.target.value;
         generateRegularPolygon(parseInt(e.target.value, 10));
       });
 
       insetRadiusRange.addEventListener("pointerdown", pushHistory);
+      insetRadiusRange.addEventListener("keydown", (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) pushHistory();
+      });
       insetRadiusRange.addEventListener("input", (e) => {
         insetState.round = parseInt(e.target.value, 10);
         insetRadiusVal.textContent = `${insetState.round}%`;
@@ -975,6 +982,21 @@ Built for One File Tools.
         return handle;
       }
 
+      function getCircleRadiusHandleX() {
+        const roomRight = 100 - circleState.cx;
+        return roomRight >= circleState.r || circleState.cx < 50 ? Math.min(100, circleState.cx + circleState.r) : Math.max(0, circleState.cx - circleState.r);
+      }
+
+      function getEllipseRxHandleX() {
+        const roomRight = 100 - ellipseState.cx;
+        return roomRight >= ellipseState.rx || ellipseState.cx < 50 ? Math.min(100, ellipseState.cx + ellipseState.rx) : Math.max(0, ellipseState.cx - ellipseState.rx);
+      }
+
+      function getEllipseRyHandleY() {
+        const roomBottom = 100 - ellipseState.cy;
+        return roomBottom >= ellipseState.ry || ellipseState.cy < 50 ? Math.min(100, ellipseState.cy + ellipseState.ry) : Math.max(0, ellipseState.cy - ellipseState.ry);
+      }
+
       function renderHandles() {
         handlesLayer.innerHTML = "";
 
@@ -998,11 +1020,11 @@ Built for One File Tools.
           });
         } else if (mode === "circle") {
           createHandle(circleState.cx, circleState.cy, (e) => startDrag(e, { type: "circle-center" }));
-          createHandle(Math.min(100, circleState.cx + circleState.r), circleState.cy, (e) => startDrag(e, { type: "circle-radius" }), "handle-secondary");
+          createHandle(getCircleRadiusHandleX(), circleState.cy, (e) => startDrag(e, { type: "circle-radius" }), "handle-secondary");
         } else if (mode === "ellipse") {
           createHandle(ellipseState.cx, ellipseState.cy, (e) => startDrag(e, { type: "ellipse-center" }));
-          createHandle(Math.min(100, ellipseState.cx + ellipseState.rx), ellipseState.cy, (e) => startDrag(e, { type: "ellipse-rx" }), "handle-secondary");
-          createHandle(ellipseState.cx, Math.min(100, ellipseState.cy + ellipseState.ry), (e) => startDrag(e, { type: "ellipse-ry" }), "handle-secondary");
+          createHandle(getEllipseRxHandleX(), ellipseState.cy, (e) => startDrag(e, { type: "ellipse-rx" }), "handle-secondary");
+          createHandle(ellipseState.cx, getEllipseRyHandleY(), (e) => startDrag(e, { type: "ellipse-ry" }), "handle-secondary");
         } else if (mode === "inset") {
           const midX = (insetState.left + (100 - insetState.right)) / 2;
           const midY = (insetState.top + (100 - insetState.bottom)) / 2;
@@ -1010,6 +1032,34 @@ Built for One File Tools.
           createHandle(100 - insetState.right, midY, (e) => startDrag(e, { type: "inset-right" }));
           createHandle(midX, 100 - insetState.bottom, (e) => startDrag(e, { type: "inset-bottom" }));
           createHandle(insetState.left, midY, (e) => startDrag(e, { type: "inset-left" }));
+        }
+      }
+
+      function syncHandlePositions() {
+        const handles = handlesLayer.children;
+        if (mode === "circle" && handles.length === 2) {
+          handles[0].style.left = `${circleState.cx}%`;
+          handles[0].style.top = `${circleState.cy}%`;
+          handles[1].style.left = `${getCircleRadiusHandleX()}%`;
+          handles[1].style.top = `${circleState.cy}%`;
+        } else if (mode === "ellipse" && handles.length === 3) {
+          handles[0].style.left = `${ellipseState.cx}%`;
+          handles[0].style.top = `${ellipseState.cy}%`;
+          handles[1].style.left = `${getEllipseRxHandleX()}%`;
+          handles[1].style.top = `${ellipseState.cy}%`;
+          handles[2].style.left = `${ellipseState.cx}%`;
+          handles[2].style.top = `${getEllipseRyHandleY()}%`;
+        } else if (mode === "inset" && handles.length === 4) {
+          const midX = (insetState.left + (100 - insetState.right)) / 2;
+          const midY = (insetState.top + (100 - insetState.bottom)) / 2;
+          handles[0].style.left = `${midX}%`;
+          handles[0].style.top = `${insetState.top}%`;
+          handles[1].style.left = `${100 - insetState.right}%`;
+          handles[1].style.top = `${midY}%`;
+          handles[2].style.left = `${midX}%`;
+          handles[2].style.top = `${100 - insetState.bottom}%`;
+          handles[3].style.left = `${insetState.left}%`;
+          handles[3].style.top = `${midY}%`;
         }
       }
 
@@ -1087,7 +1137,7 @@ Built for One File Tools.
 
           svgCircle.setAttribute("cx", (circleState.cx / 100) * rect.width);
           svgCircle.setAttribute("cy", (circleState.cy / 100) * rect.height);
-          svgCircle.setAttribute("r", (circleState.r / 100) * Math.min(rect.width, rect.height));
+          svgCircle.setAttribute("r", (circleState.r / 100) * (Math.hypot(rect.width, rect.height) / Math.SQRT2));
           svgCircle.style.display = "block";
         } else if (mode === "ellipse") {
           const rx = Math.round(ellipseState.rx);
@@ -1189,32 +1239,32 @@ Built for One File Tools.
         } else if (activeDrag.type === "circle-center") {
           circleState.cx = x;
           circleState.cy = y;
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "circle-radius") {
           circleState.r = Math.max(2, Math.min(100, Math.hypot(x - circleState.cx, y - circleState.cy)));
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "ellipse-center") {
           ellipseState.cx = x;
           ellipseState.cy = y;
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "ellipse-rx") {
           ellipseState.rx = Math.max(2, Math.min(100, Math.abs(x - ellipseState.cx)));
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "ellipse-ry") {
           ellipseState.ry = Math.max(2, Math.min(100, Math.abs(y - ellipseState.cy)));
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "inset-top") {
           insetState.top = Math.min(y, 98 - insetState.bottom);
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "inset-bottom") {
           insetState.bottom = Math.min(100 - y, 98 - insetState.top);
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "inset-left") {
           insetState.left = Math.min(x, 98 - insetState.right);
-          renderHandles();
+          syncHandlePositions();
         } else if (activeDrag.type === "inset-right") {
           insetState.right = Math.min(100 - x, 98 - insetState.left);
-          renderHandles();
+          syncHandlePositions();
         }
 
         updateClipPath();
@@ -1241,7 +1291,9 @@ Built for One File Tools.
           bgSolidPanel.classList.toggle("active", target === "solid");
           bgImagePanel.classList.toggle("active", target === "image");
 
-          if (target === "solid") {
+          if (target === "gradient") {
+            previewTarget.style.background = lastGradient;
+          } else if (target === "solid") {
             previewTarget.style.background = bgColorPicker.value;
           } else if (target === "image" && uploadedImageUrl) {
             previewTarget.style.background = `url("${uploadedImageUrl}") center / cover no-repeat`;
@@ -1251,7 +1303,8 @@ Built for One File Tools.
 
       document.querySelectorAll(".bg-swatch").forEach((swatch) => {
         swatch.addEventListener("click", () => {
-          previewTarget.style.background = swatch.dataset.grad;
+          lastGradient = swatch.dataset.grad;
+          previewTarget.style.background = lastGradient;
         });
       });
 
@@ -1276,7 +1329,7 @@ Built for One File Tools.
         uploadedImageUrl = null;
         bgImageInput.value = "";
         clearImageBtn.classList.add("hidden");
-        previewTarget.style.background = "linear-gradient(135deg, #f43f5e 0%, #8b5cf6 100%)";
+        previewTarget.style.background = lastGradient;
       });
 
       // Copy Button
