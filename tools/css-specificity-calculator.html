@@ -536,16 +536,38 @@
         const clean = text.replace(/\/\*[\s\S]*?\*\//g, "");
         const rules = [];
         if (/\{/.test(clean)) {
-          const regex = /([^{}]+)\{([^{}]*)\}/g;
-          let m;
-          while ((m = regex.exec(clean))) {
-            const selectorPart = m[1].trim();
-            if (!selectorPart || selectorPart.startsWith("@")) continue;
-            const important = /!important/i.test(m[2]);
-            splitTopLevel(selectorPart, ",").forEach((s) => {
-              const trimmed = s.trim();
-              if (trimmed) rules.push({ raw: trimmed, important });
-            });
+          const stack = [];
+          let i = 0;
+          while (i < clean.length) {
+            if (clean[i] === "{") {
+              const separator = Math.max(clean.lastIndexOf("{", i - 1), clean.lastIndexOf("}", i - 1), clean.lastIndexOf(";", i - 1));
+              const selectorPart = clean.slice(separator + 1, i).trim();
+              const parentSelectors = stack.length ? stack[stack.length - 1].selectors : [];
+              const selectors = [];
+
+              if (selectorPart && !selectorPart.startsWith("@")) {
+                splitTopLevel(selectorPart, ",").forEach((selector) => {
+                  const trimmed = selector.trim();
+                  if (!trimmed) return;
+                  if (parentSelectors.length) {
+                    parentSelectors.forEach((parent) => {
+                      selectors.push(trimmed.includes("&") ? trimmed.replace(/&/g, parent).trim() : `${parent} ${trimmed}`);
+                    });
+                  } else {
+                    selectors.push(trimmed);
+                  }
+                });
+              }
+              stack.push({ start: i + 1, selectors });
+            } else if (clean[i] === "}") {
+              const block = stack.pop();
+              if (block) {
+                const body = clean.slice(block.start, i);
+                const important = /!important/i.test(body);
+                block.selectors.forEach((selector) => rules.push({ raw: selector, important }));
+              }
+            }
+            i++;
           }
         } else {
           clean.split("\n").forEach((line) => {
