@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Search and inspect NDJSON logs locally with lossless number parsing and virtualized results." />
+    <title>NDJSON Log Explorer — One File Tools</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f6fa;
+        --panel: #fff;
+        --text: #192334;
+        --muted: #596779;
+        --border: #d7deea;
+        --accent: #2861c7;
+        --accent-soft: #eaf0ff;
+        --danger: #b42318;
+        --ok: #18764b;
+        --row-height: 42px;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0d1117;
+          --panel: #161b22;
+          --text: #e6edf3;
+          --muted: #9aa7b5;
+          --border: #303b49;
+          --accent: #9db4ff;
+          --accent-soft: #202b45;
+          --danger: #ff8a80;
+          --ok: #65d69a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      main,
+      footer {
+        width: min(1240px, calc(100% - 32px));
+        margin: auto;
+      }
+      header {
+        padding: 24px 0 14px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: clamp(1.45rem, 3vw, 2rem);
+      }
+      h2 {
+        margin: 0 0 10px;
+        font-size: 1.05rem;
+      }
+      p {
+        margin: 5px 0;
+        color: var(--muted);
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(270px, 0.75fr) minmax(0, 1.45fr);
+        gap: 14px;
+      }
+      .panel {
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--panel);
+      }
+      label {
+        display: block;
+        margin: 10px 0 4px;
+        font-weight: 650;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 220px;
+        resize: vertical;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: 12px/1.5 var(--mono);
+      }
+      input,
+      select,
+      button {
+        min-height: 38px;
+        padding: 7px 9px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+      }
+      input,
+      select {
+        width: 100%;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 650;
+      }
+      button.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #fff;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--accent) 38%, transparent);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .row,
+      .toolbar,
+      .stats {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .row > * {
+        flex: 1;
+      }
+      .toolbar {
+        margin: 8px 0;
+      }
+      .stats {
+        margin: 8px 0 12px;
+      }
+      .pill {
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        font-size: 0.82rem;
+      }
+      .notice {
+        margin: 10px 0;
+        padding: 9px 11px;
+        border-left: 3px solid var(--accent);
+        border-radius: 5px;
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+      .status {
+        min-height: 22px;
+        margin: 7px 0;
+        font-weight: 650;
+      }
+      .status.error {
+        color: var(--danger);
+      }
+      .status.ok {
+        color: var(--ok);
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr 1fr 1fr;
+        gap: 8px;
+        align-items: end;
+      }
+      .filters label {
+        margin-top: 5px;
+        font-size: 0.85rem;
+      }
+      .timeline {
+        display: flex;
+        align-items: end;
+        gap: 3px;
+        height: 72px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+        overflow-x: auto;
+      }
+      .bar {
+        flex: 1 0 12px;
+        min-width: 8px;
+        border-radius: 3px 3px 0 0;
+        background: var(--accent);
+        opacity: 0.8;
+      }
+      .bar:hover {
+        opacity: 1;
+      }
+      .table-scroll {
+        height: 330px;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--panel);
+      }
+      th,
+      td {
+        padding: 8px 9px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+      }
+      th {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      tbody tr:not(.spacer) {
+        height: var(--row-height);
+        cursor: pointer;
+      }
+      tbody tr.selected,
+      tbody tr:not(.spacer):hover {
+        background: var(--accent-soft);
+      }
+      td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .line-col {
+        width: 70px;
+      }
+      .time-col {
+        width: 175px;
+      }
+      .level-col {
+        width: 100px;
+      }
+      .record-view {
+        max-height: 250px;
+        overflow: auto;
+        padding: 10px;
+        border-radius: 8px;
+        background: var(--bg);
+        font: 12px/1.5 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .errors {
+        max-height: 130px;
+        overflow: auto;
+        margin: 8px 0;
+        padding: 0 0 0 20px;
+        color: var(--danger);
+      }
+      .empty {
+        color: var(--muted);
+        padding: 15px;
+      }
+      footer {
+        padding: 18px 0 24px;
+        color: var(--muted);
+      }
+      a {
+        color: var(--accent);
+      }
+      @media (max-width: 850px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+        .filters {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .table-scroll {
+          height: 300px;
+        }
+      }
+      @media (max-width: 480px) {
+        header,
+        main,
+        footer {
+          width: min(100% - 20px, 1240px);
+        }
+        .filters {
+          grid-template-columns: 1fr;
+        }
+        .time-col {
+          width: 130px;
+        }
+        .level-col {
+          width: 75px;
+        }
+        th,
+        td {
+          padding: 7px 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>NDJSON Log Explorer</h1>
+      <p>Search, filter, and inspect newline-delimited JSON logs without sending data anywhere.</p>
+    </header>
+    <main>
+      <div class="workspace">
+        <section class="panel" aria-labelledby="input-heading">
+          <h2 id="input-heading">Load records</h2>
+          <p>Paste NDJSON or open a local file. Lines are parsed in batches; malformed records do not stop the rest.</p>
+          <label for="source">NDJSON input</label>
+          <textarea id="source" spellcheck="false" aria-label="NDJSON input"></textarea>
+          <input id="file" type="file" accept=".jsonl,.ndjson,.txt,application/x-ndjson" hidden />
+          <div class="toolbar">
+            <button class="primary" id="parse" type="button">Parse input</button>
+            <button id="open-file" type="button">Open file</button>
+            <button id="sample" type="button">Load example</button>
+            <button id="clear" type="button">Clear</button>
+          </div>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+          <div id="parse-errors"></div>
+          <p class="notice">Large integer literals are kept as their original text. CSV export quotes fields and prefixes formula-like cells to reduce spreadsheet injection risk.</p>
+        </section>
+        <section class="panel" aria-labelledby="records-heading">
+          <h2 id="records-heading">Records</h2>
+          <div class="filters">
+            <div><label for="search">Search all fields</label><input id="search" type="search" placeholder="Search message, values, or paths" /></div>
+            <div>
+              <label for="field">Field path</label
+              ><select id="field">
+                <option value="">Any field</option>
+              </select>
+            </div>
+            <div><label for="field-value">Exact field value</label><input id="field-value" type="search" placeholder="Optional" /></div>
+            <div>
+              <label for="severity">Severity</label
+              ><select id="severity">
+                <option value="">All levels</option>
+              </select>
+            </div>
+            <div>
+              <label for="time-path">Timestamp field</label
+              ><select id="time-path">
+                <option value="">Auto detect</option>
+              </select>
+            </div>
+            <div><label for="from">From</label><input id="from" type="datetime-local" /></div>
+            <div><label for="to">To</label><input id="to" type="datetime-local" /></div>
+            <div>
+              <label for="sort">Sort</label
+              ><select id="sort">
+                <option value="source">Source order</option>
+                <option value="time-asc">Oldest first</option>
+                <option value="time-desc">Newest first</option>
+              </select>
+            </div>
+          </div>
+          <div class="stats" id="stats"><span class="pill">No records loaded</span></div>
+          <h3>Events over time</h3>
+          <div class="timeline" id="timeline" role="img" aria-label="Event counts over time"><span class="empty">Timeline appears when timestamp fields are found.</span></div>
+          <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="Filtered log records">
+            <table>
+              <thead>
+                <tr>
+                  <th class="line-col">Line</th>
+                  <th class="time-col">Time</th>
+                  <th class="level-col">Level</th>
+                  <th>Message / record</th>
+                </tr>
+              </thead>
+              <tbody id="record-rows">
+                <tr>
+                  <td class="empty" colspan="4">Load NDJSON to inspect records.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="toolbar">
+            <button id="export-ndjson" type="button" disabled>Export filtered NDJSON</button>
+            <button id="export-csv" type="button" disabled>Export filtered CSV</button>
+          </div>
+          <h3>Selected record</h3>
+          <pre id="detail" class="record-view" tabindex="0">Select a row to inspect its complete record.</pre>
+        </section>
+      </div>
+    </main>
+    <footer>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a>.</footer>
+    <script>
+      "use strict";
+      const sample = ['{"timestamp":"2027-01-01T09:00:00Z","level":"info","service":"api","message":"Server started","request":{"id":900719925474099312345}}', '{"timestamp":"2027-01-01T09:00:04Z","level":"warn","service":"api","message":"Slow query","duration_ms":1420}', '{"timestamp":"2027-01-01T09:02:11Z","level":"error","service":"worker","message":"Retrying job","job_id":12345678901234567890}', '{"timestamp":"not-a-time","level":"info","service":"worker","message":"Malformed time is still a valid record"}', '{"level":"debug","message":"Formula-like value","note":"=1+1"}', '{"timestamp":"2027-01-01T09:05:00Z","level":"info","message":"Complete"}', '{"timestamp":'].join("\n");
+      const source = document.querySelector("#source");
+      const fileInput = document.querySelector("#file");
+      const statusNode = document.querySelector("#status");
+      const errorsRoot = document.querySelector("#parse-errors");
+      const rowsRoot = document.querySelector("#record-rows");
+      const tableScroll = document.querySelector("#table-scroll");
+      const detail = document.querySelector("#detail");
+      const stats = document.querySelector("#stats");
+      const timeline = document.querySelector("#timeline");
+      const searchInput = document.querySelector("#search");
+      const fieldSelect = document.querySelector("#field");
+      const valueInput = document.querySelector("#field-value");
+      const severitySelect = document.querySelector("#severity");
+      const timePathSelect = document.querySelector("#time-path");
+      const fromInput = document.querySelector("#from");
+      const toInput = document.querySelector("#to");
+      const sortSelect = document.querySelector("#sort");
+      const exportNdjson = document.querySelector("#export-ndjson");
+      const exportCsv = document.querySelector("#export-csv");
+      const rowHeight = 42;
+      const batchSize = 250;
+      let numberPrefix = "";
+      let records = [];
+      let filtered = [];
+      let fieldPaths = [];
+      let parseErrors = [];
+      let selectedRecord = null;
+      let filterGeneration = 0;
+      let currentTimePath = "";
+      source.value = sample;
+
+      function yieldToBrowser() {
+        return new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      function losslessParse(text) {
+        let output = "";
+        let inString = false;
+        let escaped = false;
+        for (let index = 0; index < text.length;) {
+          const character = text[index];
+          if (inString) {
+            output += character;
+            if (escaped) escaped = false;
+            else if (character === "\\") escaped = true;
+            else if (character === '"') inString = false;
+            index++;
+            continue;
+          }
+          if (character === '"') {
+            inString = true;
+            output += character;
+            index++;
+            continue;
+          }
+          if (character === "-" || (character >= "0" && character <= "9")) {
+            const match = text.slice(index).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+            if (match) {
+              output += JSON.stringify(numberPrefix + match[0]);
+              index += match[0].length;
+              continue;
+            }
+          }
+          output += character;
+          index++;
+        }
+        return JSON.parse(output);
+      }
+      function isLosslessNumber(value) {
+        return typeof value === "string" && value.startsWith(numberPrefix);
+      }
+      function valueText(value) {
+        if (isLosslessNumber(value)) return value.slice(numberPrefix.length);
+        if (value === null) return "null";
+        if (typeof value === "object") return stringifyCompact(value);
+        return String(value);
+      }
+      function stringifyCompact(value) {
+        if (isLosslessNumber(value)) return value.slice(numberPrefix.length);
+        if (value === null || typeof value !== "object") return JSON.stringify(value);
+        if (Array.isArray(value)) return `[${value.map(stringifyCompact).join(",")}]`;
+        return `{${Object.entries(value)
+          .map(([key, item]) => `${JSON.stringify(key)}:${stringifyCompact(item)}`)
+          .join(",")}}`;
+      }
+      function stringifyLossless(value, depth = 0) {
+        const indent = "  ".repeat(depth);
+        const childIndent = "  ".repeat(depth + 1);
+        if (isLosslessNumber(value)) return value.slice(numberPrefix.length);
+        if (value === null || typeof value !== "object") return JSON.stringify(value);
+        if (Array.isArray(value)) {
+          if (!value.length) return "[]";
+          return `[\n${childIndent}${value.map((item) => stringifyLossless(item, depth + 1)).join(`,\n${childIndent}`)}\n${indent}]`;
+        }
+        const entries = Object.entries(value);
+        if (!entries.length) return "{}";
+        return `{\n${childIndent}${entries.map(([key, item]) => `${JSON.stringify(key)}: ${stringifyLossless(item, depth + 1)}`).join(`,\n${childIndent}`)}\n${indent}}`;
+      }
+      function collectFields(value, prefix = "", output = new Map(), depth = 0) {
+        if (depth > 8 || output.size >= 300) return output;
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          for (const [key, child] of Object.entries(value)) {
+            const path = prefix ? `${prefix}.${key}` : key;
+            if (child && typeof child === "object" && !Array.isArray(child)) collectFields(child, path, output, depth + 1);
+            else output.set(path, child);
+            if (output.size >= 300) break;
+          }
+        } else if (prefix) output.set(prefix, value);
+        return output;
+      }
+      function parseOne(line, lineNumber, errors) {
+        if (!line.trim()) return null;
+        try {
+          const value = losslessParse(line);
+          const fields = collectFields(value);
+          return { line: lineNumber, raw: line, value, fields, time: null };
+        } catch (error) {
+          errors.push({ line: lineNumber, message: error.message.split("\n")[0] });
+          return null;
+        }
+      }
+      function addTimeInfo(record) {
+        const preferred = currentTimePath || [...record.fields.keys()].find((path) => /(^|\.)(timestamp|time|datetime|date|created_at|createdAt|ts)$/i.test(path));
+        if (preferred && record.fields.has(preferred)) {
+          const raw = valueText(record.fields.get(preferred));
+          const parsed = Date.parse(raw);
+          if (Number.isFinite(parsed)) record.time = parsed;
+        }
+        return record;
+      }
+      async function parseStringInBatches(text) {
+        const parsed = [];
+        const errors = [];
+        let start = 0;
+        let lineNumber = 1;
+        while (start <= text.length) {
+          let end = text.indexOf("\n", start);
+          if (end < 0) end = text.length;
+          let line = text.slice(start, end);
+          if (line.endsWith("\r")) line = line.slice(0, -1);
+          const record = parseOne(line, lineNumber, errors);
+          if (record) parsed.push(record);
+          lineNumber++;
+          if (end === text.length) break;
+          start = end + 1;
+          if (lineNumber % batchSize === 0) await yieldToBrowser();
+        }
+        return { parsed, errors };
+      }
+      async function parseFileInBatches(file) {
+        if (!file.stream) throw new Error("This browser cannot stream local files. Paste the file contents instead.");
+        const reader = file.stream().getReader();
+        const decoder = new TextDecoder();
+        const parsed = [];
+        const errors = [];
+        let buffer = "";
+        let lineNumber = 1;
+        function consume(line) {
+          if (line.endsWith("\r")) line = line.slice(0, -1);
+          const record = parseOne(line, lineNumber, errors);
+          if (record) parsed.push(record);
+          lineNumber++;
+        }
+        while (true) {
+          const { value, done } = await reader.read();
+          buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+          let newline;
+          while ((newline = buffer.indexOf("\n")) !== -1) {
+            consume(buffer.slice(0, newline));
+            buffer = buffer.slice(newline + 1);
+            if (lineNumber % batchSize === 0) await yieldToBrowser();
+          }
+          if (done) break;
+        }
+        if (buffer.length) consume(buffer);
+        return { parsed, errors };
+      }
+      function addText(parent, tag, text, className) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        node.textContent = text;
+        parent.append(node);
+        return node;
+      }
+      function populateSelect(select, values, firstLabel, selectedValue = "") {
+        select.replaceChildren(new Option(firstLabel, ""));
+        for (const value of values) select.add(new Option(value, value));
+        if (values.includes(selectedValue)) select.value = selectedValue;
+      }
+      async function detectPaths() {
+        const paths = new Set();
+        for (let index = 0; index < records.length; index++) {
+          for (const path of records[index].fields.keys()) paths.add(path);
+          if (index && index % 1200 === 0) await yieldToBrowser();
+        }
+        fieldPaths = [...paths].sort((a, b) => a.localeCompare(b)).slice(0, 300);
+        const preferredTime = fieldPaths.find((path) => /(^|\.)(timestamp|time|datetime|date|created_at|createdAt|ts)$/i.test(path));
+        const levelsPath = fieldPaths.find((path) => /(^|\.)(level|severity|loglevel)$/i.test(path));
+        populateSelect(fieldSelect, fieldPaths, "Any field");
+        populateSelect(timePathSelect, fieldPaths, "Auto detect", preferredTime ?? "");
+        const values = new Set();
+        if (levelsPath) {
+          for (const record of records) {
+            const level = record.fields.has(levelsPath) ? valueText(record.fields.get(levelsPath)) : "";
+            if (level && level.length < 50) values.add(level);
+          }
+        }
+        populateSelect(severitySelect, [...values].sort(), "All levels");
+        currentTimePath = timePathSelect.value;
+        for (let index = 0; index < records.length; index++) {
+          addTimeInfo(records[index]);
+          if (index && index % 1200 === 0) await yieldToBrowser();
+        }
+      }
+      function toMillis(value) {
+        return value ? new Date(value).getTime() : null;
+      }
+      async function applyFilters() {
+        const generation = ++filterGeneration;
+        const needle = searchInput.value.trim().toLocaleLowerCase();
+        const selectedField = fieldSelect.value;
+        const exactValue = valueInput.value.trim().toLocaleLowerCase();
+        const selectedLevel = severitySelect.value;
+        const levelPath = fieldPaths.find((path) => /(^|\.)(level|severity|loglevel)$/i.test(path));
+        const lower = toMillis(fromInput.value);
+        const upper = toMillis(toInput.value);
+        const sorted = [];
+        for (let index = 0; index < records.length; index++) {
+          const record = records[index];
+          if (needle && !record.raw.toLocaleLowerCase().includes(needle)) continue;
+          if (selectedField && exactValue && (!record.fields.has(selectedField) || valueText(record.fields.get(selectedField)).toLocaleLowerCase() !== exactValue)) continue;
+          if (selectedLevel && (!levelPath || valueText(record.fields.get(levelPath) ?? "").toLocaleLowerCase() !== selectedLevel.toLocaleLowerCase())) continue;
+          if (lower !== null && (!Number.isFinite(record.time) || record.time < lower)) continue;
+          if (upper !== null && (!Number.isFinite(record.time) || record.time > upper)) continue;
+          sorted.push(record);
+          if (index && index % 1200 === 0) {
+            await yieldToBrowser();
+            if (generation !== filterGeneration) return;
+          }
+        }
+        if (sortSelect.value !== "source") sorted.sort((a, b) => (a.time ?? (sortSelect.value === "time-asc" ? Infinity : -Infinity)) - (b.time ?? (sortSelect.value === "time-asc" ? Infinity : -Infinity)) || a.line - b.line);
+        if (sortSelect.value === "time-desc") sorted.reverse();
+        filtered = sorted;
+        renderStats();
+        await renderTimeline(generation);
+        if (generation !== filterGeneration) return;
+        renderRows();
+        exportNdjson.disabled = exportCsv.disabled = filtered.length === 0;
+      }
+      function renderStats() {
+        stats.replaceChildren();
+        addText(stats, "span", `${records.length.toLocaleString()} valid records`, "pill");
+        addText(stats, "span", `${filtered.length.toLocaleString()} shown`, "pill");
+        addText(stats, "span", `${parseErrors.length.toLocaleString()} malformed lines`, "pill");
+        addText(stats, "span", `${fieldPaths.length} discovered fields`, "pill");
+      }
+      async function renderTimeline(generation) {
+        timeline.replaceChildren();
+        const counts = new Map();
+        for (let index = 0; index < filtered.length; index++) {
+          const record = filtered[index];
+          if (Number.isFinite(record.time)) {
+            const day = new Date(record.time).toISOString().slice(0, 10);
+            counts.set(day, (counts.get(day) ?? 0) + 1);
+          }
+          if (index && index % 5000 === 0) {
+            await yieldToBrowser();
+            if (generation !== filterGeneration) return;
+          }
+        }
+        if (!counts.size) {
+          addText(timeline, "span", "No valid timestamp values in the filtered records.", "empty");
+          return;
+        }
+        const entries = [...counts.entries()].slice(-40);
+        const max = Math.max(...entries.map(([, count]) => count));
+        for (const [day, count] of entries) {
+          const bar = document.createElement("div");
+          bar.className = "bar";
+          bar.style.height = `${Math.max(4, Math.round((count / max) * 62))}px`;
+          bar.title = `${day}: ${count} events`;
+          bar.setAttribute("aria-label", `${day}: ${count} events`);
+          timeline.append(bar);
+        }
+      }
+      function textField(record, patterns, fallback = "") {
+        const path = fieldPaths.find((candidate) => patterns.some((pattern) => pattern.test(candidate)));
+        return path && record.fields.has(path) ? valueText(record.fields.get(path)) : fallback;
+      }
+      function renderRows() {
+        const scrollTop = tableScroll.scrollTop;
+        const visibleCount = Math.ceil(tableScroll.clientHeight / rowHeight) + 8;
+        const start = Math.max(0, Math.floor(scrollTop / rowHeight) - 4);
+        const end = Math.min(filtered.length, start + visibleCount);
+        rowsRoot.replaceChildren();
+        function spacer(height) {
+          if (height <= 0) return;
+          const row = document.createElement("tr");
+          row.className = "spacer";
+          row.setAttribute("aria-hidden", "true");
+          const cell = document.createElement("td");
+          cell.colSpan = 4;
+          cell.style.height = `${height}px`;
+          cell.style.padding = "0";
+          cell.style.border = "0";
+          row.append(cell);
+          rowsRoot.append(row);
+        }
+        spacer(start * rowHeight);
+        for (let index = start; index < end; index++) {
+          const record = filtered[index];
+          const row = document.createElement("tr");
+          if (selectedRecord === record) row.className = "selected";
+          row.tabIndex = 0;
+          row.addEventListener("click", () => selectRecord(record));
+          row.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              selectRecord(record);
+            }
+          });
+          const timeText = Number.isFinite(record.time) ? new Date(record.time).toLocaleString() : textField(record, [/(^|\.)(timestamp|time|datetime|date|created_at|createdAt|ts)$/i], "—");
+          const level = textField(record, [/(^|\.)(level|severity|loglevel)$/i], "—");
+          const message = textField(record, [/(^|\.)(message|msg|event|name)$/i], record.raw);
+          for (const value of [String(record.line), timeText, level, message]) {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.append(cell);
+          }
+          rowsRoot.append(row);
+        }
+        spacer(Math.max(0, filtered.length - end) * rowHeight);
+        if (!filtered.length) {
+          const row = document.createElement("tr");
+          addText(row, "td", "No records match these filters.", "empty").colSpan = 4;
+          rowsRoot.append(row);
+        }
+      }
+      function selectRecord(record) {
+        selectedRecord = record;
+        detail.textContent = stringifyLossless(record.value);
+        renderRows();
+      }
+      function renderErrors() {
+        errorsRoot.replaceChildren();
+        if (!parseErrors.length) return;
+        const summary = addText(errorsRoot, "p", `${parseErrors.length} malformed line${parseErrors.length === 1 ? "" : "s"} skipped. Valid records were still loaded.`);
+        summary.className = "status error";
+        const list = document.createElement("ul");
+        list.className = "errors";
+        parseErrors.slice(0, 200).forEach(({ line, message }) => addText(list, "li", `Line ${line}: ${message}`));
+        errorsRoot.append(list);
+        if (parseErrors.length > 200) addText(errorsRoot, "p", `Showing the first 200 of ${parseErrors.length} parse errors.`);
+      }
+      async function finishParse(result) {
+        records = result.parsed;
+        parseErrors = result.errors;
+        selectedRecord = null;
+        detail.textContent = "Select a row to inspect its complete record.";
+        currentTimePath = "";
+        await detectPaths();
+        renderErrors();
+        await applyFilters();
+        statusNode.className = "status ok";
+        statusNode.textContent = `Loaded ${records.length.toLocaleString()} valid record${records.length === 1 ? "" : "s"}${parseErrors.length ? `; skipped ${parseErrors.length.toLocaleString()} malformed line${parseErrors.length === 1 ? "" : "s"}` : ""}.`;
+      }
+      async function parseInput() {
+        statusNode.textContent = "Parsing records in batches…";
+        statusNode.className = "status";
+        errorsRoot.replaceChildren();
+        records = [];
+        filtered = [];
+        renderRows();
+        exportNdjson.disabled = exportCsv.disabled = true;
+        numberPrefix = `\u0000NDJSON_NUMBER_${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}:`;
+        try {
+          await finishParse(await parseStringInBatches(source.value));
+        } catch (error) {
+          statusNode.className = "status error";
+          statusNode.textContent = `Could not parse input: ${error.message}`;
+        }
+      }
+      async function parseFile(file) {
+        statusNode.textContent = `Streaming ${file.name}…`;
+        statusNode.className = "status";
+        errorsRoot.replaceChildren();
+        records = [];
+        filtered = [];
+        renderRows();
+        exportNdjson.disabled = exportCsv.disabled = true;
+        numberPrefix = `\u0000NDJSON_NUMBER_${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}:`;
+        try {
+          await finishParse(await parseFileInBatches(file));
+          statusNode.textContent = `Loaded ${records.length.toLocaleString()} valid records from ${file.name}${parseErrors.length ? `; skipped ${parseErrors.length.toLocaleString()} malformed lines` : ""}.`;
+        } catch (error) {
+          statusNode.className = "status error";
+          statusNode.textContent = `Could not read ${file.name}: ${error.message}`;
+        }
+      }
+      function download(filename, content, type) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([content], { type }));
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+      function csvCell(value) {
+        let text = valueText(value);
+        if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text)) text = `'${text}`;
+        return `"${text.replaceAll('"', '""')}"`;
+      }
+      document.querySelector("#parse").addEventListener("click", parseInput);
+      document.querySelector("#open-file").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files?.[0]) parseFile(fileInput.files[0]);
+      });
+      document.querySelector("#sample").addEventListener("click", () => {
+        source.value = sample;
+        parseInput();
+      });
+      document.querySelector("#clear").addEventListener("click", () => {
+        source.value = "";
+        records = [];
+        filtered = [];
+        fieldPaths = [];
+        parseErrors = [];
+        selectedRecord = null;
+        errorsRoot.replaceChildren();
+        rowsRoot.replaceChildren();
+        stats.replaceChildren();
+        timeline.replaceChildren();
+        detail.textContent = "Select a row to inspect its complete record.";
+        statusNode.textContent = "";
+        exportNdjson.disabled = exportCsv.disabled = true;
+        renderRows();
+      });
+      for (const control of [searchInput, fieldSelect, valueInput, severitySelect, fromInput, toInput, sortSelect]) {
+        control.addEventListener("input", applyFilters);
+        control.addEventListener("change", applyFilters);
+      }
+      timePathSelect.addEventListener("change", () => {
+        currentTimePath = timePathSelect.value;
+        records.forEach((record) => {
+          record.time = null;
+          addTimeInfo(record);
+        });
+        applyFilters();
+      });
+      tableScroll.addEventListener("scroll", renderRows, { passive: true });
+      window.addEventListener("resize", renderRows);
+      exportNdjson.addEventListener("click", () => download("filtered-logs.ndjson", filtered.map((record) => record.raw).join("\n"), "application/x-ndjson"));
+      exportCsv.addEventListener("click", () => {
+        const columns = fieldPaths.slice(0, 100);
+        const lines = [columns.map(csvCell).join(",")];
+        for (const record of filtered) lines.push(columns.map((path) => csvCell(record.fields.has(path) ? record.fields.get(path) : "")).join(","));
+        download("filtered-logs.csv", lines.join("\r\n"), "text/csv;charset=utf-8");
+      });
+      parseInput();
+    </script>
+  </body>
+</html>
