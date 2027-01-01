@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Inspect GitHub Actions workflow jobs, matrix combinations, and dependencies locally." />
+    <title>GitHub Actions Matrix &amp; Job Graph Explorer — One File Tools</title>
+    <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7fb;
+        --panel: #fff;
+        --text: #172033;
+        --muted: #596579;
+        --border: #d7deea;
+        --accent: #3158c9;
+        --accent-soft: #e8edff;
+        --good: #176b43;
+        --warn: #8a4c00;
+        --bad: #b42318;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0d1117;
+          --panel: #161b22;
+          --text: #e6edf3;
+          --muted: #9aa7b5;
+          --border: #303b49;
+          --accent: #9db4ff;
+          --accent-soft: #202b45;
+          --good: #65d69a;
+          --warn: #ffc66d;
+          --bad: #ff8a80;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      main {
+        width: min(1180px, calc(100% - 32px));
+        margin: auto;
+      }
+      header {
+        padding: 28px 0 16px;
+      }
+      h1 {
+        margin: 0 0 5px;
+        font-size: clamp(1.45rem, 3vw, 2rem);
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 1.05rem;
+      }
+      p {
+        margin: 5px 0;
+        color: var(--muted);
+      }
+      main {
+        padding-bottom: 32px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.1fr);
+        gap: 16px;
+      }
+      .panel {
+        min-width: 0;
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--panel);
+      }
+      label {
+        display: block;
+        margin: 12px 0 5px;
+        font-weight: 650;
+      }
+      textarea {
+        width: 100%;
+        min-height: 390px;
+        resize: vertical;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: 12px/1.55 var(--mono);
+        tab-size: 2;
+      }
+      button {
+        min-height: 40px;
+        padding: 8px 13px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #fff;
+      }
+      button:hover {
+        filter: brightness(0.96);
+      }
+      button:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent);
+        outline-offset: 2px;
+      }
+      .actions,
+      .stats,
+      .job-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .actions {
+        margin-top: 10px;
+      }
+      .status {
+        min-height: 24px;
+        margin: 8px 0;
+        font-weight: 650;
+      }
+      .status.error {
+        color: var(--bad);
+      }
+      .status.ok {
+        color: var(--good);
+      }
+      .notice {
+        padding: 10px 12px;
+        border-left: 3px solid var(--warn);
+        background: var(--accent-soft);
+        border-radius: 5px;
+        color: var(--text);
+      }
+      .stats {
+        margin: 10px 0 14px;
+      }
+      .pill {
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--text);
+        font-size: 0.82rem;
+      }
+      .job {
+        margin: 10px 0;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+      }
+      .job h3 {
+        margin: 0;
+        font-size: 0.98rem;
+      }
+      .job code,
+      code {
+        font-family: var(--mono);
+      }
+      .matrix {
+        margin: 10px 0 0;
+        padding: 9px;
+        border-radius: 7px;
+        background: var(--bg);
+        overflow-wrap: anywhere;
+        font: 12px/1.55 var(--mono);
+      }
+      .matrix-row {
+        padding: 5px 0;
+        border-top: 1px solid var(--border);
+      }
+      .matrix-row:first-child {
+        border-top: 0;
+      }
+      .graph {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .graph-node {
+        flex: 1 1 150px;
+        padding: 9px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .graph-node strong {
+        display: block;
+        overflow-wrap: anywhere;
+      }
+      .graph-node small {
+        color: var(--muted);
+      }
+      .findings {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+      .findings li {
+        margin: 4px 0;
+      }
+      .empty {
+        color: var(--muted);
+      }
+      footer {
+        width: min(1180px, calc(100% - 32px));
+        margin: auto;
+        padding: 0 0 22px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      @media (max-width: 760px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        textarea {
+          min-height: 300px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>GitHub Actions Matrix &amp; Job Graph Explorer</h1>
+      <p>Inspect a workflow locally. This is static analysis: nothing is run or uploaded.</p>
+    </header>
+    <main>
+      <div class="layout">
+        <section class="panel" aria-labelledby="input-title">
+          <h2 id="input-title">Workflow YAML</h2>
+          <p>Paste a workflow document or start with the example. YAML is parsed in safe JSON-compatible mode.</p>
+          <label for="workflow">Workflow source</label>
+          <textarea id="workflow" spellcheck="false" aria-describedby="yaml-note"></textarea>
+          <p id="yaml-note" class="notice">Some YAML parsers treat the key <code>on</code> as a boolean. This parser uses YAML 1.2 behavior and keeps <code>on</code> as a string key.</p>
+          <div class="actions">
+            <button id="analyze" class="primary" type="button">Analyze workflow</button>
+            <button id="example" type="button">Load example</button>
+            <button id="clear" type="button">Clear</button>
+          </div>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="panel" aria-labelledby="results-title">
+          <h2 id="results-title">Analysis</h2>
+          <div class="actions">
+            <button id="export-json" type="button" disabled>Export JSON</button>
+            <button id="export-md" type="button" disabled>Export Markdown</button>
+          </div>
+          <div id="results" aria-live="polite"><p class="empty">Analyze a workflow to see jobs and matrix plans.</p></div>
+        </section>
+      </div>
+    </main>
+    <footer>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a>.</footer>
+    <script>
+      "use strict";
+      const sample = `name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+        os: [ubuntu-latest, windows-latest]
+        exclude:
+          - node: 20
+            os: windows-latest
+        include:
+          - node: 22
+            experimental: true
+    steps: []
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    steps: []
+  publish:
+    needs: [package, test]
+    runs-on: ubuntu-latest
+    steps: []
+`;
+      const workflowInput = document.querySelector("#workflow");
+      const resultRoot = document.querySelector("#results");
+      const statusNode = document.querySelector("#status");
+      const exportJson = document.querySelector("#export-json");
+      const exportMarkdown = document.querySelector("#export-md");
+      let latestPlan = null;
+      workflowInput.value = sample;
+
+      function isRecord(value) {
+        return value !== null && typeof value === "object" && !Array.isArray(value);
+      }
+      function matches(rule, combination) {
+        return Object.entries(rule).every(([key, value]) => combination[key] === value);
+      }
+      function matrixPlan(matrix) {
+        if (!isRecord(matrix)) throw new Error("strategy.matrix must be an object.");
+        const axes = Object.entries(matrix).filter(([key]) => key !== "include" && key !== "exclude");
+        const expressions = JSON.stringify(matrix).match(/\$\{\{[\s\S]*?\}\}/g);
+        if (expressions) return { dynamic: true, reason: "Matrix expressions such as fromJSON(...) cannot be evaluated without running the workflow.", combinations: [] };
+        for (const [key, values] of axes) {
+          if (!Array.isArray(values) || values.length === 0) throw new Error(`Matrix axis "${key}" must be a non-empty list.`);
+        }
+        const excludes = matrix.exclude ?? [];
+        const includes = matrix.include ?? [];
+        if (!Array.isArray(excludes) || !excludes.every(isRecord)) throw new Error("matrix.exclude must be a list of objects.");
+        if (!Array.isArray(includes) || !includes.every(isRecord)) throw new Error("matrix.include must be a list of objects.");
+        let combinations = [{}];
+        for (const [key, values] of axes) {
+          const next = [];
+          for (const combination of combinations) for (const value of values) next.push({ ...combination, [key]: value });
+          combinations = next;
+          if (combinations.length > 2000) return { dynamic: false, truncated: true, combinations: [] };
+        }
+        combinations = combinations.filter((combination) => !excludes.some((rule) => matches(rule, combination)));
+        for (const include of includes) {
+          let extended = 0;
+          combinations = combinations.map((combination) => {
+            const conflicts = Object.entries(include).some(([key, value]) => Object.hasOwn(combination, key) && combination[key] !== value);
+            if (conflicts) return combination;
+            extended++;
+            return { ...combination, ...include };
+          });
+          if (extended === 0) combinations.push({ ...include });
+          if (combinations.length > 2000) return { dynamic: false, truncated: true, combinations: [] };
+        }
+        return { dynamic: false, truncated: false, combinations };
+      }
+      function analyze(source) {
+        if (!window.jsyaml) throw new Error("The YAML parser could not be loaded. Check your connection and try again.");
+        const doc = window.jsyaml.load(source, { schema: window.jsyaml.JSON_SCHEMA });
+        if (!isRecord(doc)) throw new Error("The workflow document must be a YAML object.");
+        const jobs = doc.jobs;
+        if (!isRecord(jobs)) throw new Error("The workflow must contain a jobs object.");
+        const names = Object.keys(jobs);
+        const findings = [];
+        const plan = { name: doc.name ?? "Unnamed workflow", triggers: doc.on ?? doc.true ?? null, jobs: [], findings, order: [] };
+        for (const [name, job] of Object.entries(jobs)) {
+          if (!isRecord(job)) {
+            findings.push({ kind: "error", text: `Job "${name}" must be an object.` });
+            plan.jobs.push({ name, runner: "", needs: [], combinations: [], matrixStatus: "invalid" });
+            continue;
+          }
+          const needs = job.needs === undefined ? [] : Array.isArray(job.needs) ? job.needs : [job.needs];
+          for (const dep of needs) if (!names.includes(dep)) findings.push({ kind: "error", text: `Job "${name}" needs unknown job "${dep}".` });
+          let expansion = { combinations: [], dynamic: false, truncated: false };
+          if (job.strategy?.matrix !== undefined) {
+            try {
+              expansion = matrixPlan(job.strategy.matrix);
+            } catch (error) {
+              findings.push({ kind: "error", text: `Job "${name}": ${error.message}` });
+              expansion = { combinations: [], invalid: true };
+            }
+          }
+          plan.jobs.push({
+            name,
+            runner: typeof job["runs-on"] === "string" ? job["runs-on"] : Array.isArray(job["runs-on"]) ? job["runs-on"].join(", ") : "not specified",
+            needs,
+            combinations: expansion.combinations,
+            matrixStatus: expansion.dynamic ? "dynamic" : expansion.truncated ? "truncated" : expansion.invalid ? "invalid" : job.strategy?.matrix === undefined ? "none" : "expanded",
+            dynamicReason: expansion.reason
+          });
+          if (expansion.truncated) findings.push({ kind: "warning", text: `Job "${name}" expands beyond the 2,000-combination safety limit; its matrix was not expanded.` });
+          if (expansion.dynamic) findings.push({ kind: "warning", text: `Job "${name}": ${expansion.reason}` });
+        }
+        const deps = new Map(plan.jobs.map((job) => [job.name, job.needs.filter((name) => names.includes(name))]));
+        const marks = new Map();
+        const order = [];
+        function visit(name, trail) {
+          if (marks.get(name) === "done") return;
+          if (marks.get(name) === "visiting") {
+            findings.push({ kind: "error", text: `Dependency cycle detected: ${[...trail, name].join(" → ")}.` });
+            return;
+          }
+          marks.set(name, "visiting");
+          for (const dep of deps.get(name) ?? []) visit(dep, [...trail, name]);
+          marks.set(name, "done");
+          order.push(name);
+        }
+        for (const name of names) visit(name, []);
+        plan.order = [...new Set(order)];
+        plan.findings = findings;
+        return plan;
+      }
+      function addText(parent, tag, text, className) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        node.textContent = text;
+        parent.append(node);
+        return node;
+      }
+      function render(plan) {
+        resultRoot.replaceChildren();
+        const stats = document.createElement("div");
+        stats.className = "stats";
+        addText(stats, "span", plan.name, "pill");
+        addText(stats, "span", `${plan.jobs.length} jobs`, "pill");
+        addText(stats, "span", `Order: ${plan.order.join(" → ") || "none"}`, "pill");
+        resultRoot.append(stats);
+        if (plan.triggers) addText(resultRoot, "p", `Triggers: ${JSON.stringify(plan.triggers)}`);
+        const graph = document.createElement("div");
+        graph.className = "graph";
+        for (const job of plan.jobs) {
+          const card = document.createElement("article");
+          card.className = "graph-node";
+          addText(card, "strong", job.name);
+          addText(card, "small", `Runner: ${job.runner}`);
+          addText(card, "small", `Needs: ${job.needs.join(", ") || "none"}`);
+          graph.append(card);
+        }
+        resultRoot.append(graph);
+        for (const job of plan.jobs) {
+          if (job.matrixStatus === "none") continue;
+          const card = document.createElement("article");
+          card.className = "job";
+          addText(card, "h3", `${job.name} matrix (${job.matrixStatus})`);
+          if (job.dynamicReason) addText(card, "p", job.dynamicReason);
+          if (job.combinations.length) {
+            addText(card, "p", `${job.combinations.length} combinations`, "pill");
+            const list = document.createElement("div");
+            list.className = "matrix";
+            job.combinations.forEach((combination, index) => {
+              const row = document.createElement("div");
+              row.className = "matrix-row";
+              row.textContent = `${index + 1}. ${JSON.stringify(combination)}`;
+              list.append(row);
+            });
+            card.append(list);
+          }
+          resultRoot.append(card);
+        }
+        if (plan.findings.length) {
+          addText(resultRoot, "h3", "Findings");
+          const list = document.createElement("ul");
+          list.className = "findings";
+          for (const finding of plan.findings) addText(list, "li", `${finding.kind.toUpperCase()}: ${finding.text}`);
+          resultRoot.append(list);
+        }
+      }
+      function download(name, content, type) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([content], { type }));
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+      function runAnalysis() {
+        latestPlan = null;
+        exportJson.disabled = exportMarkdown.disabled = true;
+        resultRoot.replaceChildren();
+        try {
+          const plan = analyze(workflowInput.value);
+          latestPlan = plan;
+          render(plan);
+          statusNode.className = "status ok";
+          statusNode.textContent = "Analysis complete. This plan is not a workflow execution.";
+          exportJson.disabled = exportMarkdown.disabled = false;
+        } catch (error) {
+          resultRoot.replaceChildren();
+          statusNode.className = "status error";
+          statusNode.textContent = `Could not analyze workflow: ${error.message}`;
+        }
+      }
+      document.querySelector("#analyze").addEventListener("click", runAnalysis);
+      document.querySelector("#example").addEventListener("click", () => {
+        workflowInput.value = sample;
+        runAnalysis();
+      });
+      document.querySelector("#clear").addEventListener("click", () => {
+        workflowInput.value = "";
+        latestPlan = null;
+        resultRoot.replaceChildren();
+        addText(resultRoot, "p", "Analyze a workflow to see jobs and matrix plans.", "empty");
+        statusNode.textContent = "";
+        exportJson.disabled = exportMarkdown.disabled = true;
+      });
+      exportJson.addEventListener("click", () => {
+        if (latestPlan) download("workflow-analysis.json", JSON.stringify(latestPlan, null, 2), "application/json");
+      });
+      exportMarkdown.addEventListener("click", () => {
+        if (!latestPlan) return;
+        const lines = [`# ${latestPlan.name}`, "", `Jobs: ${latestPlan.jobs.length}`, "", "## Dependency order", "", latestPlan.order.map((name, i) => `${i + 1}. ${name}`).join("\n") || "No jobs", "", "## Matrix combinations", ""];
+        for (const job of latestPlan.jobs) {
+          if (job.matrixStatus === "none") continue;
+          lines.push(`### ${job.name}`, "", `Status: ${job.matrixStatus}`, "");
+          lines.push(job.combinations.length ? job.combinations.map((row) => `- \`${JSON.stringify(row)}\``).join("\n") : job.dynamicReason || "No combinations expanded.", "");
+        }
+        if (latestPlan.findings.length) lines.push("## Findings", "", ...latestPlan.findings.map((item) => `- **${item.kind}**: ${item.text}`));
+        download("workflow-analysis.md", lines.join("\n"), "text/markdown");
+      });
+      runAnalysis();
+    </script>
+  </body>
+</html>
