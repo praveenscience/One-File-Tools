@@ -1,0 +1,1788 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Certificate Decoder - One File Tools</title>
+    <meta name="description" content="Paste a TLS certificate and read what it says: names, dates, key, fingerprints and who signed it. Checks the signatures of a chain. Nothing leaves the page." />
+    <style>
+      /* ========================================
+         The green of old share certificates, and a red seal
+         ======================================== */
+      :root {
+        color-scheme: light dark;
+        --page: #e9eeea;
+        --sheet: #fcfdfa;
+        --ink: #17261f;
+        --quiet: #4f6057;
+        --line: #b9c8be;
+        --green: #1c5a44;
+        --green-wash: #dcebe1;
+        --red: #9a2a26;
+        --red-wash: #f9e6e2;
+        --serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #101714;
+          --sheet: #18211d;
+          --ink: #e4ebe6;
+          --quiet: #a0b2a7;
+          --line: #394b41;
+          --green: #92d4b6;
+          --green-wash: #213a2f;
+          --red: #f3a89f;
+          --red-wash: #3b2321;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 1.25rem 2rem;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          0.95rem/1.5 system-ui,
+          sans-serif;
+      }
+
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      ul,
+      dl,
+      dd {
+        margin: 0;
+        padding: 0;
+      }
+
+      ol,
+      ul {
+        list-style: none;
+      }
+
+      h1,
+      h3 {
+        font-family: var(--serif);
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      a {
+        color: var(--green);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 2px;
+      }
+
+      [hidden],
+      .warning:empty,
+      #empty:empty {
+        display: none;
+      }
+
+      /* ========================================
+         Header
+         ======================================== */
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem 0 0.8rem;
+        border-bottom: 4px double var(--green);
+      }
+
+      header svg {
+        width: 2.8rem;
+        height: 2.8rem;
+        color: var(--red);
+      }
+
+      header > div {
+        flex: 1 1 16rem;
+      }
+
+      h1 {
+        font-size: 1.65rem;
+      }
+
+      header p,
+      .hint,
+      .quiet {
+        color: var(--quiet);
+      }
+
+      button {
+        padding: 0.35rem 0.8rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--sheet);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover {
+        border-color: var(--green);
+        color: var(--green);
+      }
+
+      /* ========================================
+         What goes in
+         ======================================== */
+      main {
+        display: grid;
+        grid-template-columns: 22rem minmax(0, 1fr);
+        align-items: start;
+        gap: 1.75rem;
+        margin: 1.1rem 0;
+      }
+
+      .input {
+        display: grid;
+        gap: 0.5rem;
+      }
+
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      label,
+      h2 {
+        font-size: 1rem;
+        font-weight: 650;
+      }
+
+      textarea,
+      input {
+        width: 100%;
+        padding: 0.55rem 0.7rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--sheet);
+        color: inherit;
+        font: 0.8rem/1.5 var(--mono);
+      }
+
+      textarea {
+        height: 17rem;
+        resize: vertical;
+      }
+
+      ::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+
+      .hint {
+        font-size: 0.85rem;
+      }
+
+      .input label[for="host"] {
+        margin-top: 0.7rem;
+      }
+
+      #host-answer {
+        min-height: 1.5rem;
+        overflow-wrap: anywhere;
+      }
+
+      .warning {
+        padding: 0.6rem 0.8rem;
+        border-left: 4px solid var(--red);
+        background: var(--red-wash);
+      }
+
+      .dragging textarea {
+        outline: 2px dashed var(--green);
+        outline-offset: 4px;
+      }
+
+      /* ========================================
+         What comes out: one sheet for each certificate, tied together by a line with the seals
+         ======================================== */
+      #summary {
+        margin: 0.1rem 0 0.8rem;
+      }
+
+      #errors li {
+        margin-bottom: 0.7rem;
+        overflow-wrap: anywhere;
+      }
+
+      #empty {
+        padding: 3.5rem 1rem;
+        border: 1px solid var(--line);
+        background: var(--sheet);
+        color: var(--quiet);
+        text-align: center;
+      }
+
+      #chain > li {
+        position: relative;
+        padding: 0 0 1.2rem 2.2rem;
+      }
+
+      #chain > li::before {
+        content: "";
+        position: absolute;
+        inset: 1.5rem auto -1.5rem 0.7rem;
+        border-left: 2px solid var(--line);
+      }
+
+      #chain > .last {
+        padding-bottom: 1.8rem;
+      }
+
+      #chain > .last::before {
+        bottom: 2.8rem;
+      }
+
+      details {
+        border: 1px solid var(--line);
+        background: var(--sheet);
+      }
+
+      details[open] {
+        outline: 1px solid var(--line);
+        outline-offset: 3px;
+      }
+
+      summary {
+        display: flex;
+        position: relative;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.1rem 0.8rem;
+        padding: 0.65rem 2.5rem 0.65rem 1rem;
+        cursor: pointer;
+      }
+
+      summary::after {
+        content: "+";
+        position: absolute;
+        top: 0.35rem;
+        right: 1rem;
+        color: var(--quiet);
+        font-size: 1.4rem;
+      }
+
+      [open] > summary::after {
+        content: "−";
+      }
+
+      summary::-webkit-details-marker {
+        display: none;
+      }
+
+      h3 {
+        font-size: 1.3rem;
+        overflow-wrap: anywhere;
+      }
+
+      .left {
+        margin-left: auto;
+      }
+
+      .bad {
+        color: var(--red);
+      }
+
+      .problem {
+        flex-basis: 100%;
+        color: var(--red);
+      }
+
+      dl {
+        display: grid;
+        grid-template-columns: 10.5rem minmax(0, 1fr);
+        margin: 0 1rem 0.7rem;
+        font-size: 0.9rem;
+      }
+
+      dt,
+      dd {
+        padding: 0.32rem 0;
+        border-top: 1px solid var(--line);
+      }
+
+      dt {
+        padding-right: 0.8rem;
+        color: var(--quiet);
+      }
+
+      dd {
+        overflow-wrap: anywhere;
+      }
+
+      .critical {
+        font-size: 0.8rem;
+        font-style: italic;
+      }
+
+      code {
+        font: 0.8rem/1.55 var(--mono);
+      }
+
+      .names {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.1rem 1rem;
+      }
+
+      .names .match {
+        padding: 0 0.35rem;
+        background: var(--green-wash);
+        color: var(--green);
+        font-weight: 650;
+      }
+
+      /* The sign in the seal says the same as the colour. */
+      .signer {
+        position: relative;
+        margin-top: 0.9rem;
+      }
+
+      .signer::before {
+        content: "?";
+        position: absolute;
+        top: -0.05rem;
+        left: -2.2rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        border: 2px dashed var(--quiet);
+        border-radius: 50%;
+        background: var(--page);
+        color: var(--quiet);
+        text-align: center;
+        font: 700 0.8rem/1.25rem system-ui;
+      }
+
+      .signer.yes::before {
+        content: "✓";
+        border: 2px solid var(--green);
+        color: var(--green);
+      }
+
+      .signer.no::before {
+        content: "✕";
+        border: 2px solid var(--red);
+        color: var(--red);
+      }
+
+      #trust {
+        padding-top: 0.7rem;
+        border-top: 1px solid var(--line);
+      }
+
+      footer {
+        color: var(--quiet);
+        font-size: 0.85rem;
+      }
+
+      /* ========================================
+         Phones: everything below each other
+         ======================================== */
+      @media (max-width: 820px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        /* Smaller letters make an iPhone zoom in as soon as the field is touched. */
+        textarea,
+        input {
+          font-size: 1rem;
+        }
+
+        textarea {
+          height: 9rem;
+        }
+
+        dl {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        dt {
+          padding-bottom: 0;
+        }
+
+        dd {
+          padding-top: 0;
+          border-top: 0;
+        }
+
+        .left {
+          margin-left: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M11 19 8 30l4.5-2.5L15 31l1-4 1 4 2.5-3.5L24 30l-3-11" fill="currentColor" fill-opacity="0.15" stroke-linejoin="round" />
+        <circle cx="16" cy="12" r="10" stroke-width="3" stroke-dasharray="2.1 1.04" />
+        <circle cx="16" cy="12" r="8.5" fill="var(--page)" />
+        <path d="m12.5 12.2 2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div>
+        <h1>Certificate Decoder</h1>
+        <p>Paste a TLS certificate and read what it says, and who signed it.</p>
+      </div>
+      <button type="button" id="example">Load example</button>
+      <button type="button" id="clear">Clear</button>
+    </header>
+
+    <main>
+      <section class="input" aria-label="Certificates and host name">
+        <div class="bar">
+          <label for="text">Certificates</label>
+          <button type="button" id="open">Open files</button>
+        </div>
+        <textarea
+          id="text"
+          aria-describedby="text-hint"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="Paste one or more certificates here, or drop files anywhere on the page.
+
+-----BEGIN CERTIFICATE-----"
+        ></textarea>
+        <p class="warning" id="key-warning" role="alert"></p>
+        <p class="hint" id="text-hint">PEM text, or .pem, .crt, .cer, .der and .csr files, several at once if you like. Nothing leaves this page.</p>
+        <label for="host">Does it cover this host?</label>
+        <input id="host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="www.example.com or 192.0.2.7" aria-describedby="host-answer" />
+        <p id="host-answer" role="status"></p>
+        <input type="file" id="files" accept=".pem,.crt,.cer,.der,.csr,.req,.txt" multiple hidden />
+      </section>
+
+      <section aria-labelledby="result-title">
+        <h2 id="result-title">What it says</h2>
+        <p id="summary" role="status"></p>
+        <ul id="errors"></ul>
+        <p id="empty"></p>
+        <ol id="chain"></ol>
+        <p class="hint" id="trust" hidden>A right signature does not mean that a browser trusts the certificate. This page has no list of trusted roots.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Names for object ids ---------- */
+
+      // Certificates use numbers for almost everything. These have a name here, all others are shown as they are.
+      const NAMES = {
+        "2.5.4.3": "Common name",
+        "2.5.4.4": "Surname",
+        "2.5.4.5": "Serial number",
+        "2.5.4.6": "Country",
+        "2.5.4.7": "City",
+        "2.5.4.8": "State",
+        "2.5.4.9": "Street",
+        "2.5.4.10": "Organization",
+        "2.5.4.11": "Unit",
+        "2.5.4.15": "Business type",
+        "2.5.4.17": "Postal code",
+        "2.5.4.42": "Given name",
+        "2.5.4.97": "Organization id",
+        "0.9.2342.19200300.100.1.25": "Domain part",
+        "1.2.840.113549.1.9.1": "Email",
+        "1.3.6.1.4.1.311.60.2.1.1": "Registered in city",
+        "1.3.6.1.4.1.311.60.2.1.2": "Registered in state",
+        "1.3.6.1.4.1.311.60.2.1.3": "Registered in country",
+
+        "1.2.840.113549.1.1.1": "RSA",
+        "1.2.840.113549.1.1.10": "RSA-PSS",
+        "1.2.840.10045.2.1": "EC",
+        "1.2.840.10040.4.1": "DSA",
+        "1.3.101.112": "Ed25519",
+        "1.3.101.113": "Ed448",
+        "2.16.840.1.101.3.4.3.17": "ML-DSA-44",
+        "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
+        "2.16.840.1.101.3.4.3.19": "ML-DSA-87",
+
+        "1.3.14.3.2.26": "SHA-1",
+        "2.16.840.1.101.3.4.2.4": "SHA-224",
+        "2.16.840.1.101.3.4.2.1": "SHA-256",
+        "2.16.840.1.101.3.4.2.2": "SHA-384",
+        "2.16.840.1.101.3.4.2.3": "SHA-512",
+
+        "1.3.6.1.5.5.7.3.1": "TLS server",
+        "1.3.6.1.5.5.7.3.2": "TLS client",
+        "1.3.6.1.5.5.7.3.3": "Code signing",
+        "1.3.6.1.5.5.7.3.4": "Email",
+        "1.3.6.1.5.5.7.3.8": "Time stamping",
+        "1.3.6.1.5.5.7.3.9": "OCSP signing",
+        "2.5.29.37.0": "Any use",
+
+        "2.5.29.14": "Key id",
+        "2.5.29.15": "Key usage",
+        "2.5.29.17": "Host names",
+        "2.5.29.18": "Other names of the issuer",
+        "2.5.29.19": "CA",
+        "2.5.29.30": "Name constraints",
+        "2.5.29.31": "Revocation list",
+        "2.5.29.32": "Policies",
+        "2.5.29.35": "Key id of the issuer",
+        "2.5.29.37": "Extended key usage",
+        "1.3.6.1.5.5.7.1.1": "Addresses of the issuer",
+        "1.3.6.1.5.5.7.1.24": "TLS feature (must staple)",
+        "1.3.6.1.4.1.11129.2.4.2": "Certificate transparency timestamps",
+        "1.3.6.1.4.1.11129.2.4.3": "Precertificate, not for use",
+
+        "1.3.6.1.5.5.7.48.1": "OCSP",
+        "1.3.6.1.5.5.7.48.2": "Certificate of the issuer",
+        "2.5.29.32.0": "any policy",
+        "2.23.140.1.1": "extended validation",
+        "2.23.140.1.2.1": "domain validated",
+        "2.23.140.1.2.2": "organization validated",
+        "1.3.6.1.4.1.311.20.2.3": "User principal name",
+        "1.2.840.113549.1.9.7": "Challenge password"
+      };
+
+      const EXTENSION = {
+        keyId: "2.5.29.14",
+        keyUsage: "2.5.29.15",
+        names: "2.5.29.17",
+        constraints: "2.5.29.19",
+        revocation: "2.5.29.31",
+        policies: "2.5.29.32",
+        issuerKeyId: "2.5.29.35",
+        extendedUsage: "2.5.29.37",
+        access: "1.3.6.1.5.5.7.1.1"
+      };
+
+      const KEY_USAGE = ["Digital signature", "Non repudiation", "Key encipherment", "Data encipherment", "Key agreement", "Certificate signing", "CRL signing", "Encipher only", "Decipher only"];
+
+      const CURVES = {
+        "1.2.840.10045.3.1.1": ["P-192", 192],
+        "1.3.132.0.33": ["P-224", 224],
+        "1.2.840.10045.3.1.7": ["P-256", 256],
+        "1.3.132.0.34": ["P-384", 384],
+        "1.3.132.0.35": ["P-521", 521],
+        "1.3.132.0.10": ["secp256k1", 256],
+        "1.3.36.3.3.2.8.1.1.7": ["brainpoolP256r1", 256],
+        "1.3.36.3.3.2.8.1.1.11": ["brainpoolP384r1", 384],
+        "1.3.36.3.3.2.8.1.1.13": ["brainpoolP512r1", 512]
+      };
+
+      // The kind of key and the hash behind each signature algorithm.
+      const SIGNATURES = {
+        "1.2.840.113549.1.1.4": ["RSA", "MD5"],
+        "1.2.840.113549.1.1.5": ["RSA", "SHA-1"],
+        "1.2.840.113549.1.1.14": ["RSA", "SHA-224"],
+        "1.2.840.113549.1.1.11": ["RSA", "SHA-256"],
+        "1.2.840.113549.1.1.12": ["RSA", "SHA-384"],
+        "1.2.840.113549.1.1.13": ["RSA", "SHA-512"],
+        "1.2.840.113549.1.1.10": ["RSA-PSS", ""],
+        "1.2.840.10045.4.1": ["ECDSA", "SHA-1"],
+        "1.2.840.10045.4.3.1": ["ECDSA", "SHA-224"],
+        "1.2.840.10045.4.3.2": ["ECDSA", "SHA-256"],
+        "1.2.840.10045.4.3.3": ["ECDSA", "SHA-384"],
+        "1.2.840.10045.4.3.4": ["ECDSA", "SHA-512"],
+        "1.2.840.10040.4.3": ["DSA", "SHA-1"],
+        "2.16.840.1.101.3.4.3.2": ["DSA", "SHA-256"],
+        "1.3.101.112": ["Ed25519", ""],
+        "1.3.101.113": ["Ed448", ""]
+      };
+
+      const COMMON_NAME = "2.5.4.3";
+
+      function nameOf(oid) {
+        return NAMES[oid] ?? oid;
+      }
+
+      function count(number, word) {
+        return `${number.toLocaleString("en")} ${word}${number === 1 ? "" : "s"}`;
+      }
+
+      /* ---------- Bytes ---------- */
+
+      function toHex(bytes, separator = "") {
+        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(separator);
+      }
+
+      // The way openssl writes it: 0A:1B:2C
+      function hexPairs(bytes) {
+        return toHex(bytes, ":").toUpperCase();
+      }
+
+      function fromHex(digits) {
+        return Uint8Array.from(digits.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+      }
+
+      // One character for every byte.
+      function toLatin1(bytes) {
+        return Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+      }
+
+      function toBase64(bytes) {
+        return btoa(toLatin1(bytes));
+      }
+
+      // 1A:2B, with a minus for the few serial numbers that are below zero.
+      function hexNumber(number) {
+        const digits = (number < 0n ? -number : number).toString(16);
+        return (number < 0n ? "-" : "") + hexPairs(fromHex(digits.length % 2 ? "0" + digits : digits));
+      }
+
+      /* ---------- Reading DER ---------- */
+
+      // Everything in a certificate is an element: a tag that says what it is, a length, and the content.
+      const TAG = { boolean: 0x01, integer: 0x02, bitString: 0x03, octetString: 0x04, oid: 0x06, utcTime: 0x17, generalizedTime: 0x18, sequence: 0x30, set: 0x31 };
+
+      class ReadError extends Error {}
+
+      function fail(byte, message) {
+        throw new ReadError(`Byte ${byte}: ${message}.`);
+      }
+
+      // Walks through the elements between two positions. All positions count from the first byte of the
+      // certificate, so an error can name the byte, with the same number as in "openssl asn1parse".
+      class Reader {
+        constructor(bytes, at = 0, end = bytes.length) {
+          this.bytes = bytes;
+          this.at = at;
+          this.end = end;
+        }
+
+        get more() {
+          return this.at < this.end;
+        }
+
+        // The tag of the next element.
+        get tag() {
+          return this.more ? this.bytes[this.at] : -1;
+        }
+
+        get rest() {
+          return this.bytes.subarray(this.at, this.end);
+        }
+
+        // Reads the head of the next element and steps over it. `what` is for the error message.
+        next(what, tag = this.tag) {
+          const start = this.at;
+          if (start + 2 > this.end) fail(start, `the data ends before ${what}`);
+          if (this.tag !== tag) fail(start, `${what} should start here, but the tag is 0x${toHex([this.tag])}`);
+          if ((tag & 31) === 31) fail(start, `${what} has a tag that no certificate uses`);
+          let from = start + 2;
+          let length = this.bytes[start + 1];
+          if (length > 127) {
+            // Too long for one byte: the lower bits say how many bytes the length has.
+            const size = length - 128;
+            if (!size || size > 4 || from + size > this.end) fail(start + 1, `the length of ${what} is damaged`);
+            length = 0;
+            for (const byte of this.bytes.subarray(from, from + size)) length = length * 256 + byte;
+            from += size;
+          }
+          if (from + length > this.end) fail(start, `${what} should have ${count(length, "byte")}, but only ${this.end - from} are left`);
+          this.at = from + length;
+          return { tag, start, from, to: this.at };
+        }
+
+        optional(tag, what) {
+          return this.tag === tag ? this.next(what, tag) : null;
+        }
+
+        inside(element) {
+          return new Reader(this.bytes, element.from, element.to);
+        }
+
+        enter(what, tag = TAG.sequence) {
+          return this.inside(this.next(what, tag));
+        }
+
+        finish(what) {
+          if (this.more) fail(this.at, `${what} should end here, but ${count(this.end - this.at, "more byte")} follow`);
+        }
+
+        // Serial numbers and keys have hundreds of digits, so every number is a BigInt.
+        integer(what, tag = TAG.integer) {
+          const { from, to } = this.next(what, tag);
+          const [first, second] = this.bytes.subarray(from, to);
+          if (from === to) fail(from, `${what} is empty`);
+          if (to - from > 1 && ((first === 0 && second < 128) || (first === 255 && second > 127))) fail(from, `${what} starts with a byte too many`);
+          const value = BigInt("0x" + toHex(this.bytes.subarray(from, to)));
+          return BigInt.asIntN((to - from) * 8, value); // the first bit is the sign
+        }
+
+        // Seven bits of each byte belong to the number, the highest one says that it goes on.
+        oid(what, tag = TAG.oid) {
+          const { from, to } = this.next(what, tag);
+          if (from === to || to - from > 200 || this.bytes[to - 1] > 127) fail(from, `the object id of ${what} is damaged`);
+          const numbers = [];
+          let number = 0n;
+          for (let at = from; at < to; at++) {
+            const byte = this.bytes[at];
+            if (!number && byte === 128) fail(at, `the object id of ${what} is damaged`);
+            number = number * 128n + BigInt(byte & 127);
+            if (byte > 127) continue;
+            numbers.push(number);
+            number = 0n;
+          }
+          // The first two numbers share one place: 40 times the first plus the second.
+          const first = numbers[0] < 80n ? numbers[0] / 40n : 2n;
+          return [first, numbers[0] - first * 40n, ...numbers.slice(1)].join(".");
+        }
+
+        boolean(what) {
+          const { rest } = this.enter(what, TAG.boolean);
+          if (rest.length !== 1) fail(this.at, `${what} is not a yes or no`);
+          return rest[0] !== 0;
+        }
+
+        // A bit string starts with the number of bits at its end that do not count.
+        bits(what) {
+          const inside = this.enter(what, TAG.bitString);
+          const unused = inside.more ? inside.bytes[inside.at++] : 8;
+          if (unused > 7) fail(inside.at, `${what} is damaged`);
+          return { unused, inside };
+        }
+
+        text(what) {
+          const element = this.next(what);
+          const bytes = this.bytes.subarray(element.from, element.to);
+          switch (element.tag) {
+            case 0x0c:
+              return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+            case 0x12: // digits
+            case 0x13: // letters, digits and a few signs
+            case 0x14: // Teletex, which everybody fills with Latin-1
+            case 0x16: // ASCII
+              return toLatin1(bytes);
+            case 0x1e:
+              return new TextDecoder("utf-16be", { ignoreBOM: true }).decode(bytes);
+            default:
+              return "#" + toHex(this.bytes.subarray(element.start, element.to));
+          }
+        }
+
+        // Milliseconds since 1970. Dates up to 2049 have a year with two digits.
+        time(what) {
+          const element = this.next(what);
+          const text = toLatin1(this.bytes.subarray(element.from, element.to));
+          const short = element.tag === TAG.utcTime;
+          if (!short && element.tag !== TAG.generalizedTime) fail(element.start, `${what} should start here, but the tag is 0x${toHex([element.tag])}`);
+          const full = short ? (text < "50" ? "20" : "19") + text : text;
+          const parts = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?(?:\.\d+)?(?:Z|([+-])(\d\d)(\d\d))$/.exec(full);
+          if (!parts) fail(element.from, `${what} is not a date`);
+          const [, year, month, day, hour, minute, second = "00", sign, hours = 0, minutes = 0] = parts;
+          const iso = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+          const date = new Date(iso + "Z");
+          // Some browsers turn 31 February into 3 March.
+          if (isNaN(date) || !date.toISOString().startsWith(iso)) fail(element.from, `${what} is not a date`);
+          const offset = (Number(hours) * 60 + Number(minutes)) * 60000;
+          return date.getTime() + (sign === "-" ? offset : -offset);
+        }
+
+        // A list of parts. Parts with the same `set` belong together, but that is rare.
+        name(what) {
+          const parts = [];
+          const sets = this.enter(what);
+          for (let set = 0; sets.more; set++) {
+            const pairs = sets.enter(`a part of ${what}`, TAG.set);
+            while (pairs.more) {
+              const pair = pairs.enter(`a part of ${what}`);
+              parts.push({ set, oid: pair.oid(`a part of ${what}`), value: pair.text(`a part of ${what}`) });
+              pair.finish(`a part of ${what}`);
+            }
+          }
+          return parts;
+        }
+
+        // Host names, addresses and everything else that can stand in their place.
+        generalName(what) {
+          const element = this.next(what);
+          const inside = this.inside(element);
+          switch (element.tag) {
+            case 0x81:
+              return { kind: "Email", value: toLatin1(inside.rest) };
+            case 0x82:
+              return { kind: "DNS", value: toLatin1(inside.rest) };
+            case 0x86:
+              return { kind: "URI", value: toLatin1(inside.rest) };
+            case 0x87:
+              return { kind: "IP", value: addressText(inside.rest) };
+            case 0x88:
+              return { kind: "Object id", value: new Reader(this.bytes, element.start, element.to).oid(what, 0x88) };
+            case 0xa4:
+              return { kind: "Name", value: nameText(inside.name(what)) };
+            case 0xa0:
+              return { kind: nameOf(inside.oid(what)), value: inside.enter(what, 0xa0).text(what) };
+            default:
+              return { kind: "Other", value: hexPairs(this.bytes.subarray(element.start, element.to)) };
+          }
+        }
+
+        generalNames(what, reader = this.enter(what)) {
+          const list = [];
+          while (reader.more) list.push(reader.generalName(what));
+          return list;
+        }
+      }
+
+      function nameText(parts) {
+        return parts.map(({ oid, value }) => `${nameOf(oid)} ${value}`).join(", ");
+      }
+
+      function addressText(bytes) {
+        if (bytes.length === 4) return bytes.join(".");
+        if (bytes.length !== 16) return `${hexPairs(bytes)} (not an address)`;
+        const groups = toHex(bytes).match(/.{4}/g).join(":");
+        // The browser knows the short way to write it: 2001:db8::7
+        return new URL(`http://[${groups}]`).hostname.slice(1, -1);
+      }
+
+      /* ---------- Reading a certificate ---------- */
+
+      function readKey(reader) {
+        const element = reader.next("the public key", TAG.sequence);
+        const inside = reader.inside(element);
+        const algorithm = inside.enter("the kind of key");
+        const oid = algorithm.oid("the kind of key");
+        const { inside: content } = inside.bits("the public key");
+        inside.finish("the public key");
+        const key = { oid, type: nameOf(oid), der: reader.bytes.slice(element.start, element.to) };
+        if (key.type === "RSA" || key.type === "RSA-PSS") {
+          const numbers = content.enter("the RSA key");
+          key.modulus = numbers.integer("the RSA key");
+          key.exponent = numbers.integer("the RSA key");
+          key.size = key.modulus.toString(2).length;
+        }
+        if (key.type === "EC") {
+          // The curve can also be written out in full, which nobody accepts today.
+          const curve = algorithm.tag === TAG.oid ? algorithm.oid("the curve") : "written out in full";
+          [key.curve, key.size] = CURVES[curve] ?? [curve];
+        }
+        return key;
+      }
+
+      function readAlgorithm(reader) {
+        const element = reader.next("the signature algorithm", TAG.sequence);
+        const inside = reader.inside(element);
+        const oid = inside.oid("the signature algorithm");
+        const [key, hash] = SIGNATURES[oid] ?? ["", ""];
+        const algorithm = { oid, key, hash, code: toHex(reader.bytes.subarray(element.start, element.to)) };
+        if (key === "RSA-PSS") Object.assign(algorithm, readPssSettings(inside));
+        algorithm.name = algorithm.hash ? `${algorithm.key} with ${algorithm.hash}` : nameOf(oid);
+        return algorithm;
+      }
+
+      // RSA-PSS says which hash it uses, which one its mask uses, and how long its salt is. What is left out
+      // has the old default.
+      function readPssSettings(reader) {
+        const what = "the RSA-PSS settings";
+        const settings = { hash: "SHA-1", maskHash: "SHA-1", salt: 20 };
+        if (!reader.more) return settings;
+        const inside = reader.enter(what);
+        const hash = inside.optional(0xa0, what);
+        const mask = inside.optional(0xa1, what);
+        const salt = inside.optional(0xa2, what);
+        if (hash) settings.hash = nameOf(inside.inside(hash).enter(what).oid(what));
+        if (mask) {
+          const generator = inside.inside(mask).enter(what);
+          generator.oid(what);
+          settings.maskHash = nameOf(generator.enter(what).oid(what));
+        }
+        if (salt) settings.salt = Number(inside.inside(salt).integer(what));
+        return settings;
+      }
+
+      // How to read the extensions that this page knows. All others are shown as hex.
+      const EXTENSION_READERS = {
+        [EXTENSION.keyId]: (reader) => hexPairs(reader.enter("the key id", TAG.octetString).rest),
+        [EXTENSION.names]: (reader) => reader.generalNames("the host names"),
+
+        [EXTENSION.keyUsage](reader) {
+          const { inside } = reader.bits("the key usage");
+          return KEY_USAGE.filter((name, i) => inside.rest[i >> 3] & (128 >> (i & 7)));
+        },
+
+        [EXTENSION.extendedUsage](reader) {
+          const uses = [];
+          const list = reader.enter("the extended key usage");
+          while (list.more) uses.push(list.oid("the extended key usage"));
+          return uses;
+        },
+
+        [EXTENSION.constraints](reader) {
+          const inside = reader.enter("the CA extension");
+          const ca = inside.tag === TAG.boolean && inside.boolean("the CA extension");
+          return { ca, pathLength: inside.more ? inside.integer("the path length") : null };
+        },
+
+        [EXTENSION.issuerKeyId](reader) {
+          const what = "the key id of the issuer";
+          const inside = reader.enter(what);
+          const keyId = inside.optional(0x80, what);
+          const issuer = inside.optional(0xa1, what);
+          const serial = inside.tag === 0x82 ? hexNumber(inside.integer(what, 0x82)) : "";
+          return {
+            keyId: keyId ? hexPairs(inside.inside(keyId).rest) : "",
+            issuer: issuer ? inside.generalNames(what, inside.inside(issuer)) : [],
+            serial
+          };
+        },
+
+        [EXTENSION.access](reader) {
+          const list = [];
+          const entries = reader.enter("the addresses of the issuer");
+          while (entries.more) {
+            const entry = entries.enter("an address of the issuer");
+            list.push({ oid: entry.oid("an address of the issuer"), address: entry.generalName("an address of the issuer") });
+          }
+          return list;
+        },
+
+        [EXTENSION.revocation](reader) {
+          const what = "the addresses of the revocation list";
+          const list = [];
+          const points = reader.enter(what);
+          while (points.more) {
+            const point = points.enter(what);
+            const place = point.optional(0xa0, what);
+            const names = place && point.inside(place).optional(0xa0, what);
+            if (!names) continue;
+            for (const address of point.generalNames(what, point.inside(names))) list.push(address);
+          }
+          return list;
+        },
+
+        [EXTENSION.policies](reader) {
+          const list = [];
+          const policies = reader.enter("the policies");
+          while (policies.more) {
+            const policy = policies.enter("a policy");
+            const oid = policy.oid("a policy");
+            const statements = [];
+            const qualifiers = policy.more ? policy.enter("a policy") : policy;
+            while (qualifiers.more) {
+              const qualifier = qualifiers.enter("a policy");
+              const isAddress = qualifier.oid("a policy") === "1.3.6.1.5.5.7.2.1";
+              if (isAddress) statements.push(qualifier.text("a policy"));
+            }
+            list.push({ oid, statements });
+          }
+          return list;
+        }
+      };
+
+      function readExtensions(reader) {
+        const list = [];
+        const seen = new Set();
+        const extensions = reader.enter("the extensions");
+        while (extensions.more) {
+          const extension = extensions.enter("an extension");
+          const oid = extension.oid("an extension");
+          const critical = extension.tag === TAG.boolean && extension.boolean("the critical mark");
+          const content = extension.enter(`the content of ${nameOf(oid)}`, TAG.octetString);
+          extension.finish("an extension");
+          const entry = { oid, critical, hex: hexPairs(content.rest), value: null, problem: "", isSecond: seen.has(oid) };
+          seen.add(oid);
+          try {
+            if (oid in EXTENSION_READERS) entry.value = EXTENSION_READERS[oid](content);
+          } catch (error) {
+            // The rest of the certificate is still worth reading.
+            if (!(error instanceof ReadError)) throw error;
+            entry.problem = error.message;
+          }
+          list.push(entry);
+        }
+        return list;
+      }
+
+      function readCertificate(outer) {
+        const signed = outer.next("the main part", TAG.sequence);
+        const main = outer.inside(signed);
+        const version = main.optional(0xa0, "the version");
+        const item = { kind: "certificate" };
+        item.version = version ? Number(main.inside(version).integer("the version")) + 1 : 1;
+        item.serial = main.integer("the serial number");
+        const announced = readAlgorithm(main);
+        item.issuer = main.name("the issuer");
+        const dates = main.enter("the dates");
+        item.from = dates.time("the start date");
+        item.until = dates.time("the end date");
+        dates.finish("the dates");
+        item.subject = main.name("the subject");
+        item.key = readKey(main);
+        main.optional(0x81, "the id of the issuer"); // two leftovers from 1993
+        main.optional(0x82, "the id of the subject");
+        const extensions = main.optional(0xa3, "the extensions");
+        item.extensions = extensions ? readExtensions(main.inside(extensions)) : [];
+        main.finish("the main part");
+        readSignature(item, outer, signed);
+        item.sameAlgorithm = item.algorithm.code === announced.code;
+        return item;
+      }
+
+      function readRequest(outer) {
+        const signed = outer.next("the main part", TAG.sequence);
+        const main = outer.inside(signed);
+        const item = { kind: "request", sameAlgorithm: true, extensions: [], attributes: [] };
+        item.version = Number(main.integer("the version")) + 1;
+        item.subject = main.name("the subject");
+        item.key = readKey(main);
+        const attributes = main.optional(0xa0, "the attributes");
+        if (attributes) readAttributes(item, main.inside(attributes));
+        main.finish("the main part");
+        readSignature(item, outer, signed);
+        return item;
+      }
+
+      // The wanted host names are in an attribute with a list of extensions. The second id is Microsoft's.
+      function readAttributes(item, list) {
+        while (list.more) {
+          const attribute = list.enter("an attribute");
+          const oid = attribute.oid("an attribute");
+          const values = attribute.enter("an attribute", TAG.set);
+          if (oid === "1.2.840.113549.1.9.14" || oid === "1.3.6.1.4.1.311.2.1.14") item.extensions = readExtensions(values);
+          else item.attributes.push(oid);
+        }
+      }
+
+      function readSignature(item, outer, signed) {
+        item.algorithm = readAlgorithm(outer);
+        const { unused, inside } = outer.bits("the signature");
+        outer.finish("the certificate");
+        item.signature = unused ? new Uint8Array() : inside.rest; // no signature has loose bits
+        item.signedPart = outer.bytes.subarray(signed.start, signed.to);
+        item.bytes = outer.bytes.subarray(0, outer.end);
+      }
+
+      // A file does not say what it holds, but the start shows it. A request begins with its version and a name,
+      // a certificate with a mark for the version, or with its serial number and an algorithm.
+      function readItem(bytes) {
+        const outer = new Reader(bytes).enter("the certificate");
+        if (outer.tag === TAG.integer) throw new ReadError("This is not a certificate. Private keys and .p12 files start like this, so the rest was not read.");
+        const start = new Reader(bytes, outer.at, outer.end).enter("the main part");
+        let isRequest = false;
+        if (start.tag === TAG.integer) {
+          start.integer("the first number");
+          isRequest = start.enter("the second part").tag !== TAG.oid;
+        }
+        const item = isRequest ? readRequest(outer) : readCertificate(outer);
+        item.extraBytes = bytes.length - outer.end;
+        return item;
+      }
+
+      function valueOf(item, oid) {
+        return item.extensions.find((extension) => extension.oid === oid)?.value ?? null;
+      }
+
+      function isHost({ kind }) {
+        return kind === "DNS" || kind === "IP";
+      }
+
+      function hostNames(item) {
+        return (valueOf(item, EXTENSION.names) ?? []).filter(isHost);
+      }
+
+      function titleOf(item) {
+        const common = item.subject.find(({ oid }) => oid === COMMON_NAME);
+        return common?.value || hostNames(item)[0]?.value || item.subject.at(-1)?.value || "No name";
+      }
+
+      /* ---------- Reading the text ---------- */
+
+      // The BEGIN and END lines. After split() they are at the odd places, and the text between them at the even
+      // ones. The first half is for private keys: they are found even when some of the dashes are missing.
+      const MARKER = /(-{0,5} ?(?:BEGIN|END) (?:[A-Z0-9]{1,12} ){0,4}PRIVATE KEY(?: BLOCK)? ?-{0,5}|-{5}(?:BEGIN|END) [A-Z0-9 ]+-{5})/;
+
+      // Takes private keys out of the text without reading them. When only one half of a key was copied, the
+      // text next to its BEGIN or END line is a piece of the key as well.
+      function cutPrivateKeys(text) {
+        const parts = text.split(MARKER);
+        const kept = parts.filter((part, i) => {
+          if (i % 2) return !part.includes("PRIVATE KEY");
+          return !/BEGIN .*PRIVATE KEY/.test(parts[i - 1]) && !/END .*PRIVATE KEY/.test(parts[i + 1]);
+        });
+        return kept.length === parts.length ? text : kept.join("").trim();
+      }
+
+      function readPem(text) {
+        const parts = text.split(MARKER);
+        const items = [];
+        const errors = [];
+        const skipped = [];
+        const seen = new Set();
+        let line = 1;
+        let begun = ""; // the label of the BEGIN line above
+        parts.forEach((part, i) => {
+          const startLine = line;
+          line += part.split("\n").length - 1;
+          if (i % 2 === 0) return;
+          const [, side, label] = /(BEGIN|END) (.+?)-*$/.exec(part);
+          const wanted = label.includes("CERTIFICATE");
+          if (side === "END") {
+            if (wanted && begun !== label) errors.push(`The certificate that ends on line ${startLine} has no BEGIN line.`);
+            begun = "";
+            return;
+          }
+          begun = label;
+          if (!wanted) {
+            skipped.push(label);
+            return;
+          }
+          const what = label.includes("REQUEST") ? "signing request" : "certificate";
+          if (!parts[i + 2]?.includes(`END ${label}-`)) {
+            errors.push(`The ${what} on line ${startLine} has no END line, so a part of it is missing.`);
+            return;
+          }
+          try {
+            const bytes = fromBase64(parts[i + 1], startLine);
+            const item = readItem(bytes);
+            if (label.startsWith("TRUSTED")) item.extraBytes = 0; // openssl keeps its own settings there
+            const code = toBase64(item.bytes);
+            if (seen.has(code)) skipped.push(`a second copy of ${titleOf(item)}`);
+            else items.push(item);
+            seen.add(code);
+          } catch (error) {
+            if (!(error instanceof ReadError)) throw error;
+            errors.push(`The ${what} on line ${startLine} can't be read. ${error.message}`);
+          }
+        });
+        return { items, errors, skipped };
+      }
+
+      function fromBase64(text, firstLine) {
+        // In JSON and .env files the line breaks are written as \n.
+        const lines = text.replace(/\\[nr]/g, " ").split("\n");
+        const wrong = /[^A-Za-z0-9+/=\s]/u;
+        const at = lines.findIndex((line) => wrong.test(line));
+        if (at >= 0) throw new ReadError(`Line ${firstLine + at} has a character that does not belong there: ${wrong.exec(lines[at])[0]}`);
+        try {
+          return Uint8Array.from(atob(lines.join("").replace(/\s/g, "")), (character) => character.charCodeAt(0));
+        } catch {
+          throw new ReadError("Some of its letters are missing.");
+        }
+      }
+
+      /* ---------- Checking signatures ---------- */
+
+      // Can `key` have made the signature of this certificate? Answers "yes", "no" or "unknown" with a reason.
+      async function checkSignature({ algorithm, signature, signedPart, sameAlgorithm }, key) {
+        const no = (reason) => ({ state: "no", reason });
+        const unknown = (reason) => ({ state: "unknown", reason });
+        const { hash } = algorithm;
+        if (!sameAlgorithm) return no("it names two different signature algorithms");
+        if (!algorithm.key) return unknown(`this page does not know ${algorithm.name}`);
+        if (hash === "SHA-1") return unknown("it is a SHA-1 signature, and those can be forged");
+        if (hash && !["SHA-256", "SHA-384", "SHA-512"].includes(hash)) return unknown(`browsers have no ${hash}`);
+        if (!globalThis.crypto?.subtle) return unknown("the browser gives this page no crypto.subtle");
+
+        let format = "spki";
+        let keyData = key.der;
+        let settings;
+        let bytes = signature;
+        if (algorithm.key === "RSA" || algorithm.key === "RSA-PSS") {
+          if (key.type !== "RSA" && key.type !== algorithm.key) return no(`the signature is made with RSA, and this key is ${key.type}`);
+          if (algorithm.key === "RSA-PSS" && algorithm.maskHash !== hash) return unknown("its mask uses another hash, which browsers do not allow");
+          settings = algorithm.key === "RSA" ? { name: "RSASSA-PKCS1-v1_5", hash } : { name: "RSA-PSS", hash, saltLength: algorithm.salt };
+          format = "jwk";
+          keyData = { kty: "RSA", n: base64Url(key.modulus), e: base64Url(key.exponent) };
+        } else if (algorithm.key === "ECDSA") {
+          if (key.type !== "EC") return no(`the signature is made with EC, and this key is ${key.type}`);
+          if (!["P-256", "P-384", "P-521"].includes(key.curve)) return unknown(`browsers do not know the curve ${key.curve}`);
+          settings = { name: "ECDSA", namedCurve: key.curve, hash };
+          bytes = plainEcdsa(signature, Math.ceil(key.size / 8));
+          if (!bytes) return no("the signature is damaged");
+        } else if (algorithm.key === "Ed25519") {
+          if (key.type !== "Ed25519") return no(`the signature is made with Ed25519, and this key is ${key.type}`);
+          settings = { name: "Ed25519" };
+        } else {
+          return unknown(`browsers have no ${algorithm.name}`);
+        }
+
+        try {
+          const imported = await crypto.subtle.importKey(format, keyData, settings, false, ["verify"]);
+          const fits = await crypto.subtle.verify(settings, imported, bytes, signedPart);
+          return fits ? { state: "yes", reason: "" } : no("");
+        } catch (error) {
+          return unknown(`this browser does not take the ${key.type} key (${error.name})`);
+        }
+      }
+
+      function base64Url(number) {
+        const digits = number.toString(16);
+        return toBase64(fromHex(digits.length % 2 ? "0" + digits : digits))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=/g, "");
+      }
+
+      // In a certificate the two numbers of an ECDSA signature are DER. crypto.subtle wants them next to each
+      // other, each one filled up to the size of the curve.
+      function plainEcdsa(signature, size) {
+        try {
+          const reader = new Reader(signature);
+          const numbers = reader.enter("the signature");
+          const pair = [numbers.integer("the signature"), numbers.integer("the signature")];
+          numbers.finish("the signature");
+          reader.finish("the signature");
+          const digits = pair.map((number) => number.toString(16).padStart(size * 2, "0"));
+          const fits = pair.every((number) => number > 0n) && digits.every((each) => each.length === size * 2);
+          return fits ? fromHex(digits.join("")) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      async function addFingerprints(items) {
+        if (!globalThis.crypto?.subtle) return;
+        const digest = async (hash, bytes) => hexPairs(new Uint8Array(await crypto.subtle.digest(hash, bytes)));
+        const addTo = async (item) => {
+          item.sha256 = await digest("SHA-256", item.bytes);
+          item.sha1 = await digest("SHA-1", item.bytes);
+          item.keySha256 = await digest("SHA-256", item.key.der);
+        };
+        await Promise.all(items.map(addTo));
+      }
+
+      // Names count as the same without looking at capital letters and extra spaces, like in openssl.
+      function nameKey(parts) {
+        const fold = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+        return JSON.stringify(parts.map(({ set, oid, value }) => [set, oid, fold(value)]).sort());
+      }
+
+      // Finds out who signed what. `signer` is the certificate with the name of the issuer, `check` says if the
+      // signature really fits its key. A root is its own signer.
+      async function findSigners(items) {
+        const bySubject = new Map();
+        for (const item of items) {
+          if (item.kind !== "certificate") continue;
+          const name = nameKey(item.subject);
+          if (!bySubject.has(name)) bySubject.set(name, []);
+          bySubject.get(name).push(item);
+        }
+        await Promise.all(items.map((item) => findSigner(item, bySubject)));
+      }
+
+      async function findSigner(item, bySubject) {
+        item.signer = null;
+        item.check = { state: "missing", reason: "" };
+        if (item.kind === "request") {
+          item.check = await checkSignature(item, item.key);
+          return;
+        }
+        // A CA can have several certificates with the same name. The key id says which one is likely.
+        const named = bySubject.get(nameKey(item.issuer)) ?? [];
+        const wanted = valueOf(item, EXTENSION.issuerKeyId)?.keyId;
+        const likely = named.filter((other) => other === item || (wanted && valueOf(other, EXTENSION.keyId) === wanted));
+        const candidates = [...new Set([...likely, ...named])];
+        // Eight are plenty, and thousands with one name would keep the browser busy for minutes.
+        for (const other of candidates.slice(0, 8)) {
+          const check = await checkSignature(item, other.key);
+          // The first one stands, unless a later one really fits.
+          if (!item.signer || check.state === "yes") {
+            item.signer = other;
+            item.check = check;
+          }
+          if (check.state === "yes") return;
+        }
+      }
+
+      // One list for each chain: the certificate of the site, the one that signed it, and so on.
+      function orderChains(items) {
+        const signers = new Set(items.filter((item) => item.signer !== item).map((item) => item.signer));
+        const starts = items.filter((item) => !signers.has(item));
+        const used = new Set();
+        const chains = [];
+        // All items again after the starts, for certificates that sign each other in a circle.
+        for (let item of [...starts, ...items]) {
+          const chain = [];
+          while (item && !used.has(item)) {
+            used.add(item);
+            chain.push(item);
+            item = item.signer;
+          }
+          if (chain.length) chains.push(chain);
+        }
+        return chains;
+      }
+
+      /* ---------- Host names and problems ---------- */
+
+      // Turns what somebody types into the way certificates write it. The browser does the hard part: it knows
+      // that münchen.example is xn--mnchen-3ya.example, and that 2001:DB8:0::7 is 2001:db8::7.
+      function readHost(typed) {
+        const text = typed.trim();
+        const isIPv6 = /^[0-9a-f.]*:[0-9a-f.]*:[0-9a-f:.]*$/i.test(text);
+        let host;
+        try {
+          host = new URL(text.includes("://") ? text : `http://${isIPv6 ? `[${text}]` : text}`).hostname.replace(/\.$/, "");
+        } catch {
+          return null;
+        }
+        if (host.startsWith("[")) return { kind: "IP", value: host.slice(1, -1) };
+        if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return { kind: "IP", value: host };
+        return /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(host) ? { kind: "DNS", value: host } : null;
+      }
+
+      // The rules of RFC 9525, which followed RFC 6125: a star stands for one whole label at the start, and the
+      // common name does not count.
+      function matches(entry, host) {
+        if (entry.kind !== host.kind) return false;
+        const pattern = entry.value.toLowerCase();
+        if (host.kind === "IP" || !pattern.startsWith("*.")) return pattern === host.value;
+        const domain = pattern.slice(1);
+        const dot = host.value.indexOf(".");
+        // *.com would cover half of the internet, so there has to be one more dot.
+        return dot > 0 && domain.lastIndexOf(".") > 0 && host.value.slice(dot) === domain;
+      }
+
+      const DAY = 86400000;
+
+      // The longest life of a certificate from a public CA, by the day it was made (CA/Browser Forum, 6.3.2).
+      const LONGEST_LIFE = [
+        { since: "2029-03-15", days: 47 },
+        { since: "2027-03-15", days: 100 },
+        { since: "2026-03-15", days: 200 },
+        { since: "2020-09-01", days: 398 }
+      ];
+
+      function isCa(item) {
+        const constraints = valueOf(item, EXTENSION.constraints);
+        if (constraints) return constraints.ca;
+        return item.version < 3 && item.signer === item; // older roots can't say it
+      }
+
+      function isForServers(item) {
+        const uses = valueOf(item, EXTENSION.extendedUsage);
+        return !isCa(item) && (!uses || uses.some((oid) => ["TLS server", "Any use"].includes(nameOf(oid))));
+      }
+
+      function dayText(milliseconds) {
+        const days = Math.floor(milliseconds / DAY);
+        return days < 1 ? "less than a day" : count(days, "day");
+      }
+
+      function dateText(time) {
+        return new Date(time).toISOString().slice(0, 10);
+      }
+
+      function problemsOf(item, now) {
+        const problems = [];
+        const { from, until, key, algorithm, signer } = item;
+        if (now > until) problems.push(`Expired ${dayText(now - until)} ago, on ${dateText(until)}.`);
+        if (now < from) problems.push(`Not valid yet. It starts in ${dayText(from - now)}, on ${dateText(from)}.`);
+        // Nobody relies on the signature of a root, so an old one does no harm there.
+        const isRoot = signer === item && isCa(item);
+        if (["MD5", "SHA-1"].includes(algorithm.hash) && !isRoot) problems.push(`Signed with ${algorithm.hash}, which can be forged. Browsers do not accept it.`);
+        if (key.modulus && key.size < 2048) problems.push(`The RSA key has only ${key.size} bits. It needs at least 2048.`);
+        if (item.kind === "certificate" && isForServers(item)) {
+          if (!hostNames(item).length) problems.push("No host names. Browsers ignore the common name, so it covers no site.");
+          const limit = LONGEST_LIFE.find(({ since }) => from >= Date.parse(since));
+          const days = Math.ceil((until - from) / DAY);
+          if (limit && days > limit.days) problems.push(`Valid for ${count(days, "day")}. A public CA may give at most ${limit.days} since ${limit.since}.`);
+        }
+        if (signer && signer !== item && item.check.state !== "no" && !isCa(signer)) problems.push(`${titleOf(signer)} is not a CA, so it must not sign other certificates.`);
+        if (!item.sameAlgorithm) problems.push("It names two different signature algorithms.");
+        if (item.subject.concat(item.issuer ?? []).some(({ value }) => value.includes("\uFFFD"))) problems.push("A name has bytes that are not text. Some programs refuse such a certificate.");
+        for (const { oid, problem, isSecond } of item.extensions) {
+          if (problem) problems.push(`${nameOf(oid)} can't be read. ${problem}`);
+          if (isSecond) problems.push(`${nameOf(oid)} is there twice.`);
+        }
+        if (item.extraBytes) problems.push(`${count(item.extraBytes, "more byte")} after its end, not read.`);
+        return problems;
+      }
+
+      /* ---------- The page ---------- */
+
+      const LARGEST_FILE = 5000000; // bytes; all roots that Mozilla trusts are 230,000
+      const byId = (id) => document.getElementById(id);
+      const textField = byId("text");
+      const hostField = byId("host");
+
+      let items = [];
+      let chains = [];
+      let errors = [];
+      let skipped = [];
+      let refused = []; // files that could not be opened
+      let isExample = false;
+
+      // A zero byte or a mark that turns the direction of the text would be invisible, so they are written out.
+      function visible(text) {
+        return String(text).replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, (character) => `\\u{${character.charCodeAt(0).toString(16)}}`);
+      }
+
+      // Text from a certificate only gets into the page this way, never as HTML.
+      function element(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = visible(text);
+        if (className) node.className = className;
+        return node;
+      }
+
+      // Setting the same text again would make a screen reader repeat it.
+      function setText(id, text) {
+        const node = byId(id);
+        if (node.textContent !== visible(text)) node.textContent = visible(text);
+      }
+
+      /* Reading the text and the files */
+
+      let lastRun = 0;
+      async function update() {
+        const run = ++lastRun;
+        const result = readPem(textField.value);
+        await findSigners(result.items);
+        await addFingerprints(result.items);
+        if (run !== lastRun) return; // the text has changed in the meantime
+        ({ items, errors, skipped } = result);
+        chains = orderChains(items);
+        if (chains.length) chains[0][0].open = true;
+        render();
+      }
+
+      // Every way into the text field goes through here, so a private key never stays in it.
+      function useText(text) {
+        const safe = cutPrivateKeys(text);
+        if (safe !== text) setText("key-warning", "There was a private key in the text. It was taken out before anything was read, and this page has not kept it. Keep keys private: one that was pasted somewhere should be replaced.");
+        if (textField.value !== safe) textField.value = safe;
+      }
+
+      // A binary file is turned into the text form. A file from a PowerShell window is often UTF-16.
+      function fileText(bytes) {
+        if (bytes[0] === 0x30 && bytes[1] > 0x80) {
+          const { kind } = readItem(bytes);
+          const label = kind === "request" ? "CERTIFICATE REQUEST" : "CERTIFICATE";
+          const lines = toBase64(bytes).match(/.{1,64}/g);
+          return [`-----BEGIN ${label}-----`, ...lines, `-----END ${label}-----`, ""].join("\n");
+        }
+        const isUtf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
+        const text = new TextDecoder(isUtf16 ? "utf-16le" : "utf-8").decode(bytes);
+        if (!text.includes("-----BEGIN ")) throw new ReadError("It has no line that starts with -----BEGIN.");
+        return text;
+      }
+
+      async function openFiles(files) {
+        const texts = [];
+        refused = [];
+        for (const file of files) {
+          try {
+            if (file.size > LARGEST_FILE) throw new ReadError("It is too large for a certificate.");
+            texts.push(fileText(new Uint8Array(await file.arrayBuffer())));
+          } catch (error) {
+            refused.push(`${file.name} can't be read. ${error instanceof ReadError ? error.message : "Is it a folder?"}`);
+          }
+        }
+        if (texts.length) {
+          isExample = false;
+          setText("key-warning", "");
+          useText(texts.join("\n"));
+        }
+        await update();
+      }
+
+      /* Showing it */
+
+      function render() {
+        const now = Date.now();
+        const host = hostField.value.trim() ? readHost(hostField.value) : null;
+        const list = [];
+        for (const chain of chains) chain.forEach((item, i) => list.push(showItem(item, now, host, i === chain.length - 1)));
+        byId("chain").replaceChildren(...list);
+        byId("errors").replaceChildren(...[...refused, ...errors].map((text) => element("li", text, "warning")));
+        setText("summary", summaryText(now));
+        setText("host-answer", hostAnswer(host));
+        setText("empty", emptyText());
+        byId("trust").hidden = !items.length;
+      }
+
+      function emptyText() {
+        if (items.length || errors.length || refused.length) return "";
+        if (!textField.value.trim()) return "Paste a certificate or open a file. Its names, dates and key show up here, and who signed it.";
+        return "There is no certificate in this text. A certificate starts with the line -----BEGIN CERTIFICATE----- and ends with -----END CERTIFICATE-----.";
+      }
+
+      function summaryText(now) {
+        const unread = errors.length + refused.length;
+        if (!items.length) return unread ? "Nothing could be read." : "";
+        const requests = items.filter(({ kind }) => kind === "request").length;
+        const amounts = [];
+        if (items.length > requests) amounts.push(count(items.length - requests, "certificate"));
+        if (requests) amounts.push(count(requests, "signing request"));
+        const isOneChain = chains.length === 1 && items.length > 1 && items.every(({ check }) => check.state === "yes");
+        const wrong = items.filter(({ check }) => check.state === "no").length;
+        const problems = items.reduce((sum, item) => sum + problemsOf(item, now).length, 0);
+        const findings = [];
+        if (wrong) findings.push(count(wrong, "wrong signature"));
+        if (problems || !wrong) findings.push(problems ? count(problems, "problem") : "No problems found");
+        let text = `${amounts.join(" and ")}${isOneChain ? ", each one signed by the next" : ""}. ${findings.join(", ")}.`;
+        if (chains.flat().some((item, i) => item !== items[i])) text += " In your text they have another order.";
+        if (unread) text += ` ${count(unread, "part")} of it could not be read.`;
+        if (skipped.length) text += ` Skipped: ${[...new Set(skipped)].join(", ")}.`;
+        if (!globalThis.crypto?.subtle) text += " This browser gives the page no crypto.subtle, so the fingerprints and signature checks are missing.";
+        return text;
+      }
+
+      function hostAnswer(host) {
+        if (!hostField.value.trim()) return "";
+        if (!host) return "That is not a host name or an IP address.";
+        if (!items.length) return "There is no certificate to compare it with yet.";
+        const covering = items.filter((item) => hostNames(item).some((entry) => matches(entry, host)));
+        const names = covering.map((item) => `${hostNames(item).find((entry) => matches(entry, host)).value}${items.length > 1 ? ` in ${titleOf(item)}` : ""}`);
+        const answer = names.length ? `Yes, through ${names.join(", ")}.` : "No, it is not covered.";
+        return hostField.value.trim().toLowerCase() === host.value ? answer : `${answer} Compared as ${host.value}.`;
+      }
+
+      function kindOf(item) {
+        if (item.kind === "request") return "Signing request";
+        if (isCa(item)) return item.signer === item ? "Root CA" : "Intermediate CA";
+        return isForServers(item) && hostNames(item).length ? "Server certificate" : "Certificate";
+      }
+
+      function timeLeft({ from, until }, now) {
+        if (now > until) return "expired";
+        if (now < from) return "not valid yet";
+        return `${dayText(until - now)} left`;
+      }
+
+      function signerText(item) {
+        const { signer, check } = item;
+        const reason = check.reason ? `: ${check.reason}` : "";
+        if (item.kind === "request") {
+          if (check.state === "yes") return "Signed with its own key, so whoever made it has the private key.";
+          return check.state === "no" ? `The signature does not fit the key in it${reason}. It was changed or damaged.` : `The signature can't be checked here${reason}.`;
+        }
+        if (!signer) return `Issued by ${titleOf({ subject: item.issuer, extensions: [] })}, which is not in your text. Add it to check the signature.`;
+        const name = signer === item ? "its own key" : titleOf(signer);
+        if (check.state === "no") return `Not signed by ${name}. The name fits, the signature does not${reason}.`;
+        if (check.state === "unknown") return `Issued by ${signer === item ? "itself" : name}. The signature can't be checked here${reason}.`;
+        if (signer !== item) return `Signed by ${name}.`;
+        return isCa(item) ? "Signed with its own key, like every root." : "Signed with its own key, so no CA stands behind it.";
+      }
+
+      function showItem(item, now, host, isLast) {
+        const node = element("li", "", isLast ? "last" : "");
+        const details = element("details");
+        const summary = element("summary");
+        summary.append(element("h3", titleOf(item)), element("span", kindOf(item), "quiet"));
+        if (item.kind === "certificate") summary.append(element("span", timeLeft(item, now), now > item.until || now < item.from ? "left bad" : "left"));
+        for (const problem of problemsOf(item, now)) summary.append(element("span", problem, "problem"));
+        details.append(summary);
+        details.append(showFields(item, host));
+        details.open = Boolean(item.open);
+        details.addEventListener("toggle", () => (item.open = details.open));
+        node.append(details, element("p", signerText(item), `signer ${item.check.state}`));
+        return node;
+      }
+
+      function showFields(item, host) {
+        const list = element("dl");
+        const find = (oid) => item.extensions.find((extension) => extension.oid === oid);
+        const row = (label, values, extension) => {
+          if (!values.length && !extension?.value) return;
+          const term = element("dt", label);
+          if (extension?.critical) term.append(" ", element("span", "critical", "critical"));
+          const content = element("dd");
+          for (const value of values.length ? values : ["None"]) content.append(typeof value === "string" ? element("p", value) : value);
+          list.append(term, content);
+        };
+        const hex = (text) => (text ? [element("code", text)] : []);
+        const value = (oid) => valueOf(item, oid);
+
+        row("Subject", nameLines(item.subject));
+        if (item.kind === "certificate") {
+          row("Issuer", nameLines(item.issuer));
+          row("Valid from", dateLines(item.from));
+          row("Valid until", dateLines(item.until));
+        }
+        const names = value(EXTENSION.names) ?? [];
+        row("Host names", showNames(names.filter(isHost), host), find(EXTENSION.names));
+        const otherNames = names.filter((name) => !isHost(name));
+        row("Other names", otherNames.map(nameWithKind));
+        row("Key", [keyText(item.key)]);
+        row("Signature", [item.algorithm.key === "RSA-PSS" ? `${item.algorithm.name}, salt of ${item.algorithm.salt} bytes` : item.algorithm.name]);
+        const constraints = value(EXTENSION.constraints);
+        if (constraints) row("CA", [constraints.ca ? `Yes${constraints.pathLength === null ? "" : `, path length ${constraints.pathLength}`}` : "No"], find(EXTENSION.constraints));
+        const usage = value(EXTENSION.keyUsage) ?? [];
+        row("Key usage", usage.length ? [usage.join(", ")] : [], find(EXTENSION.keyUsage));
+        const extendedUsage = value(EXTENSION.extendedUsage) ?? [];
+        row("Extended key usage", extendedUsage.length ? [extendedUsage.map(nameOf).join(", ")] : [], find(EXTENSION.extendedUsage));
+        if (item.kind === "certificate") row("Serial number", hex(hexNumber(item.serial)));
+        row("Version", [String(item.version)]);
+        row("SHA-256", hex(item.sha256));
+        row("SHA-1", hex(item.sha1));
+        row("SHA-256 of the key", hex(item.keySha256));
+        row("Key id", hex(value(EXTENSION.keyId)), find(EXTENSION.keyId));
+        const issuerKey = value(EXTENSION.issuerKeyId);
+        if (issuerKey) {
+          const values = [...hex(issuerKey.keyId), ...issuerKey.issuer.map(nameWithKind)];
+          if (issuerKey.serial) values.push(`Serial number: ${issuerKey.serial}`);
+          row("Key id of the issuer", values, find(EXTENSION.issuerKeyId));
+        }
+        for (const { oid, address } of value(EXTENSION.access) ?? []) row(nameOf(oid), [address.value], find(EXTENSION.access));
+        const lists = (value(EXTENSION.revocation) ?? []).map((address) => address.value);
+        row("Revocation list", lists, find(EXTENSION.revocation));
+        const policies = (value(EXTENSION.policies) ?? []).flatMap(({ oid, statements }) => [NAMES[oid] ? `${oid} (${NAMES[oid]})` : oid, ...statements]);
+        row("Policies", policies, find(EXTENSION.policies));
+        for (const extension of item.extensions) {
+          if (extension.value && !extension.isSecond) continue; // has its own row
+          row(nameOf(extension.oid), [element("p", extension.oid, "quiet"), ...hex(extension.hex)], extension);
+        }
+        if (item.attributes?.length) row("Other attributes", [item.attributes.map(nameOf).join(", ")]);
+        return list;
+      }
+
+      // The common name first, then all other parts.
+      function nameLines(parts) {
+        if (!parts.length) return [element("p", "Empty", "quiet")];
+        const lines = [];
+        const common = parts.find(({ oid }) => oid === COMMON_NAME);
+        if (common) lines.push(element("strong", common.value));
+        for (const part of parts) {
+          if (part === common) continue;
+          const line = element("p");
+          line.append(element("span", nameOf(part.oid), "quiet"), " ", element("span", part.value));
+          lines.push(line);
+        }
+        return lines;
+      }
+
+      function dateLines(time) {
+        const utc = new Date(time).toISOString().replace("T", " ").replace(".000Z", " UTC");
+        return [new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" }), element("p", utc, "quiet")];
+      }
+
+      function showNames(names, host) {
+        if (!names.length) return [];
+        const list = element("ul", "", "names");
+        for (const entry of names) list.append(element("li", entry.value, host && matches(entry, host) ? "match" : ""));
+        return [list];
+      }
+
+      function nameWithKind({ kind, value }) {
+        return `${kind}: ${value}`;
+      }
+
+      function keyText(key) {
+        if (key.modulus) return `${key.type}, ${key.size} bits, exponent ${key.exponent}`;
+        if (key.type === "EC") return `EC, curve ${key.curve}`;
+        return key.type;
+      }
+
+      /* Buttons, typing and dropping */
+
+      function replaceAll(text, question) {
+        if (textField.value.trim() && !isExample && !window.confirm(question)) return false;
+        refused = [];
+        hostField.value = "";
+        setText("key-warning", "");
+        useText(text);
+        update();
+        return true;
+      }
+
+      let timer = 0;
+      textField.addEventListener("input", () => {
+        useText(textField.value);
+        isExample = false;
+        refused = [];
+        clearTimeout(timer);
+        timer = setTimeout(update, 120);
+      });
+
+      hostField.addEventListener("input", render);
+
+      byId("open").addEventListener("click", () => byId("files").click());
+      byId("files").addEventListener("change", async () => {
+        await openFiles([...byId("files").files]);
+        byId("files").value = ""; // so that the same file can be opened again
+      });
+
+      byId("clear").addEventListener("click", () => {
+        if (replaceAll("", "Clear the certificates?")) textField.focus();
+      });
+      byId("example").addEventListener("click", () => {
+        if (replaceAll(EXAMPLE, "Replace your certificates with the example?")) isExample = true;
+      });
+
+      let dragDepth = 0; // every element under the pointer sends its own enter and leave
+      const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
+      const showDrag = (depth) => document.body.classList.toggle("dragging", (dragDepth = Math.max(0, depth)) > 0);
+      window.addEventListener("dragenter", (event) => hasFiles(event) && showDrag(dragDepth + 1));
+      window.addEventListener("dragleave", (event) => hasFiles(event) && showDrag(dragDepth - 1));
+      window.addEventListener("dragover", (event) => hasFiles(event) && event.preventDefault());
+      window.addEventListener("drop", (event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        showDrag(0);
+        openFiles([...event.dataTransfer.files]);
+      });
+
+      /* A small family made for this page. Its private keys were deleted. */
+
+      const EXAMPLE = `-----BEGIN CERTIFICATE-----
+MIIC6DCCAo6gAwIBAgIUYBfRNTrRXXaECcxUWoGKWXPz01IwCgYIKoZIzj0EAwIw
+QjELMAkGA1UEBhMCSU4xFjAUBgNVBAoMDUV4YW1wbGUgVHJ1c3QxGzAZBgNVBAMM
+EkV4YW1wbGUgSXNzdWluZyBDQTAeFw0yNjEyMDEwMDAwMDBaFw0zNjEyMDEwMDAw
+MDBaMD8xCzAJBgNVBAYTAklOMRowGAYDVQQKDBFFeGFtcGxlIE5vdGVib29rczEU
+MBIGA1UEAwwLZXhhbXBsZS5jb20wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQ3
+oejbvDpKcwjEeTzYPDRJiSDmQnrokTMCdTiZEUrDvShurv7HIwwZrMuDkcGQL7Wv
+j6YWKTBukfZbHlKqsSbbo4IBYzCCAV8wDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8E
+BAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwEwUgYDVR0RBEswSYILZXhhbXBsZS5j
+b22CD3d3dy5leGFtcGxlLmNvbYIRKi5hcGkuZXhhbXBsZS5jb22HBMAAAgeHECAB
+DbgAAAAAAAAAAAAAAAcwHQYDVR0OBBYEFMVbLxMCtxpKIIMdOZ9WUmN2Fbe9MB8G
+A1UdIwQYMBaAFJ9LR2g7hnmrGeTL4jY3Ah9HHtjjMGIGCCsGAQUFBwEBBFYwVDAj
+BggrBgEFBQcwAYYXaHR0cDovL29jc3AuZXhhbXBsZS5jb20wLQYIKwYBBQUHMAKG
+IWh0dHA6Ly9jYS5leGFtcGxlLmNvbS9pc3N1aW5nLmNydDAyBgNVHR8EKzApMCeg
+JaAjhiFodHRwOi8vY2EuZXhhbXBsZS5jb20vaXNzdWluZy5jcmwwCgYIKoZIzj0E
+AwIDSAAwRQIhAJnVkctS2TZAif6lbIiyOmpxjhbC8d5/KOTJE1HioDvHAiA49o84
+bz3JbXVICQwRa4mIYEd4dQbhZAZ87qstbAzPKg==
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+MIICPDCCAcKgAwIBAgIUBPlx/GO++gB7VPtLIQtU66YmFv4wCgYIKoZIzj0EAwMw
+PzELMAkGA1UEBhMCSU4xFjAUBgNVBAoMDUV4YW1wbGUgVHJ1c3QxGDAWBgNVBAMM
+D0V4YW1wbGUgUm9vdCBDQTAeFw0yNjAxMDEwMDAwMDBaFw00NjAxMDEwMDAwMDBa
+MEIxCzAJBgNVBAYTAklOMRYwFAYDVQQKDA1FeGFtcGxlIFRydXN0MRswGQYDVQQD
+DBJFeGFtcGxlIElzc3VpbmcgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARW
+1fdM8lbtgXJ3mon/GQUZJEpV2JegztXM4lag3/dd5/sn+fL2qDMNvmnTGIQczo3g
+PWhn0/WDWdab2KABBw9no4GYMIGVMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0P
+AQH/BAQDAgGGMB0GA1UdDgQWBBSfS0doO4Z5qxnky+I2NwIfRx7Y4zAfBgNVHSME
+GDAWgBSCLugLx5CIb5Pcxw+l20ugPsyq/jAvBgNVHR8EKDAmMCSgIqAghh5odHRw
+Oi8vY2EuZXhhbXBsZS5jb20vcm9vdC5jcmwwCgYIKoZIzj0EAwMDaAAwZQIxANtf
+/WbbuSi63yNzVROVCgTQ0CoEXzOl/ILkVoYvusNvDTUCOt3blFsMqcnyXn0lAQIw
+avOX6D100UEzwt1t9rv9DW6Zz9fvZ3uzqOqUvYILFU+wl+7Y20p+ncds6498BCm6
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+MIICATCCAYegAwIBAgIUJXckQ0Le2hZIyLILGoOCAa1xjWgwCgYIKoZIzj0EAwMw
+PzELMAkGA1UEBhMCSU4xFjAUBgNVBAoMDUV4YW1wbGUgVHJ1c3QxGDAWBgNVBAMM
+D0V4YW1wbGUgUm9vdCBDQTAgFw0yNjAxMDEwMDAwMDBaGA8yMDU2MDEwMTAwMDAw
+MFowPzELMAkGA1UEBhMCSU4xFjAUBgNVBAoMDUV4YW1wbGUgVHJ1c3QxGDAWBgNV
+BAMMD0V4YW1wbGUgUm9vdCBDQTB2MBAGByqGSM49AgEGBSuBBAAiA2IABPcJHF1X
+XpzkU2KHcqeE9/e0U1dLzJcXXN1ouB3aGqdItwKFHIh+eD+qCxJzZEwZM8OlbY7/
+QUXUSUrcbIe7VpO+pGL97iMJQR0b/ppZ5GkPM57LjOsGIJXgnsPfyy5inKNCMEAw
+DwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwHQYDVR0OBBYEFIIu6AvH
+kIhvk9zHD6XbS6A+zKr+MAoGCCqGSM49BAMDA2gAMGUCMHGRpp76Cdaeuq+X9huw
+6v5efJFXj4NlulSpITzQpFIgM639nTp8huLgOr3pT760aAIxAKP8lIBG3twFdC4y
+1hxfGrm6EMgy0RpDsCDvDpxlmCX2/Rxw/SNzb3X1ZC9JLHXj7g==
+-----END CERTIFICATE-----
+`;
+
+      render();
+    </script>
+  </body>
+</html>
