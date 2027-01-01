@@ -789,6 +789,13 @@ Built for One File Tools.
         loadTheme();
         refs.cssInput.value = SAMPLE_CSS;
         refs.searchInput.addEventListener("input", handleSearch);
+        refs.groupsContainer.addEventListener("focusout", (event) => {
+          if (state.search && !refs.groupsContainer.contains(event.relatedTarget)) renderGroups();
+        });
+        // Keep focus in the editor while a card button is pressed, so it cannot move mid-click.
+        refs.groupsContainer.addEventListener("mousedown", (event) => {
+          if (event.target.closest("button")) event.preventDefault();
+        });
         refs.parseButton.addEventListener("click", () => parseAndRender(refs.cssInput.value));
         refs.copyButton.addEventListener("click", copyOutput);
         refs.downloadButton.addEventListener("click", downloadOutput);
@@ -1092,6 +1099,31 @@ Built for One File Tools.
         previewCell.appendChild(previewLabel);
         previewCell.appendChild(previewBadge);
 
+        // Update the card in place so typing keeps focus and the caret.
+        let editorType = variable.type;
+        function updateCard() {
+          valueText.textContent = variable.value;
+          swatch.style.backgroundColor = variable.type === "Color" ? variable.value : "transparent";
+          if (typeBadge.textContent !== variable.type) {
+            typeBadge.textContent = variable.type;
+            previewBadge.textContent = variable.type === "Color" ? "Color" : "Preview";
+            renderStats();
+          }
+          // As in the CSS export, the last declaration wins.
+          const current = variable.duplicate ? state.variables.findLast((item) => item.name === variable.name) : variable;
+          refs.previewShell.style.setProperty(variable.name, current.value);
+        }
+
+        function refreshEditor() {
+          editorType = variable.type;
+          editCell.replaceChildren(editLabel, createEditor(variable));
+        }
+
+        editCell.addEventListener("input", updateCard);
+        editCell.addEventListener("focusout", () => {
+          if (editorType !== variable.type) refreshEditor();
+        });
+
         const actionCell = document.createElement("div");
         actionCell.className = "cell actions-cell";
         const resetButton = document.createElement("button");
@@ -1102,9 +1134,8 @@ Built for One File Tools.
         resetButton.addEventListener("click", () => {
           variable.value = variable.originalValue;
           variable.type = detectType(variable.originalValue);
-          renderGroups();
-          renderPreview();
-          updateStatus();
+          updateCard();
+          refreshEditor();
         });
         actionCell.appendChild(resetButton);
 
@@ -1127,9 +1158,7 @@ Built for One File Tools.
           colorInput.value = normalizeColorToHex(variable.value);
           colorInput.addEventListener("input", () => {
             variable.value = colorInput.value;
-            renderPreview();
-            renderGroups();
-            updateStatus();
+            textInput.value = variable.value;
           });
           const textInput = document.createElement("input");
           textInput.type = "text";
@@ -1139,9 +1168,6 @@ Built for One File Tools.
             variable.value = textInput.value;
             variable.type = detectType(textInput.value);
             colorInput.value = normalizeColorToHex(textInput.value);
-            renderPreview();
-            renderGroups();
-            updateStatus();
           });
           wrapper.appendChild(colorInput);
           wrapper.appendChild(textInput);
@@ -1155,9 +1181,6 @@ Built for One File Tools.
           input.value = variable.value;
           input.addEventListener("input", () => {
             variable.value = input.value;
-            renderPreview();
-            renderGroups();
-            updateStatus();
           });
           return input;
         }
@@ -1169,9 +1192,6 @@ Built for One File Tools.
           input.addEventListener("input", () => {
             variable.value = input.value;
             variable.type = detectType(input.value);
-            renderPreview();
-            renderGroups();
-            updateStatus();
           });
           return input;
         }
@@ -1182,9 +1202,6 @@ Built for One File Tools.
         input.addEventListener("input", () => {
           variable.value = input.value;
           variable.type = detectType(input.value);
-          renderPreview();
-          renderGroups();
-          updateStatus();
         });
         return input;
       }
@@ -1388,6 +1405,7 @@ Built for One File Tools.
         if (!normalized) {
           return "#000000";
         }
+        if (/^#[0-9a-f]{6}$/i.test(normalized)) return normalized;
         const temp = document.createElement("div");
         temp.style.color = normalized;
         const computed = window.getComputedStyle(temp).color;

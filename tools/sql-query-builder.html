@@ -453,6 +453,7 @@
 
       function init() {
         loadSchema(state.schema);
+        renderWhere();
 
         // Handlers
         $("queryType").addEventListener("change", (e) => {
@@ -615,18 +616,32 @@
               <option value="LIKE">LIKE</option>
               <option value="IN">IN</option>
             </select>
-            <input type="text" value="${w.val}" style="width:140px;" oninput="state.where[${idx}].val=this.value; update();" />
+            <input type="text" style="width:140px;" oninput="state.where[${idx}].val=this.value; update();" />
             <button class="danger" style="padding:0.3rem 0.5rem;" onclick="state.where.splice(${idx},1); renderWhere(); update();">✕</button>
           </div>
         `
           )
           .join("");
+
+        // Restore the edited filters when a row is added or removed.
+        state.where.forEach((w, idx) => {
+          const row = container.children[idx];
+          if (idx > 0) row.querySelector("select").value = w.logic;
+          row.querySelector("select:last-of-type").value = w.op;
+          row.querySelector("input").value = w.val;
+        });
       }
 
       function generateSql() {
         const quote = state.dialect === "mysql" ? "`" : state.dialect === "mssql" ? "[" : '"';
         const closeQuote = state.dialect === "mssql" ? "]" : quote;
         const q = (s) => `${quote}${s}${closeQuote}`;
+
+        const conditions = state.where.map((w, idx) => {
+          const prefix = idx > 0 ? `${w.logic} ` : "";
+          return `${prefix}${q(w.field)} ${w.op} ${w.val}`;
+        });
+        const whereClause = conditions.length ? "\nWHERE " + conditions.join("\n  ") : "";
 
         let sql = "";
 
@@ -640,15 +655,7 @@
             });
           }
 
-          if (state.where.length > 0) {
-            const whereStr = state.where
-              .map((w, idx) => {
-                const prefix = idx > 0 ? `${w.logic} ` : "";
-                return `${prefix}${q(w.field)} ${w.op} ${w.val}`;
-              })
-              .join("\n  ");
-            sql += `\nWHERE ${whereStr}`;
-          }
+          sql += whereClause;
 
           if (state.orderField) {
             sql += `\nORDER BY ${q(state.orderField)} ${state.orderDir}`;
@@ -669,17 +676,9 @@
           sql = `INSERT INTO ${q(state.table)} (${fieldsStr})\nVALUES (${valsStr});`;
         } else if (state.type === "UPDATE") {
           const setStr = state.selectedFields.map((f) => `${q(f)} = ?`).join(", ");
-          sql = `UPDATE ${q(state.table)}\nSET ${setStr}`;
-          if (state.where.length > 0) {
-            sql += `\nWHERE ${q(state.where[0].field)} = ${state.where[0].val}`;
-          }
-          sql += ";";
+          sql = `UPDATE ${q(state.table)}\nSET ${setStr}${whereClause};`;
         } else if (state.type === "DELETE") {
-          sql = `DELETE FROM ${q(state.table)}`;
-          if (state.where.length > 0) {
-            sql += `\nWHERE ${q(state.where[0].field)} = ${state.where[0].val}`;
-          }
-          sql += ";";
+          sql = `DELETE FROM ${q(state.table)}${whereClause};`;
         }
 
         return sql;
