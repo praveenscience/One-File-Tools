@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gitignore Tester - One File Tools</title>
+    <meta name="description" content="Paste a .gitignore and a list of paths, see which ones git ignores and which line decides it. Nothing leaves the page." />
+    <style>
+      /* ========================================
+         A sieve: what stays in it, and what falls through
+         ======================================== */
+      :root {
+        color-scheme: light dark;
+        --page: #eef0ed;
+        --sheet: #fdfefc;
+        --tray: #e2e7e3;
+        --ink: #202a28;
+        --quiet: #55625f;
+        --line: #bfc9c4;
+        --steel: #1f5a73;
+        --kept: #17655a;
+        --ignored: #833a63;
+        --mark: #7a5600;
+        --serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #151a1a;
+          --sheet: #1d2424;
+          --tray: #2a3333;
+          --ink: #e6ebe8;
+          --quiet: #a7b5b0;
+          --line: #44514e;
+          --steel: #8cc4dd;
+          --kept: #84d3c2;
+          --ignored: #e2a6c8;
+          --mark: #e6c06f;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        max-width: 1220px;
+        margin: 0 auto;
+        padding: 0 1.25rem 2rem;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          0.95rem/1.5 system-ui,
+          sans-serif;
+        accent-color: var(--steel);
+      }
+
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+      }
+
+      a {
+        color: var(--steel);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--steel);
+        outline-offset: 2px;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .unseen {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      /* ========================================
+         Header and buttons
+         ======================================== */
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem 0.8rem;
+        padding: 0.9rem 0 0.7rem;
+      }
+
+      header svg {
+        width: 2.9rem;
+        height: 2.9rem;
+        color: var(--steel);
+      }
+
+      header > div {
+        flex: 1 1 16rem;
+      }
+
+      header p,
+      .hint {
+        color: var(--quiet);
+      }
+
+      h1,
+      h2 {
+        font-family: var(--serif);
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      h1 {
+        font-size: 1.6rem;
+      }
+
+      h2,
+      .title {
+        font-size: 1.15rem;
+      }
+
+      .title {
+        font-family: var(--serif);
+        font-weight: 600;
+      }
+
+      button,
+      .choice label {
+        padding: 0.25rem 0.85rem;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        background: var(--sheet);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover:enabled {
+        border-color: var(--steel);
+        color: var(--steel);
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 0.6rem;
+      }
+
+      .field > .bar {
+        justify-content: space-between;
+      }
+
+      /* ========================================
+         Patterns and paths
+         ======================================== */
+      .inputs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem 1.25rem;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+
+      .sheet {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--sheet);
+      }
+
+      .sheet:focus-within {
+        border-color: var(--steel);
+      }
+
+      /* The numbers are not part of the text area, they only scroll with it. */
+      .numbered {
+        position: relative;
+        display: flex;
+        flex: 1;
+      }
+
+      #numbers {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 3.4rem;
+        padding: 0.5rem 0.5rem 0 0;
+        overflow: hidden;
+        background: var(--tray);
+        color: var(--quiet);
+        text-align: right;
+        user-select: none;
+      }
+
+      #numbers span {
+        display: block;
+      }
+
+      /* Room at the end, so that they can always scroll as far as the text. */
+      #numbers::after {
+        display: block;
+        height: 100vh;
+        content: "";
+      }
+
+      #numbers .marked {
+        color: var(--mark);
+        font-weight: 700;
+      }
+
+      #numbers .marked::before {
+        position: absolute;
+        left: 0.6rem;
+        content: "?";
+      }
+
+      .numbered textarea {
+        margin-left: 3.4rem;
+      }
+
+      textarea,
+      #numbers {
+        font: 0.82rem/1.25rem var(--mono);
+      }
+
+      textarea {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        min-height: 13.5rem;
+        padding: 0.5rem 0.7rem;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        white-space: pre;
+        resize: vertical;
+      }
+
+      textarea:focus-visible {
+        outline-offset: -2px;
+      }
+
+      textarea::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+
+      #files {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        max-height: 8.5rem;
+        margin: -0.3rem;
+        padding: 0.3rem; /* room for the focus ring */
+        overflow-y: auto;
+      }
+
+      #files button {
+        padding: 0.2rem 0.7rem;
+        font: 0.82rem/1.6 var(--mono);
+        overflow-wrap: anywhere;
+      }
+
+      #files [aria-current="true"] {
+        border-color: var(--ink);
+        font-weight: 700;
+      }
+
+      #files .marked {
+        margin-left: 0.4rem;
+        color: var(--mark);
+      }
+
+      #folder-row {
+        padding: 0.4rem 0.6rem;
+        border-bottom: 1px solid var(--line);
+      }
+
+      #folder {
+        flex: 1 1 8rem;
+        min-width: 0;
+        padding: 0.2rem 0.5rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--page);
+        color: inherit;
+        font: 0.82rem/1.6 var(--mono);
+      }
+
+      ul.notes:empty {
+        display: none;
+      }
+
+      .notes {
+        padding: 0;
+        color: var(--mark);
+        font-size: 0.88rem;
+        list-style: none;
+        overflow-wrap: anywhere;
+      }
+
+      .hint {
+        font-size: 0.88rem;
+      }
+
+      code {
+        font: 0.82rem/1.5 var(--mono);
+      }
+
+      /* ========================================
+         Result
+         ======================================== */
+      .result {
+        margin-top: 0.9rem;
+        padding-top: 0.6rem;
+        border-top: 6px dotted var(--line); /* the holes */
+      }
+
+      #summary {
+        margin-right: auto;
+      }
+
+      .result h2 {
+        margin-right: 0.2rem;
+      }
+
+      .choice {
+        display: flex;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .choice label {
+        border-radius: 0;
+      }
+
+      .choice label + label {
+        border-left: 0;
+      }
+
+      .choice label:first-of-type {
+        border-radius: 99px 0 0 99px;
+      }
+
+      .choice label:last-of-type {
+        border-radius: 0 99px 99px 0;
+      }
+
+      .choice label:has(:checked) {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: var(--sheet);
+      }
+
+      .choice label:has(:focus-visible) {
+        outline: 2px solid var(--steel);
+        outline-offset: 2px;
+      }
+
+      table {
+        width: 100%;
+        margin-top: 0.6rem;
+        border-collapse: collapse;
+        background: var(--sheet);
+        table-layout: fixed;
+      }
+
+      th {
+        padding: 0.25rem 0.8rem;
+        background: var(--tray);
+        color: var(--quiet);
+        font-size: 0.85rem;
+        font-weight: 400;
+        text-align: left;
+      }
+
+      th:first-child {
+        width: 38%;
+      }
+
+      th:nth-child(2) {
+        width: 8.5rem;
+      }
+
+      td {
+        padding: 0.3rem 0.8rem;
+        border-bottom: 1px solid var(--tray);
+        overflow-wrap: anywhere;
+        vertical-align: top;
+      }
+
+      .path {
+        font: 0.85rem/1.6 var(--mono);
+        white-space: pre-wrap;
+      }
+
+      /* A full dot stays in the sieve, a ring is gone. */
+      .verdict::before {
+        display: inline-block;
+        width: 0.6rem;
+        height: 0.6rem;
+        margin-right: 0.45rem;
+        border: 2px solid;
+        border-radius: 50%;
+        content: "";
+      }
+
+      .kept .verdict {
+        color: var(--kept);
+      }
+
+      .kept .verdict::before {
+        background: currentColor;
+      }
+
+      .ignored .verdict {
+        color: var(--ignored);
+      }
+
+      .ignored .path {
+        color: var(--quiet);
+      }
+
+      mark {
+        background: none;
+        color: var(--ignored);
+        text-decoration: underline 2px dotted;
+        text-underline-offset: 0.25em;
+      }
+
+      .place {
+        color: var(--quiet);
+      }
+
+      .pattern {
+        display: inline-block;
+        max-width: 100%;
+        padding: 0 0.35rem;
+        border-radius: 3px;
+        background: var(--tray);
+        white-space: pre-wrap;
+      }
+
+      .why {
+        color: var(--quiet);
+        font-size: 0.88rem;
+      }
+
+      #empty {
+        padding: 1.8rem 1rem;
+        color: var(--quiet);
+        text-align: center;
+      }
+
+      #more {
+        display: block;
+        margin: 0.7rem auto 0;
+      }
+
+      .result > .hint {
+        margin-top: 0.8rem;
+      }
+
+      footer {
+        margin-top: 1rem;
+        color: var(--quiet);
+        font-size: 0.88rem;
+      }
+
+      /* ========================================
+         Phones: one column, the reason below the path
+         ======================================== */
+      @media (max-width: 760px) {
+        .inputs {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        /* An iPhone zooms into fields with smaller text. */
+        textarea,
+        #folder {
+          font-size: 1rem;
+        }
+
+        thead {
+          display: none;
+        }
+
+        table,
+        tbody {
+          display: block;
+        }
+
+        tr {
+          display: grid;
+          grid-template-columns: 7.2rem minmax(0, 1fr);
+          padding: 0.45rem 0.7rem;
+          border-bottom: 1px solid var(--tray);
+        }
+
+        td {
+          padding: 0;
+          border: 0;
+        }
+
+        .path {
+          grid-column: 1 / -1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 16h26a13 11.5 0 0 1-26 0zM30 16h7" />
+        <path d="M11 20h.01M17 20h.01M23 20h.01M14 23.6h.01M20 23.6h.01" />
+        <path d="M13 10h.01M20.5 9h.01" stroke="var(--kept)" stroke-width="5" />
+        <path d="M12 33h.01M17 36h.01M22 33h.01" stroke="var(--ignored)" stroke-width="3" />
+      </svg>
+      <div>
+        <h1>Gitignore Tester</h1>
+        <p>Paste a .gitignore and some paths. See what git ignores, and which line decides it.</p>
+      </div>
+      <button type="button" id="example">Load example</button>
+      <button type="button" id="clear">Clear</button>
+    </header>
+
+    <main>
+      <section class="inputs" aria-label="Patterns and paths">
+        <div class="field">
+          <div class="bar">
+            <nav id="files" aria-label=".gitignore files"></nav>
+            <button type="button" id="add">Add a subfolder</button>
+          </div>
+          <div class="sheet">
+            <div class="bar" id="folder-row" hidden>
+              <label for="folder">Folder</label>
+              <input type="text" id="folder" aria-describedby="folder-problem" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="docs" />
+              <button type="button" id="remove">Remove</button>
+              <p class="notes" id="folder-problem" role="status"></p>
+            </div>
+            <div class="numbered">
+              <div id="numbers" aria-hidden="true"></div>
+              <label class="unseen" for="text" id="text-label"></label>
+              <textarea id="text" aria-describedby="line-notes" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the text of a .gitignore here."></textarea>
+            </div>
+          </div>
+          <ul class="notes" id="line-notes"></ul>
+        </div>
+        <div class="field">
+          <div class="bar">
+            <label class="title" for="paths">Paths</label>
+            <button type="button" id="open">Open a folder</button>
+          </div>
+          <div class="sheet">
+            <textarea id="paths" aria-describedby="path-notes paths-hint" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste paths here, one per line."></textarea>
+          </div>
+          <p><span id="offer" role="status"></span> <button type="button" id="load" hidden>Load the text</button></p>
+          <ul class="notes" id="path-notes"></ul>
+          <p class="hint" id="paths-hint">One per line, a folder with a / at the end. Opening a folder only takes the names in it, even if the browser calls it an upload. Nothing leaves this page.</p>
+        </div>
+      </section>
+
+      <section class="result" aria-labelledby="result-title">
+        <div class="bar">
+          <h2 id="result-title">Result</h2>
+          <p id="summary" role="status"></p>
+          <label><input type="checkbox" id="ignore-case" autocomplete="off" /> Ignore case (Windows, macOS)</label>
+          <fieldset class="choice">
+            <legend class="unseen">Show</legend>
+            <label><input class="unseen" type="radio" name="show" value="all" autocomplete="off" checked /> All <span id="count-all"></span></label>
+            <label><input class="unseen" type="radio" name="show" value="ignored" autocomplete="off" /> Ignored <span id="count-ignored"></span></label>
+            <label><input class="unseen" type="radio" name="show" value="kept" autocomplete="off" /> Not ignored <span id="count-kept"></span></label>
+          </fieldset>
+          <button type="button" id="copy" disabled>Copy ignored paths</button>
+        </div>
+        <table id="view" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Path</th>
+              <th scope="col">Result</th>
+              <th scope="col">Line that decides</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty"></p>
+        <button type="button" id="more" hidden></button>
+        <p class="hint">A file that git already tracks stays tracked, whatever a .gitignore says. <code>git rm --cached</code> ends that. Your global ignore file and <code>.git/info/exclude</code> count as well, but this page does not know them.</p>
+      </section>
+
+      <input type="file" id="folder-files" webkitdirectory multiple hidden />
+    </main>
+
+    <footer>
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Reading a .gitignore ---------- */
+
+      const encoder = new TextEncoder();
+
+      // git compares bytes, so here every byte is one character. That is why "?" fits only half of an "é".
+      function toBytes(text) {
+        if (!/[^\0-\x7f]/.test(text)) return text;
+        return Array.from(encoder.encode(text), (byte) => String.fromCharCode(byte)).join("");
+      }
+
+      // Only A to Z. git does not know that É is a big é.
+      function toLower(bytes) {
+        return bytes.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+      }
+
+      // Spaces at the end of a line do not count, unless there is a backslash in front of them.
+      function trimEnd(line) {
+        let end = 0;
+        for (let at = 0; at < line.length; at++) {
+          if (line[at] === " ") continue;
+          if (line[at] === "\\") at++; // belongs to the next character, which can be a space
+          end = at + 1;
+        }
+        return line.slice(0, end);
+      }
+
+      // Every line that is not empty and not a comment becomes a rule.
+      function readRules(text, ignoreCase) {
+        const rules = [];
+        const lines = text.replace(/^\uFEFF/, "").split("\n");
+        lines.forEach((line, i) => {
+          const pattern = trimEnd(line.replace(/\r$/, ""));
+          if (pattern && !pattern.startsWith("#")) rules.push({ line: i + 1, pattern, ...readPattern(pattern, ignoreCase) });
+        });
+        return rules;
+      }
+
+      function readPattern(pattern, ignoreCase) {
+        const negative = pattern.startsWith("!");
+        let glob = toBytes(negative ? pattern.slice(1) : pattern);
+        const folderOnly = glob.endsWith("/");
+        if (folderOnly) glob = glob.slice(0, -1);
+        // A slash at the start or in the middle ties the pattern to the folder of its file. Without one it is
+        // only about a name, which can be anywhere below.
+        const anchored = glob.includes("/");
+        if (glob.startsWith("/")) glob = glob.slice(1);
+        return { negative, folderOnly, anchored, ...readGlob(glob, ignoreCase) };
+      }
+
+      // Turns a pattern into steps that walk along a name. A broken pattern has a problem instead and never fits.
+      function readGlob(glob, ignoreCase) {
+        if (!glob) return { problem: "there is no name in it" };
+        if (/^\.\.?\//.test(glob)) return { problem: "git has no ./ or ../ in its paths, start it with / instead" };
+        const steps = [];
+        const pieces = /[^*?[\\]+|\*+|\?|\[|\\[^]?/y;
+        while (pieces.lastIndex < glob.length) {
+          const start = pieces.lastIndex;
+          const [piece] = pieces.exec(glob);
+          const rest = glob.slice(pieces.lastIndex);
+          if (piece === "\\") {
+            return { problem: "it ends with a backslash" };
+          } else if (piece === "[") {
+            const set = readSet(rest, ignoreCase);
+            if (set.problem) return set;
+            steps.push(oneOf(set.fits));
+            pieces.lastIndex += set.length;
+          } else if (piece === "?") {
+            steps.push(oneOf((char) => char !== "/"));
+          } else if (piece[0] === "*") {
+            // Two or more stars are only special if they stand alone between slashes. git before 2.52 also took
+            // foo**/bar for that.
+            const alone = (start === 0 || glob[start - 1] === "/") && (!rest || /^\\?\//.test(rest));
+            if (piece.length === 1 || !alone) {
+              steps.push(anyName);
+            } else if (rest[0] === "/") {
+              steps.push(anyFolders);
+              pieces.lastIndex++; // the slash belongs to it
+            } else {
+              steps.push(anything);
+            }
+          } else if (piece[0] === "\\") {
+            steps.push(word(piece[1])); // not made small, because git compares \A with the small letter too
+          } else {
+            steps.push(word(ignoreCase ? toLower(piece) : piece));
+          }
+        }
+        // The plain text at both ends is a quick way to see that a name does not fit. It stops at the last slash,
+        // because the slash of "**/" does not have to be there.
+        const [start] = /^[^*?[\\]*/.exec(glob);
+        const [end] = /[^*?[\]\\/]*$/.exec(glob);
+        return { steps, start: ignoreCase ? toLower(start) : start, end: ignoreCase ? toLower(end) : end };
+      }
+
+      const CLASSES = new Map([
+        ["alnum", /[0-9A-Za-z]/],
+        ["alpha", /[A-Za-z]/],
+        ["blank", /[ \t]/],
+        ["cntrl", /[\0-\x1f\x7f]/],
+        ["digit", /[0-9]/],
+        ["graph", /[!-~]/],
+        ["lower", /[a-z]/],
+        ["print", /[ -~]/],
+        ["punct", /[!-/:-@[-`{-~]/],
+        ["space", /[ \t\r\n]/],
+        ["upper", /[A-Z]/],
+        ["xdigit", /[0-9A-Fa-f]/]
+      ]);
+
+      // Reads what comes after a "[": letters, ranges like a-z and classes like [:digit:], up to the "]".
+      // When case does not matter, git makes the name small and tries only ranges and [:upper:] with big letters.
+      // So [A-Z] fits an "a" then, but [A] fits neither "a" nor "A".
+      function readSet(text, ignoreCase) {
+        const tests = [];
+        const negative = text[0] === "!" || text[0] === "^";
+        let at = negative ? 1 : 0;
+        let previous = ""; // the letter that a "-" can start from
+        // The first character always belongs to the set, even if it is a "]".
+        do {
+          const named = /^\[:([^\]]*):\]/.exec(text.slice(at));
+          if (named) {
+            const fits = CLASSES.get(ignoreCase && named[1] === "upper" ? "alpha" : named[1]);
+            if (!fits) return { problem: `there is no class ${named[0]}` };
+            tests.push((char) => fits.test(char));
+            at += named[0].length;
+            previous = "";
+          } else if (text[at] === "-" && previous && at + 1 < text.length && text[at + 1] !== "]") {
+            at += text[at + 1] === "\\" ? 2 : 1;
+            const [first, last] = [previous, text[at]];
+            const inside = (char) => char >= first && char <= last;
+            tests.push((char) => inside(char) || (ignoreCase && /[a-z]/.test(char) && inside(char.toUpperCase())));
+            at++;
+            previous = "";
+          } else {
+            if (text[at] === "\\") at++;
+            const letter = text[at];
+            tests.push((char) => char === letter);
+            at++;
+            previous = letter;
+          }
+          if (at >= text.length) return { problem: "a [ has no ]" };
+        } while (text[at] !== "]");
+        return { length: at + 1, fits: (char) => char !== "/" && tests.some((test) => test(char)) !== negative };
+      }
+
+      /* ---------- Comparing names ---------- */
+
+      // A step gets all the places in the name where it can start, lowest first, and returns all the places where
+      // it can end. Going every way at once keeps a pattern like *a*a*a*a*b fast.
+
+      function word(text) {
+        return (places, name) => places.filter((at) => name.startsWith(text, at)).map((at) => at + text.length);
+      }
+
+      function oneOf(fits) {
+        return (places, name) => places.filter((at) => at < name.length && fits(name[at])).map((at) => at + 1);
+      }
+
+      // "*" can end anywhere up to the next slash.
+      function anyName(places, name) {
+        const ends = [];
+        for (const start of places) {
+          if (start <= ends.at(-1)) continue; // the one before has been here already
+          let at = start;
+          ends.push(at);
+          while (at < name.length && name[at] !== "/") ends.push(++at);
+        }
+        return ends;
+      }
+
+      // "**/" is nothing at all, or everything up to one of the slashes. It starts where a folder starts, so the
+      // lowest place leads to all the others.
+      function anyFolders([first], name) {
+        const ends = [first];
+        for (let at = first; at < name.length; at++) {
+          if (name[at] === "/") ends.push(at + 1);
+        }
+        return ends;
+      }
+
+      // "**" at the end takes everything.
+      function anything([first], name) {
+        return Array.from({ length: name.length - first + 1 }, (_, i) => first + i);
+      }
+
+      function ruleFits(rule, { path, name, isFolder }) {
+        if (rule.problem || (rule.folderOnly && !isFolder)) return false;
+        const text = rule.anchored ? path : name;
+        if (!text.startsWith(rule.start) || !text.endsWith(rule.end)) return false;
+        let places = [0];
+        for (const step of rule.steps) {
+          places = step(places, text);
+          if (!places.length) return false;
+        }
+        return places.at(-1) === text.length;
+      }
+
+      /* ---------- Which line decides ---------- */
+
+      // The folders on the way to a path, from the top down: "a/b/c" is in "a" and "a/b".
+      function foldersOf(path) {
+        const folders = [];
+        for (let at = path.indexOf("/"); at > 0; at = path.indexOf("/", at + 1)) folders.push(path.slice(0, at));
+        return folders;
+      }
+
+      // Takes the .gitignore files as { folder, text }. The folder of the first one is "".
+      function makeChecker(files, ignoreCase) {
+        const prepare = (text) => (ignoreCase ? toLower(toBytes(text)) : toBytes(text));
+        const sources = files.map((file) => ({ file, folder: file.folder && prepare(file.folder + "/"), rules: readRules(file.text, ignoreCase) }));
+        // A deeper file goes first. Of all the folders a path is in, the deeper one has the longer name.
+        sources.sort((a, b) => b.folder.length - a.folder.length);
+        const known = new Map(); // what was found about a folder, because many paths share it
+
+        // A file only knows what is below its folder, and compares paths from there on.
+        function seenFrom(source, path, isFolder) {
+          if (!path.startsWith(source.folder)) return null;
+          return { path: path.slice(source.folder.length), name: path.slice(path.lastIndexOf("/") + 1), isFolder };
+        }
+
+        // The last line that fits, in the deepest file that has one.
+        function lastFit(path, isFolder) {
+          const bytes = prepare(path);
+          for (const source of sources) {
+            const target = seenFrom(source, bytes, isFolder);
+            const rule = target && source.rules.findLast((each) => ruleFits(each, target));
+            if (rule) return { file: source.file, rule };
+          }
+          return null;
+        }
+
+        // git comes from the top and does not look into an ignored folder. So the first one that is ignored decides
+        // for everything in it, and no "!" further down can change that.
+        function check(path, isFolder) {
+          for (const folder of foldersOf(path)) {
+            if (!known.has(folder)) known.set(folder, lastFit(folder, true));
+            const found = known.get(folder);
+            if (found && !found.rule.negative) return { ...found, ignored: true, folder };
+          }
+          const found = lastFit(path, isFolder);
+          return { ...found, ignored: Boolean(found) && !found.rule.negative, folder: "" };
+        }
+
+        // A "!" line for something in an ignored folder. It does nothing, and that surprises people.
+        function lostRule(path, isFolder, folder) {
+          const inside = foldersOf(path).filter((each) => each.length > folder.length);
+          const found = [lastFit(path, isFolder), ...inside.reverse().map((each) => lastFit(each, true))];
+          return found.find((each) => each?.rule.negative);
+        }
+
+        // The lines that fit none of the paths, and none of the folders these are in.
+        function unusedRules(entries) {
+          const all = new Map(entries.flatMap(({ path }) => foldersOf(path).map((folder) => [folder, true])));
+          for (const { path, isFolder } of entries) all.set(path, isFolder);
+          const paths = [...all].map(([path, isFolder]) => [prepare(path), isFolder]);
+          return sources.flatMap((source) => {
+            const targets = paths.map(([path, isFolder]) => seenFrom(source, path, isFolder)).filter(Boolean);
+            return source.rules.filter((rule) => !targets.some((target) => ruleFits(rule, target))).map((rule) => ({ file: source.file, rule }));
+          });
+        }
+
+        return { check, lastFit, lostRule, unusedRules };
+      }
+
+      /* ---------- Reading paths ---------- */
+
+      // "./docs//api/" and "docs/api" are the same.
+      function partsOf(path) {
+        return path.split("/").filter((part) => part && part !== ".");
+      }
+
+      // git puts a name with special characters in quotes and writes them as bytes: "caf\303\251.txt"
+      function readQuoted(text) {
+        const letters = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+        const bytes = [];
+        for (const [, octal, escaped, plain] of text.matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/gsu)) {
+          if (octal) bytes.push(parseInt(octal, 8));
+          else if (letters[escaped]) bytes.push(letters[escaped]);
+          else for (const byte of encoder.encode(escaped ?? plain)) bytes.push(byte);
+        }
+        return new TextDecoder().decode(new Uint8Array(bytes));
+      }
+
+      // The other way round, for a name that would not survive as a plain line.
+      function asLine(path) {
+        const escapes = { "\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r" };
+        if (path === path.trim() && !/^(\?\?|!!) |[\\"\n\r]/.test(path)) return path;
+        return `"${path.replace(/[\\"\n\r]/g, (char) => escapes[char])}"`;
+      }
+
+      // One path per line. `outside` are the lines that cannot be a path in the repository, and `inGit` counts what
+      // is inside .git, which is not a part of it either.
+      function readPaths(text) {
+        const found = new Map();
+        const outside = [];
+        let inGit = 0;
+        text.split("\n").forEach((line, i) => {
+          // git status --short has ?? or !! in front of the paths that are not tracked.
+          const plain = line.trim().replace(/^(\?\?|!!) /, "");
+          const quoted = /^"(.*)"$/s.exec(plain);
+          const path = quoted ? readQuoted(quoted[1]) : plain.replaceAll("\\", "/"); // Windows has \ between folders
+          const parts = partsOf(path);
+          const name = parts.join("/");
+          if (/^(\/|[a-z]:\/)/i.test(path) || parts.includes("..")) outside.push(i + 1);
+          else if (parts.includes(".git")) inGit++;
+          else if (name) found.set(name, path.endsWith("/") || Boolean(found.get(name)));
+        });
+        // Something that other paths go through is a folder, with or without the slash.
+        for (const path of found.keys()) {
+          for (const folder of foldersOf(path)) if (found.has(folder)) found.set(folder, true);
+        }
+        return { entries: Array.from(found, ([path, isFolder]) => ({ path, isFolder })), outside, inGit };
+      }
+
+      /* ---------- The page ---------- */
+
+      const ROWS = 500; // how many paths are shown at once, because an opened folder can have many thousands
+      const LONG = 5000; // Chrome needs seconds to show many more lines than this in a text area, and again for every letter
+      const byId = (id) => document.getElementById(id);
+      const textField = byId("text");
+      const folderField = byId("folder");
+      const pathsField = byId("paths");
+      const folderFiles = byId("folder-files");
+      const copyButton = byId("copy");
+
+      let files = [{ folder: "", text: "" }]; // the first one is in the root folder
+      let selected = files[0];
+      let longList = ""; // the paths of a big folder, which stay out of the text area
+      let offered = []; // the .gitignore files in the folder that was opened
+      let results = [];
+      let checker = null;
+      let limit = ROWS;
+      let isExample = false;
+
+      // Names and patterns only get into the page this way, never as HTML.
+      function element(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function count(number, word) {
+        return `${number.toLocaleString("en")} ${word}${number === 1 ? "" : "s"}`;
+      }
+
+      // "Line 4", "Lines 4, 7 and 12", or the first eight and how many more there are.
+      function lineList(numbers) {
+        if (numbers.length === 1) return `Line ${numbers[0]}`;
+        if (numbers.length > 9) return `Lines ${numbers.slice(0, 8).join(", ")} and ${numbers.length - 8} more`;
+        return `Lines ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)}`;
+      }
+
+      function nameOf(file) {
+        return file === files[0] ? ".gitignore" : `${file.folder || "unnamed"}/.gitignore`;
+      }
+
+      function render() {
+        const ignoreCase = byId("ignore-case").checked;
+        const { entries, outside, inGit } = readPaths(longList || pathsField.value);
+        checker = makeChecker(
+          files.filter((file) => !folderProblem(file)),
+          ignoreCase
+        );
+        results = entries.map((entry) => ({ ...entry, ...checker.check(entry.path, entry.isFolder) }));
+        const unused = entries.length ? checker.unusedRules(entries) : [];
+        showFiles(unused);
+        showLines(readRules(selected.text, ignoreCase), unused);
+        showPathNotes(outside, inGit);
+        showResults();
+      }
+
+      function setPaths(paths) {
+        const text = paths.join("\n");
+        longList = paths.length > LONG ? text : "";
+        pathsField.value = longList ? "" : text;
+      }
+
+      /* The .gitignore files */
+
+      // git reads one file per folder.
+      function folderProblem(file) {
+        if (file === files[0]) return "";
+        if (!file.folder) return "Which folder is this file in?";
+        return files.find((other) => other.folder === file.folder) === file ? "" : "This folder has a .gitignore already.";
+      }
+
+      function showFiles(unused) {
+        const buttons = files.map((file) => {
+          const button = element("button", nameOf(file));
+          button.type = "button";
+          button.setAttribute("aria-current", String(file === selected));
+          if (unused.some((each) => each.file === file)) {
+            const mark = element("span", "?", "marked");
+            mark.append(element("span", " some lines match nothing", "unseen"));
+            button.append(mark);
+          }
+          button.addEventListener("click", () => select(file));
+          return button;
+        });
+        const hadFocus = byId("files").contains(document.activeElement);
+        byId("files").replaceChildren(...buttons);
+        // The buttons are new after every render, so give the focus back.
+        if (hadFocus) buttons[files.indexOf(selected)].focus();
+
+        byId("folder-row").hidden = selected === files[0];
+        byId("text-label").textContent = `Text of ${nameOf(selected)}`;
+        const plain = byId("ignore-case").checked ? toLower : (path) => path;
+        const inside = plain(selected.folder + "/");
+        const isEmpty = results.length && !results.some(({ path }) => plain(path).startsWith(inside));
+        byId("folder-problem").textContent = selected === files[0] ? "" : folderProblem(selected) || (isEmpty ? "No path in the list is in this folder." : "");
+      }
+
+      function select(file) {
+        selected = file;
+        textField.value = file.text;
+        folderField.value = file.folder;
+        textField.scrollTop = 0;
+        render();
+      }
+
+      // Mistakes that are easy to make. Each of them could be a real name, so they only count for a line that
+      // matches nothing.
+      const MISTAKES = [
+        [/\s#/, "a comment needs its own line"],
+        [/^!?\s/, "it starts with a space"],
+        [/\w\\[\w*]/, "folders need a / between them, not a \\"]
+      ];
+
+      // The numbers next to the text, and below it what is wrong with a line.
+      function showLines(rules, unused) {
+        const idle = unused.filter(({ file, rule }) => file === selected && !rule.problem).map(({ rule }) => rule);
+        const idleLines = idle.map((rule) => rule.line);
+        const broken = rules.filter((rule) => rule.problem);
+        const marked = new Set([...idleLines, ...broken.map((rule) => rule.line)]);
+        const numbers = document.createDocumentFragment();
+        selected.text.split("\n").forEach((_, i) => numbers.append(element("span", i + 1, marked.has(i + 1) ? "marked" : "")));
+        byId("numbers").replaceChildren(numbers);
+        scrollNumbers();
+
+        const notes = broken.map((rule) => `Line ${rule.line} can never match: ${rule.problem}.`);
+        for (const { line, pattern } of idle) {
+          const mistake = MISTAKES.find(([sign]) => sign.test(pattern));
+          if (mistake) notes.push(`Line ${line} matches nothing, maybe because ${mistake[1]}.`);
+        }
+        if (notes.length > 6) notes.splice(5, Infinity, `${notes.length - 5} more lines have a problem.`);
+        if (idle.length) notes.unshift(`${lineList(idleLines)} ${idle.length === 1 ? "matches" : "match"} nothing in the list.`);
+        byId("line-notes").replaceChildren(...notes.map((note) => element("li", note)));
+      }
+
+      function scrollNumbers() {
+        byId("numbers").scrollTop = textField.scrollTop;
+      }
+
+      /* The paths and the result */
+
+      function showPathNotes(outside, inGit) {
+        const notes = [];
+        if (longList) notes.push(element("li", `The ${count(results.length, "path")} of the folder are too much text for this field, but all of them are in the result. Type or paste something to replace them.`));
+        if (outside.length) notes.push(element("li", `${lineList(outside)} ${outside.length === 1 ? "is" : "are"} left out. Paths start in the root folder of the repository, without / or C:\\ in front and without "..".`));
+        if (inGit) notes.push(element("li", `${count(inGit, "path")} inside .git ${inGit === 1 ? "is" : "are"} left out, git never adds those.`));
+        byId("path-notes").replaceChildren(...notes);
+      }
+
+      function showResults() {
+        const ignored = results.filter((result) => result.ignored);
+        const lists = { all: results, ignored, kept: results.filter((result) => !result.ignored) };
+        for (const [name, list] of Object.entries(lists)) byId(`count-${name}`).textContent = list.length.toLocaleString("en");
+
+        const list = lists[document.querySelector("[name=show]:checked").value];
+        byId("rows").replaceChildren(...list.slice(0, limit).map(resultRow));
+        byId("view").hidden = !list.length;
+        const left = list.length - limit;
+        byId("more").hidden = left <= 0;
+        byId("more").textContent = `Show ${Math.min(left, ROWS)} more, ${count(left, "path")} left`;
+
+        byId("summary").textContent = results.length ? `git ignores ${ignored.length.toLocaleString("en")} of ${count(results.length, "path")}.` : "";
+        byId("empty").textContent = list.length ? "" : emptyText();
+        byId("empty").hidden = Boolean(list.length);
+        copyButton.disabled = !ignored.length;
+      }
+
+      function emptyText() {
+        if (results.length) return "No path in the list is like that.";
+        if (files.some(({ text }) => text.trim())) return "Add some paths to test these lines, or open a folder.";
+        return "Paste a .gitignore and some paths, or open a folder. The result shows up here as you type.";
+      }
+
+      function resultRow({ path, isFolder, ignored, file, rule, folder }) {
+        const row = element("tr", "", ignored ? "ignored" : "kept");
+        const name = element("td", "", "path");
+        // An ignored folder stands out, because it is the reason for everything in it.
+        if (folder) name.append(element("mark", folder + "/"));
+        name.append((folder ? path.slice(folder.length + 1) : path) + (isFolder ? "/" : ""));
+
+        const reason = element("td");
+        if (rule) reason.append(...lineOf(file, rule));
+        else reason.append(element("span", "no line matches", "place"));
+        if (folder) {
+          reason.append(element("span", " ignores the whole folder", "why"));
+          const lost = checker.lostRule(path, isFolder, folder);
+          if (lost) reason.append(remark(lost, " has no effect, git does not look into an ignored folder."));
+        } else if (!rule && !isFolder) {
+          const other = checker.lastFit(path, true);
+          if (other) reason.append(remark(other, " is only for folders. If this is one, put a / at the end."));
+        }
+        row.append(name, element("td", ignored ? "ignored" : "not ignored", "verdict"), reason);
+        return row;
+      }
+
+      function lineOf(file, rule) {
+        return [element("span", `${nameOf(file)}:${rule.line}`, "place"), " ", element("code", rule.pattern, "pattern")];
+      }
+
+      function remark({ file, rule }, text) {
+        const note = element("p", "", "why");
+        note.append(...lineOf(file, rule), text);
+        return note;
+      }
+
+      /* Opening a folder */
+
+      function showOffer(text) {
+        byId("offer").textContent = text;
+        byId("load").hidden = !offered.length;
+      }
+
+      function openFolder() {
+        // The path starts with the name of the opened folder. A browser that only opens single files has no path.
+        const found = Array.from(folderFiles.files, (file) => ({ file, path: file.webkitRelativePath.replace(/^[^/]*\//, "") || file.name })).filter(({ path }) => !partsOf(path).includes(".git"));
+        folderFiles.value = ""; // so that the same folder can be opened again
+        const hasPaths = longList || pathsField.value.trim();
+        if (found.length && hasPaths && !isExample && !window.confirm("Replace the list of paths with this folder?")) return;
+        offered = found.filter(({ path }) => /(^|\/)\.gitignore$/.test(path)).map(({ file, path }) => ({ file, folder: path.slice(0, -"/.gitignore".length) }));
+        if (!found.length) return showOffer("There are no files in this folder.");
+        if (isExample) files = [{ folder: "", text: "" }]; // its patterns have nothing to do with the folder
+        setPaths(found.map(({ path }) => asLine(path)).sort());
+        showOffer(offered.length ? `This folder has ${count(offered.length, ".gitignore file")}.` : "");
+        isExample = false;
+        limit = ROWS;
+        select(files.includes(selected) ? selected : files[0]);
+      }
+
+      // Only what git would read: a .gitignore inside an ignored folder does nothing.
+      async function loadOffered() {
+        if (files.some(({ text }) => text) && !window.confirm("Replace your .gitignore text with the files from the folder?")) return;
+        const list = offered;
+        offered = [];
+        showOffer(""); // so that nobody can press the button twice
+        const loaded = [];
+        const damaged = [];
+        let skipped = 0;
+        // In this order a folder comes before the ones in it.
+        for (const { file, folder } of list.sort((a, b) => (a.folder < b.folder ? -1 : 1))) {
+          const above = loaded.filter((each) => !each.folder || folder.startsWith(each.folder + "/"));
+          if (folder && makeChecker(above, byId("ignore-case").checked).check(folder, true).ignored) {
+            skipped++;
+            continue;
+          }
+          // PowerShell can save a file as UTF-16. git finds nothing in it, and "fatal" makes it an error here.
+          try {
+            loaded.push({ folder, text: new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()) });
+          } catch {
+            damaged.push(file.webkitRelativePath);
+          }
+        }
+        files = [loaded.find(({ folder }) => !folder) ?? { folder: "", text: "" }, ...loaded.filter(({ folder }) => folder)];
+        let text = `${count(loaded.length, ".gitignore file")} loaded.`;
+        if (skipped) text += ` ${count(skipped, "file")} in ignored folders left out, git does not read those.`;
+        if (damaged.length) text += ` Not readable as UTF-8 text: ${damaged.join(", ")}.`;
+        showOffer(text);
+        select(files[0]);
+        byId("files").firstElementChild.focus(); // the button that was pressed is gone
+      }
+
+      /* Buttons and typing */
+
+      async function copyIgnored() {
+        const ignored = results.filter((result) => result.ignored);
+        const text = ignored.map(({ path, isFolder }) => asLine(isFolder ? path + "/" : path)).join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          // Some browsers do not offer the clipboard to a page that was opened from disk.
+          const field = element("textarea", text);
+          document.body.append(field);
+          field.select();
+          document.execCommand("copy");
+          field.remove();
+          copyButton.focus();
+        }
+        copyButton.textContent = "Copied";
+        setTimeout(() => (copyButton.textContent = "Copy ignored paths"), 1500);
+      }
+
+      function replaceAll(newFiles, paths, question) {
+        const hasText = longList || pathsField.value || files.length > 1 || files[0].text;
+        if (hasText && !isExample && !window.confirm(question)) return false;
+        files = newFiles;
+        offered = [];
+        showOffer("");
+        setPaths(paths);
+        document.querySelector("[name=show]").checked = true;
+        byId("ignore-case").checked = false;
+        limit = ROWS;
+        select(files[0]);
+        return true;
+      }
+
+      let timer = 0;
+      function renderSoon() {
+        isExample = false;
+        limit = ROWS;
+        clearTimeout(timer);
+        timer = setTimeout(render, 120);
+      }
+
+      textField.addEventListener("input", () => {
+        selected.text = textField.value;
+        renderSoon();
+      });
+      textField.addEventListener("scroll", scrollNumbers);
+      folderField.addEventListener("input", () => {
+        selected.folder = partsOf(folderField.value.trim().replaceAll("\\", "/")).join("/");
+        renderSoon();
+      });
+      pathsField.addEventListener("input", () => {
+        longList = "";
+        renderSoon();
+      });
+
+      byId("add").addEventListener("click", () => {
+        files.push({ folder: "", text: "" });
+        isExample = false;
+        select(files.at(-1));
+        folderField.focus();
+      });
+      byId("remove").addEventListener("click", () => {
+        if (selected.text && !isExample && !window.confirm(`Remove ${nameOf(selected)}?`)) return;
+        files = files.filter((file) => file !== selected);
+        isExample = false;
+        select(files[0]);
+        byId("files").firstElementChild.focus();
+      });
+
+      byId("open").addEventListener("click", () => folderFiles.click());
+      byId("open").hidden = !("webkitdirectory" in folderFiles); // some phones cannot open a folder
+      folderFiles.addEventListener("change", openFolder);
+      byId("load").addEventListener("click", loadOffered);
+
+      byId("ignore-case").addEventListener("change", render);
+      for (const choice of document.querySelectorAll("[name=show]")) {
+        choice.addEventListener("change", () => {
+          limit = ROWS;
+          showResults();
+        });
+      }
+      byId("more").addEventListener("click", () => {
+        limit += ROWS;
+        showResults();
+      });
+      copyButton.addEventListener("click", copyIgnored);
+      byId("clear").addEventListener("click", () => {
+        if (replaceAll([{ folder: "", text: "" }], [], "Clear the .gitignore text and the paths?")) textField.focus();
+      });
+      byId("example").addEventListener("click", () => {
+        const example = EXAMPLE_FILES.map((file) => ({ ...file }));
+        if (replaceAll(example, EXAMPLE_PATHS, "Replace your .gitignore text and paths with the example?")) isExample = true;
+      });
+
+      /* The release log shows the trap: logs/ ignores the whole folder, so the line below it cannot bring one file back. */
+
+      const EXAMPLE_FILES = [
+        {
+          folder: "",
+          text: `node_modules/
+/dist
+*.py[co]
+
+# Keep the log of the release
+logs/
+!logs/release.log
+
+.env*
+!.env.example
+`
+        },
+        {
+          folder: "docs",
+          text: `# Built from the .md files
+*.html
+!index.html
+`
+        }
+      ];
+
+      const EXAMPLE_PATHS = [".env", ".env.example", "dist/app.js", "docs/api.html", "docs/index.html", "logs/release.log", "node_modules/react/index.js", "packages/web/dist/app.js", "src/app.js"];
+
+      select(files[0]);
+    </script>
+  </body>
+</html>
