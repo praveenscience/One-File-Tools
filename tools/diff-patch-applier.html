@@ -1,0 +1,1381 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Diff Patch Applier - One File Tools</title>
+    <meta name="description" content="Paste a file and a unified diff, see the file with the patch applied. Works with git diff, diff -u and GitHub .patch files. Nothing leaves the page." />
+    <style>
+      /* ========================================
+         Cloth, ink and thread
+         ======================================== */
+      :root {
+        color-scheme: light dark;
+        --cloth: #f3f1ea;
+        --sheet: #fffefa;
+        --ink: #1f2a37;
+        --quiet: #56616e;
+        --seam: #c8c3b4;
+        --thread: #a84d14;
+        --denim: #25517c;
+        --add: #17603a;
+        --add-wash: #e2f1e5;
+        --add-mark: #b4e0c1;
+        --del: #97291f;
+        --del-wash: #fbe8e3;
+        --del-mark: #f5c3b8;
+        --warn: #765000;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --cloth: #151b23;
+          --sheet: #1d242e;
+          --ink: #e9e7e0;
+          --quiet: #a6b0bb;
+          --seam: #3d4753;
+          --thread: #f2a56b;
+          --denim: #93c3ef;
+          --add: #92dfad;
+          --add-wash: #1b3226;
+          --add-mark: #2f5e43;
+          --del: #f6ab9e;
+          --del-wash: #392423;
+          --del-mark: #6e3832;
+          --warn: #e8c277;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 1.25rem 2rem;
+        background: var(--cloth);
+        color: var(--ink);
+        font:
+          0.95rem/1.5 system-ui,
+          sans-serif;
+      }
+
+      h1,
+      h2,
+      p,
+      ol {
+        margin: 0;
+      }
+
+      a {
+        color: var(--denim);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--denim);
+        outline-offset: 2px;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      /* ========================================
+         Header and controls
+         ======================================== */
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem 0 0.85rem;
+        border-bottom: 2px dashed var(--thread);
+      }
+
+      header svg {
+        width: 2.6rem;
+        height: 2.6rem;
+        color: var(--thread);
+      }
+
+      header > div {
+        flex: 1 1 16rem;
+      }
+
+      header p,
+      .hint {
+        color: var(--quiet);
+      }
+
+      h1 {
+        font-size: 1.4rem;
+        line-height: 1.25;
+      }
+
+      h2 {
+        font-size: 1.05rem;
+      }
+
+      button {
+        padding: 0.35rem 0.8rem;
+        border: 1px solid var(--seam);
+        border-radius: 6px;
+        background: var(--sheet);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover:enabled {
+        border-color: var(--denim);
+        color: var(--denim);
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem 0.75rem;
+      }
+
+      .bar label,
+      h2 {
+        font-weight: 650;
+      }
+
+      /* ========================================
+         Patch and files
+         ======================================== */
+      .inputs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
+        margin: 1rem 0;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+
+      textarea {
+        flex: 1;
+        width: 100%;
+        min-height: 9.5rem;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--seam);
+        border-radius: 6px;
+        background: var(--sheet);
+        color: inherit;
+        font: 0.8rem/1.5 var(--mono);
+        white-space: pre;
+        resize: vertical;
+      }
+
+      textarea::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+
+      textarea:read-only {
+        background: transparent;
+      }
+
+      .hint {
+        font-size: 0.85rem;
+      }
+
+      #path {
+        margin-right: auto;
+        font: 0.85rem var(--mono);
+        overflow-wrap: anywhere;
+      }
+
+      #files {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+
+      #files button {
+        padding: 0.2rem 0.6rem;
+        text-align: left;
+        font: 0.8rem/1.5 var(--mono);
+        overflow-wrap: anywhere;
+      }
+
+      #files [aria-current="true"] {
+        border-color: var(--denim);
+        box-shadow: inset 0 -2px var(--denim);
+      }
+
+      #files span {
+        color: var(--quiet);
+        font-family: system-ui, sans-serif;
+      }
+
+      .dragging .inputs {
+        outline: 2px dashed var(--denim);
+        outline-offset: 6px;
+      }
+
+      /* ========================================
+         Result
+         ======================================== */
+      .result {
+        overflow: hidden;
+        border: 1px solid var(--seam);
+        border-radius: 8px;
+        background: var(--sheet);
+      }
+
+      .result > .bar {
+        padding: 0.65rem 0.9rem;
+      }
+
+      #summary {
+        flex: 1 1 14rem;
+      }
+
+      .result > .bar label {
+        font-weight: 400;
+      }
+
+      #empty {
+        padding: 1.6rem 0.9rem;
+        border-top: 1px solid var(--seam);
+        color: var(--quiet);
+        text-align: center;
+      }
+
+      #hunks {
+        display: grid;
+        gap: 0.3rem;
+        padding: 0.6rem 0.9rem;
+        border-top: 1px solid var(--seam);
+        list-style: none;
+        font-size: 0.9rem;
+      }
+
+      .applied strong {
+        color: var(--add);
+      }
+
+      .moved strong,
+      .already strong {
+        color: var(--warn);
+      }
+
+      .failed strong {
+        color: var(--del);
+      }
+
+      #hunks code {
+        display: block;
+        margin-top: 0.2rem;
+        padding-left: 0.7rem;
+        border-left: 3px solid var(--seam);
+        font: 0.8rem/1.5 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        border-top: 1px solid var(--seam);
+        table-layout: fixed;
+        font: 0.8rem/1.5 var(--mono);
+      }
+
+      th {
+        padding: 0.35rem 0.75rem;
+        border-bottom: 1px solid var(--seam);
+        color: var(--quiet);
+        text-align: left;
+        font:
+          0.85rem system-ui,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+
+      td {
+        padding: 0 0.6rem;
+        vertical-align: top;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .narrow {
+        width: 3.4rem;
+      }
+
+      .number {
+        color: var(--quiet);
+        text-align: right;
+        user-select: none;
+      }
+
+      .after.number,
+      th + th {
+        border-left: 1px solid var(--seam);
+      }
+
+      /* The sign says the same as the colour. */
+      .code {
+        position: relative;
+        padding-left: 1.4rem;
+      }
+
+      .code::before {
+        position: absolute;
+        left: 0.4rem;
+      }
+
+      .removed {
+        background: var(--del-wash);
+      }
+
+      .removed.code::before {
+        content: "-";
+        color: var(--del);
+      }
+
+      .added {
+        background: var(--add-wash);
+      }
+
+      .added.code::before {
+        content: "+";
+        color: var(--add);
+      }
+
+      del,
+      ins {
+        text-decoration: none;
+      }
+
+      mark {
+        border-radius: 2px;
+        color: inherit;
+      }
+
+      .removed mark {
+        background: var(--del-mark);
+      }
+
+      .added mark {
+        background: var(--add-mark);
+      }
+
+      .note {
+        margin-left: 0.6rem;
+        color: var(--quiet);
+        font-family: system-ui, sans-serif;
+        font-style: italic;
+      }
+
+      .gap td {
+        padding: 0.2rem 0.75rem;
+        background: var(--cloth);
+        color: var(--quiet);
+        text-align: center;
+        font-family: system-ui, sans-serif;
+      }
+
+      footer {
+        margin-top: 1rem;
+        color: var(--quiet);
+        font-size: 0.85rem;
+      }
+
+      /* ========================================
+         Phones: one column, removed lines above added ones
+         ======================================== */
+      @media (max-width: 760px) {
+        .inputs {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        table,
+        tbody {
+          display: block;
+        }
+
+        colgroup,
+        thead,
+        .same .before,
+        .nothing {
+          display: none;
+        }
+
+        tr {
+          display: grid;
+          grid-template-columns: 3rem minmax(0, 1fr);
+        }
+
+        .gap {
+          display: block;
+        }
+
+        .gap td {
+          display: block;
+        }
+
+        .number {
+          padding: 0 0.3rem;
+        }
+
+        .after.number {
+          border-left: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="6" fill="currentColor" fill-opacity="0.14" stroke="none" />
+        <rect x="6" y="6" width="20" height="20" rx="3" stroke-dasharray="3.6 2.4" />
+        <path d="M16 11.5v9M11.5 16h9" stroke-linecap="round" />
+      </svg>
+      <div>
+        <h1>Diff Patch Applier</h1>
+        <p>Paste a file and a unified diff, see the file with the patch applied.</p>
+      </div>
+      <button type="button" id="example">Load example</button>
+      <button type="button" id="clear">Clear</button>
+    </header>
+
+    <main>
+      <section class="inputs" aria-label="Patch and files">
+        <div class="field">
+          <div class="bar">
+            <label for="patch">Patch</label>
+            <button type="button" id="open-patch">Open patch</button>
+          </div>
+          <textarea id="patch" aria-describedby="patch-hint" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a patch here, or drop the file anywhere on the page."></textarea>
+          <p class="hint" id="patch-hint">From git diff, diff -u or a GitHub .patch link. One patch can change several files.</p>
+        </div>
+        <div class="field">
+          <div class="bar">
+            <label for="original">Your file</label>
+            <span id="path"></span>
+            <button type="button" id="open-original">Open files</button>
+          </div>
+          <nav id="files" aria-label="Files in the patch" hidden></nav>
+          <textarea id="original" aria-describedby="original-hint" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+          <p class="hint" id="original-hint">Everything stays in this tab. Open the file instead of pasting it to keep CRLF line endings.</p>
+        </div>
+      </section>
+
+      <section class="result" aria-labelledby="result-title">
+        <div class="bar">
+          <h2 id="result-title">Result</h2>
+          <p id="summary" role="status"></p>
+          <label><input type="checkbox" id="reverse" autocomplete="off" /> Reverse the patch</label>
+          <label><input type="checkbox" id="whole" autocomplete="off" /> Show the whole file</label>
+          <button type="button" id="copy" disabled>Copy</button>
+          <button type="button" id="download" disabled>Download</button>
+        </div>
+        <ol id="hunks" hidden></ol>
+        <table id="view" hidden>
+          <colgroup>
+            <col class="narrow" />
+            <col />
+            <col class="narrow" />
+            <col />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="colgroup" colspan="2">Before</th>
+              <th scope="colgroup" colspan="2">After</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty"></p>
+      </section>
+
+      <input type="file" id="patch-file" accept=".patch,.diff,.txt" hidden />
+      <input type="file" id="original-files" multiple hidden />
+    </main>
+
+    <footer>
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Reading a patch ---------- */
+
+      const NO_FILE = "/dev/null"; // what git writes when a file does not exist on one side
+      const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+      const GIT_HEADER = /^(index|old mode|new mode|new file mode|deleted file mode|similarity index|dissimilarity index|rename from|rename to|copy from|copy to|GIT binary patch) ?(.*)$/;
+      const BINARY = "This is a binary file, and its patch cannot be applied here.";
+      const COMBINED = "This is the combined diff of a merge. Make a normal one with git diff between two commits.";
+
+      // Every line keeps the way it ended: "\n", "\r\n", or "" for a last line without a newline.
+      function splitLines(text) {
+        const lines = [];
+        let start = 0;
+        while (start < text.length) {
+          const end = text.indexOf("\n", start);
+          if (end < 0) {
+            lines.push({ text: text.slice(start), eol: "" });
+            break;
+          }
+          const crlf = end > start && text[end - 1] === "\r";
+          lines.push({ text: text.slice(start, crlf ? end - 1 : end), eol: crlf ? "\r\n" : "\n" });
+          start = end + 1;
+        }
+        return lines;
+      }
+
+      function joinLines(lines) {
+        return lines.map((line) => line.text + line.eol).join("");
+      }
+
+      // git puts a name with special characters in quotes and writes them as bytes: "caf\303\251.txt"
+      function readPath(raw) {
+        const quoted = /^"((?:[^"\\]|\\.)*)"/.exec(raw);
+        // A tab separates the name from the date of diff -u.
+        if (!quoted) return raw.split("\t")[0];
+        const letters = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+        const bytes = [];
+        for (const [, octal, escaped, plain] of quoted[1].matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/gu)) {
+          if (octal) bytes.push(parseInt(octal, 8));
+          else if (escaped) bytes.push(letters[escaped] ?? escaped.charCodeAt(0));
+          else bytes.push(...new TextEncoder().encode(plain));
+        }
+        return new TextDecoder().decode(new Uint8Array(bytes));
+      }
+
+      // git writes a/ and b/ in front of the names, or i/, w/, c/ and o/ if it is set up that way.
+      // The same letter on both sides is a real folder.
+      function withoutPrefixes(oldPath, newPath) {
+        const real = [oldPath, newPath].filter((path) => path !== NO_FILE);
+        const prefixed = real.every((path) => /^[abciow]\//.test(path)) && (real.length < 2 || real[0][0] !== real[1][0]);
+        return [oldPath, newPath].map((path) => (prefixed && path !== NO_FILE ? path.slice(2) : path));
+      }
+
+      // "diff --git a/x b/x" does not say where the first name ends. Both are the same length, unless the
+      // file was renamed, and then the "rename" lines below give the names again.
+      function namesFromGitLine(names) {
+        const quoted = /^("(?:[^"\\]|\\.)*") (.+)$/.exec(names);
+        if (quoted) return withoutPrefixes(readPath(quoted[1]), readPath(quoted[2]));
+        const middle = (names.length - 1) / 2;
+        return withoutPrefixes(names.slice(0, middle), names.slice(middle + 1));
+      }
+
+      function readGitHeader(change, key, value) {
+        if (key === "old mode") change.oldMode = value;
+        if (key === "new mode") change.newMode = value;
+        if (key === "new file mode") change.oldPath = NO_FILE;
+        if (key === "deleted file mode") change.newPath = NO_FILE;
+        if (key === "rename from" || key === "copy from") change.oldPath = readPath(value);
+        if (key === "copy from") change.isCopy = true;
+        if (key === "rename to" || key === "copy to") change.newPath = readPath(value);
+        if (key === "GIT binary patch") change.problem = BINARY;
+      }
+
+      // The numbers in the hunk header say how many lines belong to it. Going by the first character alone
+      // would mistake a removed line that starts with "-- " for the name of the next file.
+      function readHunk(lines, start, converted) {
+        const [, oldStart, oldCount = 1, newStart, newCount = 1] = HUNK.exec(lines[start].text);
+        const hunk = { oldStart: Number(oldStart), newStart: Number(newStart), lines: [], problem: "" };
+        let oldLeft = Number(oldCount);
+        let newLeft = Number(newCount);
+        let at = start + 1;
+        while (oldLeft > 0 || newLeft > 0 || lines[at]?.text[0] === "\\") {
+          const line = lines[at];
+          // Some mail programs remove the space that stands for an empty line.
+          const sign = line && (line.text[0] ?? " ");
+          if (sign === "\\" && hunk.lines.length) {
+            hunk.lines[hunk.lines.length - 1].lastWithoutNewline = true;
+          } else {
+            const inOld = sign === " " || sign === "-";
+            const inNew = sign === " " || sign === "+";
+            if ((!inOld && !inNew) || (inOld && !oldLeft) || (inNew && !newLeft)) {
+              hunk.problem = line ? `line ${at + 1} of the patch does not belong to it` : "the patch ends in the middle of it";
+              break;
+            }
+            hunk.lines.push(readHunkLine(line, sign, converted));
+            if (inOld) oldLeft--;
+            if (inNew) newLeft--;
+          }
+          at++;
+        }
+        return { hunk, end: at };
+      }
+
+      function readHunkLine(line, sign, converted) {
+        const text = line.text.slice(1);
+        if (!converted) return { sign, text, cr: line.eol === "\r\n", lastWithoutNewline: false };
+        // The whole patch was saved with CRLF, so only a second CR can be from the file.
+        const cr = text.endsWith("\r");
+        return { sign, text: cr ? text.slice(0, -1) : text, cr, lastWithoutNewline: false };
+      }
+
+      // Returns one change per file and commit. Everything it does not know is skipped, like the mail header
+      // and the signature of a .patch file.
+      function parsePatch(text) {
+        const lines = splitLines(text);
+        const converted = lines.find((line) => /^(\+\+\+ |@@ )/.test(line.text))?.eol === "\r\n";
+        const changes = [];
+        let change = null;
+        let inHeader = false; // between "diff --git" and the names of the file
+
+        function begin([oldPath, newPath], header) {
+          change = { oldPath, newPath, isCopy: false, oldMode: "", newMode: "", problem: "", hunks: [] };
+          changes.push(change);
+          inHeader = header;
+        }
+
+        for (let at = 0; at < lines.length; at++) {
+          const line = lines[at].text;
+          const next = lines[at + 1]?.text ?? "";
+          const header = GIT_HEADER.exec(line);
+          const binary = /^Binary files (.+) and (.+) differ$/.exec(line);
+          const combined = /^diff --(?:cc|combined) (.+)$/.exec(line);
+          if (line.startsWith("diff --git ")) {
+            begin(namesFromGitLine(line.slice("diff --git ".length)), true);
+          } else if (combined) {
+            begin([readPath(combined[1]), readPath(combined[1])], true);
+            change.problem = COMBINED;
+          } else if (inHeader && header) {
+            readGitHeader(change, header[1], header[2]);
+          } else if (binary) {
+            if (!inHeader) begin(withoutPrefixes(readPath(binary[1]), readPath(binary[2])), false);
+            change.problem = BINARY;
+            inHeader = false;
+          } else if (line.startsWith("--- ") && next.startsWith("+++ ")) {
+            const names = withoutPrefixes(readPath(line.slice(4)), readPath(next.slice(4)));
+            // Plain diff -u starts a file with these two lines. git has announced it before.
+            if (inHeader) [change.oldPath, change.newPath] = names;
+            else begin(names, false);
+            inHeader = false;
+            at++;
+          } else if (HUNK.test(line)) {
+            if (!change) begin(["", ""], false);
+            const { hunk, end } = readHunk(lines, at, converted);
+            change.hunks.push(hunk);
+            inHeader = false;
+            at = end - 1;
+          } else {
+            inHeader = false;
+          }
+        }
+        // A pasted patch has lost every CR. If there is one left, the patch knows how each line ends.
+        const hunks = changes.flatMap((each) => each.hunks);
+        const knowsEndings = hunks.some((hunk) => hunk.lines.some((each) => each.cr));
+        for (const hunk of hunks) hunk.knowsEndings = knowsEndings;
+        return changes;
+      }
+
+      function reverseChange(change) {
+        const opposite = { " ": " ", "-": "+", "+": "-" };
+        return {
+          ...change,
+          oldPath: change.newPath,
+          newPath: change.oldPath,
+          oldMode: change.newMode,
+          newMode: change.oldMode,
+          hunks: change.hunks.map((hunk) => ({
+            ...hunk,
+            oldStart: hunk.newStart,
+            newStart: hunk.oldStart,
+            lines: hunk.lines.map((line) => ({ ...line, sign: opposite[line.sign] }))
+          }))
+        };
+      }
+
+      // A .patch file with several commits can change the same file more than once. Those changes belong
+      // together: each one starts from the result of the one before.
+      function groupByFile(changes) {
+        const files = [];
+        const goesOnWith = (last, change) => {
+          if (change.oldPath !== NO_FILE) return last.newPath === change.oldPath && !change.isCopy;
+          return last.newPath === NO_FILE && last.oldPath === change.newPath; // deleted and written again
+        };
+        for (const change of changes) {
+          const known = files.find((file) => goesOnWith(file.changes.at(-1), change));
+          if (known) known.changes.push(change);
+          else files.push({ changes: [change] });
+        }
+        for (const file of files) {
+          const { oldPath } = file.changes[0];
+          const { newPath } = file.changes.at(-1);
+          file.id = newPath === NO_FILE ? oldPath : newPath; // the same when the patch is reversed
+          file.names = [oldPath, newPath].map(fileName);
+        }
+        return files;
+      }
+
+      function fileName(path) {
+        return path.split(/[\\/]/).pop();
+      }
+
+      /* ---------- Applying it ---------- */
+
+      function fitsAt(lines, wanted, at) {
+        return wanted.every((line, i) => lines[at + i].text === line.text);
+      }
+
+      function findPlaces(lines, wanted, from) {
+        const places = [];
+        for (let at = from; at <= lines.length - wanted.length; at++) {
+          if (fitsAt(lines, wanted, at)) places.push(at);
+        }
+        return places;
+      }
+
+      function nearest(places, expected) {
+        return places.reduce((best, at) => (Math.abs(at - expected) <= Math.abs(best - expected) ? at : best));
+      }
+
+      // Finds out where a hunk goes. `from` is the first line that no earlier hunk has used, and `moved` is
+      // how far the last hunk was from the place its header names. The next one has probably moved as well.
+      function locate(lines, hunk, from, moved) {
+        const before = hunk.lines.filter((line) => line.sign !== "+");
+        const after = hunk.lines.filter((line) => line.sign !== "-");
+        if (hunk.problem) return { state: "failed", reason: `The patch is damaged: ${hunk.problem}.` };
+
+        if (!before.length) {
+          // Only new lines and nothing to compare, so the line number has to be right.
+          const at = hunk.oldStart + moved;
+          if (at >= from && at <= lines.length) return { state: "applied", at, size: 0, moved, others: 0 };
+          return { state: "failed", reason: `It adds lines after line ${at}, but the file has ${count(lines.length, "line")}.` };
+        }
+
+        const expected = hunk.oldStart - 1 + moved;
+        const places = findPlaces(lines, before, from);
+        if (places.length) {
+          const at = nearest(places, expected);
+          return { state: "applied", at, size: before.length, moved: at - (hunk.oldStart - 1), others: places.length - 1 };
+        }
+        if (showsItsChange(hunk)) {
+          const done = findPlaces(lines, after, from);
+          if (done.length) {
+            const at = nearest(done, expected);
+            const next = at + after.length; // where the file goes on after the change
+            return { state: "already", at, size: after.length, moved: next - (hunk.oldStart - 1 + before.length) };
+          }
+        }
+        return { state: "failed", ...firstDifference(lines, before, from, expected) };
+      }
+
+      // Can the lines after the change prove that it was made? Lines that were only removed leave nothing
+      // behind, except when the lines above and below them now follow each other.
+      function showsItsChange({ lines }) {
+        return lines.some((line) => line.sign === "+") || (lines[0].sign === " " && lines.at(-1).sign === " ");
+      }
+
+      // For a hunk that fits nowhere: go to the place where most of its lines are, and show the first one
+      // that is different. Empty lines and brackets are everywhere, so they do not count.
+      function firstDifference(lines, wanted, from, expected) {
+        let best = null;
+        for (let at = from; at < lines.length; at++) {
+          const same = wanted.map((line, i) => lines[at + i]?.text === line.text);
+          const score = same.filter((fits, i) => fits && /\w/.test(wanted[i].text)).length;
+          const first = same.indexOf(false);
+          const distance = Math.abs(at - expected);
+          if (!best || score > best.score || (score === best.score && (first > best.first || (first === best.first && distance < best.distance)))) {
+            best = { at, score, first, distance };
+          }
+        }
+        if (!best?.score) return { reason: "None of its lines are in the file. Is it the right one?" };
+        const line = best.at + best.first;
+        return { reason: `Line ${line + 1} is different.`, wanted: wanted[best.first].text, found: lines[line]?.text ?? null };
+      }
+
+      function endingNear(lines, at) {
+        return (lines[at] ?? lines[at - 1])?.eol || lines.find((line) => line.eol)?.eol || "\n";
+      }
+
+      // The lines that a hunk leaves in place of the old ones. Kept lines are the ones of the file itself.
+      function rewrite(lines, hunk, at) {
+        const before = hunk.lines.filter((line) => line.sign !== "+");
+        // If the patch does not know, or if it is wrong about the old lines, new lines end like the ones around them.
+        const trusted = hunk.knowsEndings && before.every((line, i) => line.cr === (lines[at + i].eol === "\r\n"));
+        const result = [];
+        for (const line of hunk.lines) {
+          if (line.sign === "+") {
+            const eol = trusted ? (line.cr ? "\r\n" : "\n") : endingNear(lines, at);
+            result.push({ text: line.text, eol: line.lastWithoutNewline ? "" : eol, from: 0 });
+          } else {
+            if (line.sign === " ") result.push(lines[at]);
+            at++;
+          }
+        }
+        // At the end of the file the patch decides if the last line has a newline.
+        const last = hunk.lines.findLast((line) => line.sign !== "-");
+        if (at === lines.length && last?.sign === " ") {
+          const kept = result.pop();
+          result.push({ ...kept, eol: last.lastWithoutNewline ? "" : kept.eol || endingNear(lines, at) });
+        }
+        return result;
+      }
+
+      function applyHunks(lines, hunks) {
+        const result = [];
+        const reports = [];
+        let used = 0;
+        let moved = 0;
+        for (const hunk of hunks) {
+          const report = locate(lines, hunk, used, moved);
+          reports.push(report);
+          if (report.state === "failed") continue;
+          const end = report.at + report.size;
+          const changed = report.state === "applied" ? rewrite(lines, hunk, report.at) : lines.slice(report.at, end);
+          for (const line of lines.slice(used, report.at)) result.push(line);
+          for (const line of changed) result.push(line);
+          used = end;
+          moved = report.moved;
+        }
+        for (const line of lines.slice(used)) result.push(line);
+        // Only the last line can be without a newline.
+        const ending = endingNear(lines, lines.length);
+        return { lines: result.map((line, i) => (line.eol || i === result.length - 1 ? line : { ...line, eol: ending })), reports };
+      }
+
+      // `from` is the number a line had in the original file, or 0 for a new one.
+      function applyChanges(changes, text) {
+        const before = splitLines(text).map((line, i) => ({ ...line, from: i + 1 }));
+        let after = before;
+        const reports = [];
+        for (const change of changes) {
+          const step = applyHunks(after, change.hunks);
+          after = step.lines;
+          reports.push(...step.reports);
+        }
+        return { before, after, reports };
+      }
+
+      function count(number, word) {
+        return `${number} ${word}${number === 1 ? "" : "s"}`;
+      }
+
+      // Puts the lines before and after next to each other. Removed lines stand beside the added ones.
+      function pairLines(before, after) {
+        const rows = [];
+        let b = 0;
+        let a = 0;
+        while (b < before.length || a < after.length) {
+          const addedFrom = a;
+          while (a < after.length && !after[a].from) a++;
+          const removedFrom = b;
+          b = a < after.length ? after[a].from - 1 : before.length;
+          const size = Math.max(a - addedFrom, b - removedFrom);
+          for (let i = 0; i < size; i++) {
+            rows.push({
+              before: removedFrom + i < b ? before[removedFrom + i] : null,
+              after: addedFrom + i < a ? after[addedFrom + i] : null,
+              beforeNumber: removedFrom + i + 1,
+              afterNumber: addedFrom + i + 1,
+              changed: true
+            });
+          }
+          if (a < after.length) {
+            rows.push({ before: before[b], after: after[a], beforeNumber: b + 1, afterNumber: a + 1, changed: false });
+            a++;
+            b++;
+          }
+        }
+        return rows;
+      }
+
+      // Everything the page shows about one file. `original` is undefined as long as the file is missing.
+      function resultFor(file, original, reverse) {
+        const changes = reverse ? file.changes.map(reverseChange).reverse() : file.changes;
+        const { oldPath, oldMode } = changes[0];
+        const { newPath, newMode } = changes.at(-1);
+        const creates = oldPath === NO_FILE;
+        const deletes = newPath === NO_FILE;
+        const hunks = changes.flatMap((change) => change.hunks);
+        const readsOldLines = !hunks.length || hunks.some((hunk) => hunk.lines.some((line) => line.sign !== "+"));
+        const result = {
+          creates,
+          path: creates ? newPath : oldPath,
+          name: fileName(deletes ? oldPath : newPath),
+          hunks: hunks.length,
+          problem: changes.find((change) => change.problem)?.problem ?? "",
+          needsFile: original === undefined && !creates && readsOldLines,
+          notes: []
+        };
+        if (creates) result.notes.push("The patch creates this file.");
+        if (deletes) result.notes.push("The patch deletes this file.");
+        if (!creates && !deletes && oldPath !== newPath) result.notes.push(`The new name is ${newPath}.`);
+        if (oldMode && newMode) result.notes.push(`The file mode changes from ${oldMode} to ${newMode}, which a download cannot carry.`);
+        if (!result.problem && !result.needsFile) Object.assign(result, applyChanges(changes, creates ? "" : (original ?? "")));
+        return result;
+      }
+
+      function countStates(reports) {
+        const number = (state) => reports.filter((report) => report.state === state).length;
+        return { total: reports.length, applied: number("applied"), already: number("already") };
+      }
+
+      function summaryOf(result) {
+        if (!result.reports?.length) return result.notes.join(" ");
+        const { total, applied, already } = countStates(result.reports);
+        let text = `${applied} of ${total} hunks applied.`;
+        if (applied === total) text = total === 1 ? "The hunk is applied." : `All ${total} hunks are applied.`;
+        else if (already === total) text = "The file has these changes already. Reverse the patch to take them out.";
+        else if (already) text += ` ${already} of them ${already === 1 ? "is" : "are"} already in the file.`;
+        return [text, ...result.notes].join(" ");
+      }
+
+      function describe(report) {
+        if (report.state === "failed") return report.reason;
+        if (report.state === "already") return `at line ${report.at + 1}.`;
+        let text = report.size ? `at line ${report.at + 1}` : `after line ${report.at}`;
+        if (report.moved) text += `, ${count(Math.abs(report.moved), "line")} further ${report.moved > 0 ? "down" : "up"} than the patch says`;
+        if (report.moved && report.others) text += `. It also fits at ${count(report.others, "other place")}, this one is the nearest`;
+        return text + ".";
+      }
+
+      /* ---------- The page ---------- */
+
+      const CONTEXT = 3; // unchanged lines to show around a change
+      const byId = (id) => document.getElementById(id);
+      const patchField = byId("patch");
+      const originalField = byId("original");
+      const copyButton = byId("copy");
+      const downloadButton = byId("download");
+
+      // A text area turns every CRLF into LF. The exact text of an opened file is kept here.
+      let patchText = "";
+      const originals = new Map(); // { text, name } by the id of the file in the patch
+      let files = [];
+      let selected = "";
+      let notice = "";
+      let output = null;
+      let isExample = false;
+
+      // Text from the patch and the files only gets into the page this way, never as HTML.
+      function element(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      // Setting the same text again would move the cursor while somebody types.
+      function setField(field, text) {
+        const shown = text.replace(/\r\n?/g, "\n");
+        if (field.value !== shown) field.value = shown;
+      }
+
+      /* Opening and matching files */
+
+      // A PowerShell window saves the output of git diff as UTF-16. Other encodings would come out damaged.
+      async function readText(file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
+        const text = new TextDecoder(utf16 ? "utf-16le" : "utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+        return { text, utf16 };
+      }
+
+      function isPatch(name, text) {
+        return /\.(patch|diff)$/i.test(name) || (/^(diff |--- |From [0-9a-f]{40} )/m.test(text) && /^@@ -\d/m.test(text));
+      }
+
+      async function openFiles(list, asPatch) {
+        const refused = [];
+        const unknown = [];
+        for (const file of list) {
+          try {
+            const { text, utf16 } = await readText(file);
+            const patch = asPatch ?? isPatch(file.name, text);
+            if (utf16 && !patch) throw new Error("The result could not be saved as UTF-16 again.");
+            if (patch) usePatch(text.replace(/^\uFEFF/, ""));
+            else if (!useOriginal(file.name, text, list.length === 1)) unknown.push(file.name);
+          } catch {
+            refused.push(file.name);
+          }
+        }
+        isExample = false;
+        notice = "";
+        if (refused.length) notice += `Not a UTF-8 text file: ${refused.join(", ")}. `;
+        if (unknown.length) notice += `Not in this patch: ${unknown.join(", ")}. `;
+        render();
+      }
+
+      function usePatch(text) {
+        patchText = text;
+        setField(patchField, text);
+        files = groupByFile(parsePatch(text));
+        matchOriginals();
+        if (!files.some((file) => file.id === selected)) selected = files[0]?.id ?? "";
+      }
+
+      // The files of the patch that cannot be shown before their text is there.
+      function waitingFiles() {
+        return files.filter((file) => resultFor(file, originals.get(file.id)?.text, byId("reverse").checked).needsFile);
+      }
+
+      // Two files of a patch can have the same name in different folders, so the selected one goes first.
+      function useOriginal(name, text, only) {
+        const sameName = (file) => file.names.includes(fileName(name));
+        const current = files.find((file) => file.id === selected);
+        const waiting = waitingFiles().filter(sameName);
+        const file = waiting.find((each) => each === current) ?? waiting[0] ?? files.find(sameName) ?? (only ? current : undefined);
+        originals.set(file ? file.id : name, { text, name });
+        if (file) selected = file.id;
+        return Boolean(file) || !files.length;
+      }
+
+      // Files can be opened before the patch is there, and a path can change while the patch is edited.
+      function matchOriginals() {
+        for (const [id, original] of [...originals]) {
+          if (files.some((file) => file.id === id)) continue;
+          const waiting = waitingFiles();
+          const named = waiting.find((file) => original.name && file.names.includes(fileName(original.name)));
+          const file = named ?? (files.length === 1 || !original.name ? waiting[0] : undefined);
+          if (!file) continue;
+          originals.delete(id);
+          originals.set(file.id, original);
+        }
+      }
+
+      /* Showing the result */
+
+      function render() {
+        const results = new Map(files.map((file) => [file.id, resultFor(file, originals.get(file.id)?.text, byId("reverse").checked)]));
+        const result = results.get(selected);
+        showFiles(results);
+        showOriginal(result);
+        showHunks(result);
+        const rows = showRows(result);
+
+        output = result?.after?.length ? { text: joinLines(result.after), name: result.name || originals.get(selected)?.name || "patched.txt" } : null;
+        copyButton.disabled = !output;
+        downloadButton.disabled = !output;
+        downloadButton.textContent = output ? `Download ${output.name}` : "Download";
+        byId("summary").textContent = notice + (result ? summaryOf(result) : "");
+        byId("empty").textContent = rows ? "" : emptyText(result);
+        byId("empty").hidden = Boolean(rows);
+      }
+
+      function emptyText(result) {
+        if (!patchText.trim()) return "Paste a patch and the file it belongs to. The result shows up here as you type.";
+        if (!result) return "This does not look like a unified diff. Its hunks start with a line like @@ -1,4 +1,5 @@.";
+        if (result.problem) return result.problem;
+        if (result.needsFile) return `Paste or open ${result.path || "the file"} to apply ${result.hunks === 1 ? "the hunk" : `the ${count(result.hunks, "hunk")}`}.`;
+        if (!result.after.length) return "The file is empty.";
+        return "The text of the file does not change.";
+      }
+
+      function showFiles(results) {
+        const buttons = files.map((file) => {
+          const result = results.get(file.id);
+          const button = element("button", result.path + " ");
+          button.type = "button";
+          button.setAttribute("aria-current", String(file.id === selected));
+          button.append(element("span", shortState(result)));
+          button.addEventListener("click", () => {
+            selected = file.id;
+            render();
+            // The buttons are new after every render, so give the focus back.
+            byId("files").querySelector("[aria-current=true]").focus();
+          });
+          return button;
+        });
+        byId("files").replaceChildren(...buttons);
+        byId("files").hidden = files.length < 2;
+      }
+
+      function shortState(result) {
+        if (result.problem) return "not possible";
+        if (result.needsFile) return "needs the file";
+        if (!result.reports.length) return "no text changes";
+        const { total, applied, already } = countStates(result.reports);
+        return already === total ? "already applied" : `${applied} of ${total}`;
+      }
+
+      function showOriginal(result) {
+        originalField.readOnly = Boolean(result?.creates);
+        originalField.placeholder = result?.creates ? "The patch creates this file, so there is nothing to paste." : `Paste ${result?.path || "your file"} here, or drop it anywhere on the page.`;
+        setField(originalField, originals.get(selected)?.text ?? "");
+        byId("path").textContent = files.length === 1 ? result.path : ""; // several files have buttons below
+      }
+
+      function showHunks(result) {
+        const reports = result?.reports ?? [];
+        const items = reports.map((report, i) => {
+          const failed = report.state === "failed";
+          const item = element("li", "", report.state === "applied" && report.moved ? "moved" : report.state);
+          const verb = { applied: "applied", already: "is already there,", failed: "does not fit." }[report.state];
+          item.append(element("strong", `Hunk ${i + 1} ${verb}`), " ", describe(report));
+          if (failed && "wanted" in report) {
+            item.append(element("code", `patch: ${report.wanted}`), element("code", report.found === null ? "(the file ends before it)" : `file:  ${report.found}`));
+          }
+          return item;
+        });
+        byId("hunks").replaceChildren(...items);
+        byId("hunks").hidden = !items.length;
+      }
+
+      // Returns how many rows there are to see.
+      function showRows(result) {
+        const rows = result?.after ? pairLines(result.before, result.after) : [];
+        const whole = byId("whole").checked;
+        const visible = new Set();
+        rows.forEach((row, i) => {
+          if (!row.changed && !whole) return;
+          for (let near = i - CONTEXT; near <= i + CONTEXT; near++) visible.add(near);
+        });
+        const shown = [];
+        let skipped = 0;
+        rows.forEach((row, i) => {
+          if (!visible.has(i)) {
+            skipped++;
+            return;
+          }
+          if (skipped) shown.push(gapRow(skipped));
+          skipped = 0;
+          shown.push(lineRow(row));
+        });
+        if (shown.length && skipped) shown.push(gapRow(skipped));
+        byId("rows").replaceChildren(...shown);
+        byId("view").hidden = !shown.length;
+        return shown.length;
+      }
+
+      function gapRow(lines) {
+        const row = element("tr", "", "gap");
+        const cell = element("td", `${count(lines, "unchanged line")}`);
+        cell.colSpan = 4;
+        row.append(cell);
+        return row;
+      }
+
+      function lineRow({ before, after, beforeNumber, afterNumber, changed }) {
+        const row = element("tr", "", changed ? "" : "same");
+        const range = changed && before && after ? changedPart(before.text, after.text) : null;
+        row.append(...cells(before, after, beforeNumber, "before", changed ? "removed" : "", range));
+        row.append(...cells(after, before, afterNumber, "after", changed ? "added" : "", range));
+        return row;
+      }
+
+      function cells(line, other, number, side, kind, range) {
+        if (!line) return [element("td", "", `number ${side} nothing`), element("td", "", `code ${side} nothing`)];
+        const code = element("td", "", `code ${side} ${kind}`);
+        const text = element({ removed: "del", added: "ins" }[kind] ?? "span");
+        if (range) {
+          const end = line.text.length - range.end;
+          text.append(line.text.slice(0, range.start), element("mark", line.text.slice(range.start, end)), line.text.slice(end));
+        } else {
+          text.textContent = line.text;
+        }
+        code.append(text);
+        const note = endingNote(line, other);
+        if (note) code.append(element("span", note, "note"));
+        return [element("td", number, `number ${side} ${kind}`), code];
+      }
+
+      // A change that only touches the end of a line would be invisible.
+      function endingNote(line, other) {
+        if (!line.eol) return "no newline at the end";
+        if (!other || line.text !== other.text || !other.eol || line.eol === other.eol) return "";
+        return line.eol === "\r\n" ? "CRLF" : "LF";
+      }
+
+      // The two versions of a line are the same up to `start` and in the last `end` characters. Marking
+      // what is between helps, unless most of the line is different.
+      function changedPart(before, after) {
+        const shorter = Math.min(before.length, after.length);
+        let start = 0;
+        while (start < shorter && before[start] === after[start]) start++;
+        let end = 0;
+        while (end < shorter - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+        // Do not cut an emoji in half.
+        if (start && /[\uD800-\uDBFF]/.test(before[start - 1])) start--;
+        if (end && /[\uDC00-\uDFFF]/.test(before[before.length - end])) end--;
+        return start + end > Math.max(before.length, after.length) / 3 ? { start, end } : null;
+      }
+
+      /* Buttons, typing and dropping */
+
+      async function copyResult() {
+        try {
+          await navigator.clipboard.writeText(output.text);
+        } catch {
+          // Some browsers do not offer the clipboard to a page that was opened from disk.
+          const field = element("textarea", output.text);
+          document.body.append(field);
+          field.select();
+          document.execCommand("copy");
+          field.remove();
+          copyButton.focus();
+        }
+        copyButton.textContent = "Copied";
+        setTimeout(() => (copyButton.textContent = "Copy"), 1500);
+      }
+
+      function downloadResult() {
+        const link = element("a");
+        link.href = URL.createObjectURL(new Blob([output.text], { type: "text/plain" }));
+        link.download = output.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+
+      function replaceAll(patch, original, question) {
+        const hasText = patchText || [...originals.values()].some(({ text }) => text);
+        if (hasText && !isExample && !window.confirm(question)) return false;
+        originals.clear();
+        if (original) originals.set("", original); // finds its place by the name
+        selected = "";
+        notice = "";
+        byId("reverse").checked = false;
+        usePatch(patch);
+        render();
+        return true;
+      }
+
+      let timer = 0;
+      function renderSoon() {
+        isExample = false;
+        notice = "";
+        clearTimeout(timer);
+        timer = setTimeout(render, 120);
+      }
+
+      patchField.addEventListener("input", () => {
+        usePatch(patchField.value);
+        renderSoon();
+      });
+
+      originalField.addEventListener("input", () => {
+        const known = originals.get(selected);
+        // Keep the CRLF of an opened file when its text is edited here.
+        const crlf = known?.text.includes("\r\n") && !/(^|[^\r])\n/.test(known.text);
+        const text = crlf ? originalField.value.replace(/\n/g, "\r\n") : originalField.value;
+        if (text) originals.set(selected, { text, name: known?.name ?? "" });
+        else originals.delete(selected);
+        renderSoon();
+      });
+
+      for (const [button, input, asPatch] of [
+        ["open-patch", "patch-file", true],
+        ["open-original", "original-files", false]
+      ]) {
+        byId(button).addEventListener("click", () => byId(input).click());
+        byId(input).addEventListener("change", async () => {
+          await openFiles([...byId(input).files], asPatch);
+          byId(input).value = ""; // so that the same file can be opened again
+        });
+      }
+
+      byId("reverse").addEventListener("change", render);
+      byId("whole").addEventListener("change", render);
+      copyButton.addEventListener("click", copyResult);
+      downloadButton.addEventListener("click", downloadResult);
+      byId("clear").addEventListener("click", () => {
+        if (replaceAll("", null, "Clear the patch and the files?")) patchField.focus();
+      });
+      byId("example").addEventListener("click", () => {
+        if (replaceAll(EXAMPLE_PATCH, { text: EXAMPLE_FILE, name: "cart.js" }, "Replace your patch and files with the example?")) isExample = true;
+      });
+
+      let dragDepth = 0; // every element under the pointer sends its own enter and leave
+      const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
+      const showDrag = (depth) => document.body.classList.toggle("dragging", (dragDepth = Math.max(0, depth)) > 0);
+      window.addEventListener("dragenter", (event) => hasFiles(event) && showDrag(dragDepth + 1));
+      window.addEventListener("dragleave", (event) => hasFiles(event) && showDrag(dragDepth - 1));
+      window.addEventListener("dragover", (event) => hasFiles(event) && event.preventDefault());
+      window.addEventListener("drop", (event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        showDrag(0);
+        openFiles([...event.dataTransfer.files]);
+      });
+
+      /* The patch was made before somebody added the first line of the file and changed total(). */
+
+      const EXAMPLE_PATCH = `diff --git a/src/cart.js b/src/cart.js
+index 1755f7e..1c4e842 100644
+--- a/src/cart.js
++++ b/src/cart.js
+@@ -6,7 +6,7 @@ const FREE_SHIPPING_FROM = 5000;
+ function subtotal(items) {
+   let sum = 0;
+   for (const item of items) {
+-    sum += item.price;
++    sum += item.price * item.quantity;
+   }
+   return sum;
+ }
+@@ -22,7 +22,7 @@ function shipping(sum) {
+ 
+ function total(items, code) {
+   const sum = subtotal(items);
+-  return Math.round((sum - discount(sum, code)) * (1 + TAX)) + shipping(sum);
++  return Math.round((sum - discount(sum, code) + shipping(sum)) * (1 + TAX));
+ }
+ 
+ module.exports = { subtotal, discount, shipping, total };
+diff --git a/test/cart.test.js b/test/cart.test.js
+new file mode 100644
+index 0000000..a4afd48
+--- /dev/null
++++ b/test/cart.test.js
+@@ -0,0 +1,7 @@
++const assert = require("node:assert");
++const test = require("node:test");
++const { subtotal } = require("../src/cart.js");
++
++test("two notebooks cost twice as much", () => {
++  assert.equal(subtotal([{ price: 250, quantity: 2 }]), 500);
++});
+`;
+
+      const EXAMPLE_FILE = `"use strict";
+
+// Prices are in cents.
+const TAX = 0.2;
+const SHIPPING = 490;
+const FREE_SHIPPING_FROM = 5000;
+
+function subtotal(items) {
+  let sum = 0;
+  for (const item of items) {
+    sum += item.price;
+  }
+  return sum;
+}
+
+function discount(sum, code) {
+  if (code !== "WINTER10") return 0;
+  return Math.round(sum / 10);
+}
+
+function shipping(sum) {
+  return sum > FREE_SHIPPING_FROM ? 0 : SHIPPING;
+}
+
+function total(items, code) {
+  const sum = subtotal(items);
+  const due = sum - discount(sum, code) + shipping(sum);
+  return Math.round(due * (1 + TAX));
+}
+
+module.exports = { subtotal, discount, shipping, total };
+`;
+
+      render();
+    </script>
+  </body>
+</html>
