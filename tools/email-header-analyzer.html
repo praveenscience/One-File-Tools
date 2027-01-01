@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Email Header Analyzer - One File Tools</title>
+    <meta name="description" content="Paste the headers of a mail and see which way it took, where it waited, and if it is from who it says. The mail never leaves the page." />
+    <style>
+      /* Thin blue air mail paper, with the stripes of the envelope */
+      :root {
+        color-scheme: light dark;
+        --paper: #e4ecf1;
+        --sheet: #fafcfd;
+        --ink: #1b2b3d;
+        --quiet: #4d6073;
+        --line: #b3c4d1;
+        --blue: #1d4f8f;
+        --red: #a92a2f;
+        --good: #1b6447;
+        --unsure: #7d4f00;
+        --stripe-red: #c8454a;
+        --stripe-blue: #35669f;
+        --head: Optima, Candara, "Noto Sans", sans-serif;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #121b25;
+          --sheet: #1a2532;
+          --ink: #e2eaf1;
+          --quiet: #a2b4c4;
+          --line: #3b4d5f;
+          --blue: #96c0f2;
+          --red: #ff9d98;
+          --good: #85d4ab;
+          --unsure: #eac073;
+          --stripe-red: #a13c42;
+          --stripe-blue: #3a639a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 1.25rem 2rem;
+        background: var(--paper);
+        color: var(--ink);
+        font: 0.94rem/1.5 system-ui;
+        font-variant-numeric: tabular-nums;
+        accent-color: var(--blue);
+        overflow-wrap: anywhere;
+      }
+      :where(ol, ul) {
+        list-style: none;
+      }
+      svg {
+        display: block;
+      }
+      :where(h1, h2, label[for="text"]) {
+        font: 600 1.25rem/1.2 var(--head);
+      }
+      h1 {
+        font-size: 1.75rem;
+      }
+      a {
+        color: var(--blue);
+      }
+      :focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      :where(header p, .hint, .there, dt, summary, footer) {
+        color: var(--quiet);
+      }
+      :where(.hint, .there, footer, #all) {
+        font-size: 0.86rem;
+      }
+
+      /* Header, buttons and fields */
+      :where(header, .bar) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.9rem;
+      }
+      header {
+        padding: 0.9rem 0 0.75rem;
+      }
+      :where(header > div, .bar > :first-child) {
+        flex: 1 1 14rem;
+      }
+      button {
+        padding: 0.3rem 0.85rem;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: var(--sheet);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--blue);
+        color: var(--blue);
+      }
+      :where(textarea, pre, code) {
+        display: block;
+        width: 100%;
+        margin-top: 0.4rem;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: var(--sheet);
+        color: inherit;
+        font: 0.77rem/1.55 var(--mono);
+        white-space: pre-wrap;
+      }
+      textarea {
+        height: calc(100vh - 15rem);
+        min-height: 12rem;
+        resize: vertical;
+      }
+      textarea::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+      .dragging textarea {
+        outline: 2px dashed var(--blue);
+        outline-offset: 3px;
+      }
+
+      /* The headers on the left, what they say on the right */
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+        align-items: start;
+        gap: 1.75rem;
+        padding: 1.1rem 0 1.5rem;
+      }
+      :where(.input, #help, #result) {
+        display: grid;
+        gap: 0.5rem;
+      }
+      .input {
+        position: sticky;
+        top: 1.1rem;
+      }
+      #result {
+        gap: 1.4rem;
+      }
+      section > h2 {
+        margin-bottom: 0.4rem;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 0.2rem 1rem;
+      }
+
+      /* Who it is from, and the results of the server */
+      .good {
+        --state: var(--good);
+      }
+      .bad {
+        --state: var(--red);
+      }
+      #letter {
+        padding: 0.85rem 1.1rem 0.95rem;
+        border: 1px solid var(--line);
+        border-left: 5px solid var(--state, var(--unsure));
+        background: var(--sheet);
+      }
+      #letter h2 {
+        color: var(--state, var(--unsure));
+        font-size: 1.4rem;
+      }
+      #letter dl {
+        margin-top: 0.6rem;
+      }
+      #checks li {
+        display: grid;
+        grid-template-columns: 3.6rem 5.4rem minmax(0, 1fr);
+        gap: 0 0.6rem;
+        margin-bottom: 0.45rem;
+      }
+      #checks strong + strong {
+        color: var(--state, var(--unsure));
+      }
+
+      /* The way: a postmark for each server, on the line that the mail has taken */
+      #steps {
+        margin: 0.7rem 0 0.4rem;
+      }
+      #steps li {
+        position: relative;
+        display: grid;
+        grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1.15fr);
+        gap: 0 1rem;
+        padding: 0 0 0.6rem 1.6rem;
+      }
+      #steps li::before {
+        content: "";
+        position: absolute;
+        left: 0.1rem;
+        top: 0.25rem;
+        width: 0.85rem;
+        height: 0.85rem;
+        border: 2px solid var(--blue);
+        border-radius: 50%;
+        background: var(--sheet);
+      }
+      #steps li:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        left: calc(0.525rem - 1px);
+        top: 1.1rem;
+        bottom: -0.25rem;
+        border-left: 2px solid var(--line);
+      }
+      .wait {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 8rem;
+        gap: 0.75rem;
+      }
+      .wait > :only-child {
+        grid-column: 1 / -1;
+      }
+      .bar-line {
+        display: block;
+        min-width: 3px;
+        height: 0.6rem;
+        margin-top: 0.4rem;
+        background: var(--blue);
+      }
+      .longest .bar-line {
+        background: var(--red);
+      }
+      :is(.longest .wait, .wrong) {
+        color: var(--red);
+      }
+      #steps details {
+        grid-column: 2 / -1;
+      }
+      summary {
+        cursor: pointer;
+      }
+      #odd li {
+        margin-bottom: 0.45rem;
+        padding-left: 0.8rem;
+        border-left: 3px solid var(--line);
+      }
+      #odd .serious {
+        border-color: var(--red);
+      }
+      #report {
+        max-height: 17rem;
+        overflow: auto;
+      }
+
+      /* Phones and narrow windows */
+      @media (max-width: 820px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1.2rem;
+        }
+        .input {
+          position: static;
+        }
+        textarea {
+          height: 11rem;
+        }
+        :is(#steps li, #all) {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        #steps details {
+          grid-column: 1;
+        }
+        #steps .there {
+          display: none;
+        }
+        #checks li {
+          grid-template-columns: max-content minmax(0, 1fr);
+        }
+        #checks span {
+          grid-column: 1 / -1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg width="70" height="44" viewBox="0 0 64 40" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="20" cy="20" r="17" />
+        <circle cx="20" cy="20" r="12.5" stroke-width="1" />
+        <path d="M24.5 20a4.5 4.5 0 1 1-1.3-3.2M24.5 16v5.2c0 3.4 4.3 2.8 4.3-1.2a8.8 8.8 0 1 0-3.6 7.1" stroke-width="1.6" />
+        <path d="M39 10q3-3 6 0t6 0 6 0 6 0M41 16.7q3-3 6 0t6 0 6 0M41 23.3q3-3 6 0t6 0 6 0M39 30q3-3 6 0t6 0 6 0 6 0" />
+      </svg>
+      <div>
+        <h1>Email Header Analyzer</h1>
+        <p>See which way a mail took, where it waited, and if it is from who it says.</p>
+      </div>
+      <button type="button" id="example">Load example</button>
+      <button type="button" id="clear">Clear</button>
+    </header>
+    <svg width="100%" height="8" aria-hidden="true">
+      <pattern id="stripes" width="56" height="8" patternUnits="userSpaceOnUse">
+        <path d="M5 0h14l-5 8H0z" fill="var(--stripe-red)" />
+        <path d="M33 0h14l-5 8H28z" fill="var(--stripe-blue)" />
+      </pattern>
+      <rect width="100%" height="8" fill="url(#stripes)" />
+    </svg>
+
+    <main>
+      <section class="input" aria-label="Your mail">
+        <div class="bar">
+          <label for="text">Headers of the mail</label>
+          <button type="button" id="open">Open a file</button>
+        </div>
+        <textarea id="text" aria-describedby="status hint" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the headers here, or drop a saved mail anywhere on the page."></textarea>
+        <p class="hint" id="status" role="status"></p>
+        <p class="hint" id="hint">Everything stays in this page. It asks no server and opens no address from the mail.</p>
+        <input type="file" id="file" accept=".eml,.txt,message/rfc822,text/plain" hidden />
+      </section>
+
+      <section id="help" aria-labelledby="help-title">
+        <h2 id="help-title">Where are the headers?</h2>
+        <p>Mail programs hide them. Open the mail, then:</p>
+        <dl>
+          <dt>Gmail</dt>
+          <dd>The three dots next to Reply, Show original, Copy to clipboard</dd>
+          <dt>Outlook</dt>
+          <dd>The three dots at the top, View, View message details</dd>
+          <dt>Classic Outlook</dt>
+          <dd>Open the mail in its own window. File, Properties, Internet headers</dd>
+          <dt>Yahoo Mail</dt>
+          <dd>The three dots, View raw message</dd>
+          <dt>Thunderbird</dt>
+          <dd>View, Message Source</dd>
+          <dt>Apple Mail</dt>
+          <dd>View, Message, Raw Source</dd>
+        </dl>
+        <p>A mail that was saved as an .eml file can be opened here, too. Only its headers are read.</p>
+      </section>
+
+      <div id="result" hidden>
+        <section id="letter" aria-labelledby="verdict">
+          <h2 id="verdict"></h2>
+          <p id="verdict-text"></p>
+          <dl id="facts"></dl>
+        </section>
+
+        <section aria-labelledby="way-title">
+          <h2 id="way-title">The way it took</h2>
+          <p id="way-text"></p>
+          <ol id="steps"></ol>
+          <p class="hint" id="way-hint">Each server adds its line on top of the others, so this list was read from the bottom up. You can rely on the lines of your own mail service, the last ones here. A sender can make up everything before them.</p>
+        </section>
+
+        <section aria-labelledby="odd-title">
+          <h2 id="odd-title">What is odd</h2>
+          <ul id="odd"></ul>
+        </section>
+
+        <section aria-labelledby="checks-title">
+          <h2 id="checks-title">What the receiving server found</h2>
+          <ul id="checks"></ul>
+          <p class="hint">These results were in the headers. This page only shows them and does not check a signature itself. A sender can write such lines, too, so only those of your own mail service count. Which domains belong together comes from a short list of endings like co.uk, not from the full one.</p>
+          <div class="hint" id="more-results"></div>
+        </section>
+
+        <section aria-labelledby="report-title">
+          <div class="bar">
+            <h2 id="report-title">A report to share</h2>
+            <label><input type="checkbox" id="no-ips" autocomplete="off" /> Without IP addresses</label>
+            <button type="button" id="copy">Copy</button>
+          </div>
+          <p class="hint">Your own address is left out. The subject and the names of the servers stay in, so read it before you send it.</p>
+          <pre id="report" role="region" tabindex="0" aria-labelledby="report-title"></pre>
+        </section>
+
+        <details>
+          <summary id="all-title"></summary>
+          <dl id="all"></dl>
+        </details>
+      </div>
+    </main>
+
+    <footer>
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Reading the headers ---------- */
+
+      const LINE_END = /\r\n|\r|\n/;
+      const HEADER_LINE = /^([!-9;-~]+)[ \t]*:(.*)$/s;
+
+      // Headers end at the first empty line, what follows is the mail itself. A copy of the whole page that
+      // Gmail shows has other text above them. Then the part with the first Received line is the right one.
+      function findHeaders(lines) {
+        let start = lines.findIndex((line) => line.trim());
+        if (start < 0) return [0, 0];
+        if (!HEADER_LINE.test(lines[start]) && !lines[start].startsWith("From ")) {
+          const received = lines.findIndex((line) => /^received:/i.test(line));
+          if (received > start) start = lines.lastIndexOf("", received) + 1;
+        }
+        const end = lines.indexOf("", start);
+        return [start, end < 0 ? lines.length : end];
+      }
+
+      // A long header is folded: the lines that belong to it start with a space or a tab.
+      function readHeaders(text) {
+        const lines = text.split(LINE_END);
+        const [start, end] = findHeaders(lines);
+        const headers = [];
+        const loose = []; // numbers of lines that have neither a name nor a space in front
+        for (let at = start; at < end; at++) {
+          const line = lines[at];
+          const isFolded = /^[ \t]/.test(line);
+          const named = isFolded ? null : HEADER_LINE.exec(line);
+          if (named) {
+            headers.push({ name: named[1], key: named[1].toLowerCase(), value: named[2], source: line });
+          } else if (headers.length) {
+            const last = headers.at(-1);
+            // Some programs lose the space when you copy from them, so such a line belongs to the one above, too.
+            last.value += isFolded ? line : ` ${line}`;
+            last.source += `\n${line}`;
+            if (!isFolded) loose.push(at + 1);
+          }
+        }
+        for (const header of headers) header.value = header.value.replace(/^[ \t]+/, "");
+        return { headers, loose, hasText: lines.slice(end).some((line) => line.trim()) };
+      }
+
+      /* ---------- Encoded words: =?utf-8?Q?caf=C3=A9?= ---------- */
+
+      const ENCODED_WORD = /=\?([^?*\s]+)(?:\*[^?\s]*)?\?([bq])\?([^?]*)\?=/gi;
+      const OTHER_NAMES = { cp932: "shift_jis", cp936: "gbk", cp949: "euc-kr" }; // browsers know these by another name
+
+      function wordBytes(encoding, content) {
+        let plain;
+        if (encoding.toLowerCase() === "q") {
+          plain = content.replaceAll("_", " ").replace(/=([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+        } else {
+          const letters = content.replace(/[^a-z0-9+/]/gi, "");
+          plain = atob(letters.length % 4 === 1 ? letters.slice(0, -1) : letters);
+        }
+        return Uint8Array.from(plain, (char) => char.charCodeAt(0));
+      }
+
+      function decodeRun({ charset, words, source }) {
+        const label = OTHER_NAMES[charset] ?? charset;
+        try {
+          return words.map((bytes) => new TextDecoder(label, { fatal: true }).decode(bytes)).join("");
+        } catch (error) {
+          if (error instanceof RangeError) return source; // no browser knows this charset
+          // Some programs cut a letter in two: one half ends a word, the other half starts the next one.
+          return new TextDecoder(label).decode(new Uint8Array(words.flatMap((bytes) => [...bytes])));
+        }
+      }
+
+      function decodeWords(text) {
+        const parts = [];
+        let end = 0;
+        for (const match of text.matchAll(ENCODED_WORD)) {
+          const [source, name, encoding, content] = match;
+          const charset = name.toLowerCase();
+          const between = text.slice(end, match.index);
+          const last = parts.at(-1);
+          // Spaces between two encoded words only separate them and are not part of the text.
+          const isNeighbour = Boolean(last?.words) && !between.trim();
+          if (isNeighbour && last.charset === charset) {
+            last.words.push(wordBytes(encoding, content));
+            last.source += between + source;
+          } else {
+            if (!isNeighbour) parts.push(between);
+            parts.push({ charset, words: [wordBytes(encoding, content)], source });
+          }
+          end = match.index + source.length;
+        }
+        parts.push(text.slice(end));
+        return parts.map((part) => (part.words ? decodeRun(part) : part)).join("");
+      }
+
+      /* ---------- Cutting a value into its parts ---------- */
+
+      // Each of these looks if such a part starts at this place. It returns where the part ends, or 0.
+      const PARTS = [
+        ["space", matching(/[ \t]+/y)],
+        ["comment", enclosedIn("(", ")")],
+        ["quoted", enclosedIn('"', '"')],
+        ["encoded", matching(new RegExp(ENCODED_WORD, "iy"))],
+        ["literal", matching(/\[[^\][\s]*\]/y)] // [192.0.2.1]
+      ];
+
+      function matching(pattern) {
+        return (value, at) => {
+          pattern.lastIndex = at;
+          return pattern.test(value) ? pattern.lastIndex : 0;
+        };
+      }
+
+      // A backslash protects the next character, and comments can have comments in them.
+      function enclosedIn(open, close) {
+        return (value, start) => {
+          if (value[start] !== open) return 0;
+          let depth = 1;
+          for (let at = start + 1; at < value.length; at++) {
+            if (value[at] === "\\") at++;
+            else if (value[at] === close) depth--;
+            else if (value[at] === open) depth++;
+            if (depth === 0) return at + 1;
+          }
+          return value.length;
+        };
+      }
+
+      // A special character is a part of its own. Everything else up to the next boundary is a word.
+      function tokenize(value, specials) {
+        const parts = [...PARTS, ["word", matching(new RegExp(`[${specials}]|[^][^ \\t("[${specials}]*`, "y"))]];
+        const tokens = [];
+        let at = 0;
+        while (at < value.length) {
+          for (const [type, findEnd] of parts) {
+            const end = findEnd(value, at);
+            if (!end) continue;
+            const raw = value.slice(at, end);
+            tokens.push({ type, raw, text: withoutMarks(type, raw) });
+            at = end;
+            break;
+          }
+        }
+        return tokens;
+      }
+
+      function withoutMarks(type, raw) {
+        const closing = { comment: ")", quoted: '"' }[type];
+        if (!closing) return raw;
+        return raw.slice(1, raw.length > 1 && raw.endsWith(closing) ? -1 : undefined).replace(/\\(.)/gs, "$1");
+      }
+
+      function isGap({ type }) {
+        return type === "space" || type === "comment";
+      }
+
+      function splitAt(tokens, special) {
+        const parts = [[]];
+        for (const token of tokens) {
+          if (token.raw === special) parts.push([]);
+          else parts.at(-1).push(token);
+        }
+        return parts;
+      }
+
+      // What stands between spaces and comments. Quotes are gone: reason="wrong key" is one word.
+      function wordsOf(tokens) {
+        const words = [];
+        tokens.forEach((token, i) => {
+          if (isGap(token)) return;
+          if (i && !isGap(tokens[i - 1])) words[words.length - 1] += token.text;
+          else words.push(token.text);
+        });
+        return words;
+      }
+
+      function commentsOf(tokens) {
+        return tokens.filter(({ type }) => type === "comment").map(({ text }) => text);
+      }
+
+      /* ---------- Addresses ---------- */
+
+      function nameFrom(tokens) {
+        const pieces = [""];
+        let gap = "";
+        for (const token of tokens) {
+          if (isGap(token)) {
+            if (gap !== "comment") gap = token.type;
+            continue;
+          }
+          // A comment keeps two encoded words apart, a space does not.
+          if (gap === "comment") pieces.push("");
+          if (gap === "space") pieces[pieces.length - 1] += " ";
+          pieces[pieces.length - 1] += token.type === "quoted" ? token.text : token.raw;
+          gap = "";
+        }
+        return pieces.map(decodeWords).join(" ").trim();
+      }
+
+      function splitAddress(tokens) {
+        let parts = tokens.filter((token) => !isGap(token));
+        // An old way to write it names the servers on the way: <@relay.example:user@example.com>
+        if (parts[0]?.raw === "@") parts = parts.slice(parts.findIndex(({ raw }) => raw === ":") + 1);
+        const at = parts.findLastIndex(({ raw }) => raw === "@");
+        const join = (list) => list.map(({ text }) => text).join("");
+        return at < 0 ? { local: join(parts), domain: "" } : { local: join(parts.slice(0, at)), domain: join(parts.slice(at + 1)) };
+      }
+
+      // Reads a list like: Asha <asha@example.com>, "Verma, Ravi" <ravi@example.com>, Team: a@example.com, b@example.com;
+      function readAddresses(value) {
+        const addresses = [];
+        let group = "";
+        let before = []; // what stands in front of <
+        let inside = null; // what stands between < and >
+        let isOpen = false;
+
+        function finish() {
+          const words = before.filter((token) => !isGap(token));
+          // Without < and > a comment is often the name: root@example.com (Cron Daemon)
+          const isBare = !inside && (words.length === 1 || words.some(({ raw }) => raw === "@"));
+          const comment = isBare ? commentsOf(before).map(decodeWords).join(" ").trim() : "";
+          if (inside || words.length) addresses.push({ name: isBare ? "" : nameFrom(before), comment, group, ...splitAddress(isBare ? before : (inside ?? [])) });
+          before = [];
+          inside = null;
+        }
+
+        for (const token of tokenize(value, "<>,;:@")) {
+          const { raw } = token;
+          if (isOpen) {
+            if (raw === ">") isOpen = false;
+            else inside.push(token);
+          } else if (raw === "<") {
+            if (inside) before = before.concat(inside); // with two addresses the first one becomes a part of the name
+            inside = [];
+            isOpen = true;
+          } else if (raw === "," || raw === ";") {
+            finish();
+            if (raw === ";") group = "";
+          } else if (raw === ":" && !inside) {
+            group = nameFrom(before);
+            before = [];
+          } else {
+            before.push(token);
+          }
+        }
+        finish();
+        return addresses;
+      }
+
+      /* ---------- Dates ---------- */
+
+      const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+      const ZONES = new Map(Object.entries({ ut: 0, utc: 0, gmt: 0, z: 0, ast: -4, adt: -3, est: -5, edt: -4, cst: -6, cdt: -5, mst: -7, mdt: -6, pst: -8, pdt: -7 })); // hours
+      const DATE = /(?<day>\d{1,2})[ \t-]+(?<month>[a-z]{3})[a-z]*[ \t-]+(?<year>\d{2,4})[ \t]+(?<hour>\d{1,2})[:.](?<minute>\d{1,2})(?:[:.](?<second>\d{1,2})(?:\.\d+)?)?[ \t]*(?<zone>[+-]\d\d:?\d\d|[a-z]+)?/i; // Mon, 28 Dec 2026 10:00:02 +0100
+      const UNIX_DATE = /(?<month>[a-z]{3})[ \t]+(?<day>\d{1,2})[ \t]+(?<hour>\d{1,2}):(?<minute>\d{1,2}):(?<second>\d{1,2})[ \t]+(?<year>\d{4})/i; // Mon Dec 28 10:00:02 2026
+
+      // Returns the time in milliseconds and the time zone in minutes, or null if this is not a date.
+      function readDate(value) {
+        const texts = tokenize(value, ";").map(({ type, raw }) => (type === "comment" ? " " : raw));
+        const found = (DATE.exec(texts.join("")) ?? UNIX_DATE.exec(texts.join("")))?.groups;
+        if (!found) return null;
+        const month = MONTHS.indexOf(found.month.toLowerCase());
+        const [day, hour, minute, second] = [found.day, found.hour, found.minute, found.second ?? 0].map(Number);
+        let year = Number(found.year);
+        if (year < 1000) year += year < 50 ? 2000 : 1900; // what RFC 5322 says about short years
+        const zone = readZone(found.zone ?? "");
+        // 31 Feb would silently become 3 Mar.
+        const isReal = month >= 0 && new Date(Date.UTC(year, month, day)).getUTCDate() === day && hour < 24 && minute < 60 && second < 61;
+        if (!isReal || Math.abs(zone) >= 1440) return null;
+        return { time: Date.UTC(year, month, day, hour, minute, second) - (zone ?? 0) * 60000, zone };
+      }
+
+      // Without a known zone the time counts as UTC. So does -0000, which says that the zone is not known.
+      function readZone(text) {
+        const [, sign, hours, minutes] = /^([+-])(\d\d):?(\d\d)$/.exec(text) ?? [];
+        if (!sign) return ZONES.has(text.toLowerCase()) ? ZONES.get(text.toLowerCase()) * 60 : null;
+        const zone = Number(hours) * 60 + Number(minutes);
+        if (sign === "+") return zone;
+        return zone ? -zone : null;
+      }
+
+      // 28 Dec 2026 10:00:02 +0100
+      function dateText({ time, zone }) {
+        const [, day, month, year, clock] = new Date(time + (zone ?? 0) * 60000).toUTCString().split(" ");
+        const minutes = Math.abs(zone ?? 0);
+        const digits = String(Math.floor(minutes / 60) * 100 + (minutes % 60)).padStart(4, "0");
+        return `${Number(day)} ${month} ${year} ${clock} ${zone === null || zone < 0 ? "-" : "+"}${digits}`;
+      }
+
+      // Two units are exact enough: 2 d 4 h, 14 min 3 s
+      function durationText(milliseconds) {
+        const seconds = Math.round(Math.abs(milliseconds) / 1000);
+        const amounts = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
+        const first = amounts.findIndex((amount) => amount > 0);
+        const parts = amounts.map((amount, i) => (amount ? `${amount} ${["d", "h", "min", "s"][i]}` : ""));
+        const shown = parts.slice(first, first + 2).filter(Boolean);
+        return shown.join(" ") || "0 s";
+      }
+
+      /* ---------- The way of the mail ---------- */
+
+      const MINUTE = 60000;
+      const CLAUSES = ["from", "by", "via", "with", "tls", "id", "for"];
+
+      // Received: from mail.example.org (out.example.org [192.0.2.7]) by mx.example.net with ESMTPS id 4F1B for <me@example.net>; date
+      // Servers write this line in many ways, so every part can be missing.
+      function readReceived({ value, source }) {
+        const parts = splitAt(tokenize(value, ";"), ";");
+        const clauses = { start: [], from: [], by: [], with: [], for: [] };
+        const seen = new Set();
+        let current = clauses.start;
+        for (const token of parts.length > 1 ? parts.slice(0, -1).flat() : parts[0]) {
+          const word = token.raw.toLowerCase();
+          if (CLAUSES.includes(word) && !seen.has(word)) {
+            seen.add(word);
+            current = clauses[word] = [];
+          } else {
+            current.push(token);
+          }
+        }
+        const how = wordsOf(clauses.with).join(" ");
+        const protocol = how.replace(/ ?\b(?:mon|tue|wed|thu|fri|sat|sun),? \d.*$/is, ""); // a date without a ; in front
+        return {
+          source,
+          from: readServer(clauses.from),
+          by: readServer(clauses.by),
+          note: commentsOf(clauses.start)[0] ?? "", // (qmail 1234 invoked by uid 0)
+          protocol,
+          isEncrypted: /\bTLS(?:v?1|_)/i.test(value) || /^\S*(?:smtps|lmtps|https)a?(?: |$)/i.test(protocol),
+          recipients: readAddresses(wordsOf(clauses.for).join(" ")),
+          date: parts.map((part) => readDate(part.map(({ raw }) => raw).join(""))).findLast(Boolean) ?? null
+        };
+      }
+
+      // The name that a server gives itself, the name that belongs to its IP address, and that address.
+      // Postfix and Sendmail write: name (real.name [192.0.2.7]), others: real.name (HELO name) ([192.0.2.7])
+      function readServer(tokens) {
+        const withoutLabel = (text) => text.replace(/^\[?(?:IPv6:)?|(?:%\w+)?\]?$/gi, ""); // [IPv6:fe80::1%5]
+        const first = withoutLabel(wordsOf(tokens)[0] ?? "");
+        const comments = commentsOf(tokens).join(" ");
+        const given = /\b(?:helo|ehlo)[ =]+\[?([^\s\])]+)/i.exec(comments)?.[1];
+        const known = given ? first : /^(?:[^\s@[]*@)?([^\s[]+) \[/.exec(comments)?.[1];
+        const name = given ?? first;
+        const isUseful = known && known.toLowerCase() !== "unknown" && !isIp(known) && cleanDomain(known) !== cleanDomain(name);
+        const words = [first, ...comments.split(/[\s()[\]]+/).map(withoutLabel)];
+        const ip = words.find((word) => isIp(word) && word !== given) ?? "";
+        return { name, known: isUseful ? known : "", ip };
+      }
+
+      function isIp(text) {
+        if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(text)) return text.split(".").every((part) => part < 256);
+        const hasGroups = text.length < 46 && (text.includes("::") || text.split(":").length > 6); // 10:00:02 is a time
+        return hasGroups && /^[0-9a-f:.]+$/i.test(text) && browserHost(`[${text}]`) !== "";
+      }
+
+      // What the browser makes of a host name: xn--bcher-kva.example for bücher.example, and "" if it is not one.
+      function browserHost(text) {
+        try {
+          return new URL(`http://${text}`).hostname;
+        } catch {
+          return "";
+        }
+      }
+
+      // Every server puts its line above the others, so the first server is the last one in the text.
+      function readRoute(headers) {
+        const received = headers.filter(({ key }) => key === "received");
+        const steps = received.map(readReceived).reverse();
+        let before = null; // the last step with a date
+        for (const step of steps) {
+          step.wait = step.date && before ? step.date.time - before.date.time : null;
+          if (step.date) before = step;
+        }
+        return steps;
+      }
+
+      function serverName({ by }) {
+        return by.name || "a server without a name";
+      }
+
+      function waitText({ wait, date }) {
+        if (!date) return "no date";
+        if (wait === null) return "";
+        if (wait >= 0) return `after ${durationText(wait)}`;
+        return `${durationText(wait)} too early, ${wait > -MINUTE ? "the clocks differ a little" : "a clock is wrong"}`;
+      }
+
+      /* ---------- Domains ---------- */
+
+      // Domains are given out one level deeper in many countries: example.co.uk belongs to somebody, co.uk does not.
+      // The full list (publicsuffix.org) has thousands of these endings, this one has the common ones.
+      const SECOND_LEVEL = new Set("ac co com edu gob gouv gov mil net org".split(" ")); // with any country code
+      const OTHER_ENDINGS = new Set("ad.jp ed.jp go.jp gr.jp lg.jp ne.jp or.jp go.kr ne.kr or.kr go.id my.id or.id sch.id web.id go.th in.th or.th gv.at or.at me.uk nhs.uk govt.nz id.au ind.br ind.in nic.in res.in in.ua kiev.ua bel.tr web.tr web.za go.ke or.ke go.tz ne.tz or.tz".split(" "));
+
+      function cleanDomain(domain) {
+        const lower = domain.toLowerCase().replace(/\.$/, "");
+        return /^[\x21-\x7e]*$/.test(lower) ? lower : browserHost(lower.replace(/[/?#@:\\]/g, "")) || lower;
+      }
+
+      function domainOf(address) {
+        const plain = address.replace(/[<>\s]/g, "");
+        return cleanDomain(plain.slice(plain.lastIndexOf("@") + 1));
+      }
+
+      // The part of a domain that somebody has registered: example.com for mail.example.com
+      function organisationOf(domain) {
+        const labels = cleanDomain(domain).split(".");
+        const isDeeper = (labels.at(-1).length === 2 && SECOND_LEVEL.has(labels.at(-2))) || OTHER_ENDINGS.has(labels.slice(-2).join("."));
+        return labels.slice(isDeeper ? -3 : -2).join(".");
+      }
+
+      function relationOf(domain, other) {
+        if (!domain || !other) return "";
+        if (cleanDomain(domain) === cleanDomain(other)) return "same";
+        return organisationOf(domain) === organisationOf(other) ? "organisation" : "other";
+      }
+
+      // Punycode (RFC 3492): bcher-kva stands for bücher. The letters outside a-z are put back in, one after the other.
+      function fromPunycode(text) {
+        const dash = text.lastIndexOf("-");
+        const letters = [...text.slice(0, Math.max(dash, 0))];
+        let [code, place, bias] = [128, 0, 72];
+        let at = dash > 0 ? dash + 1 : 0;
+        while (at < text.length) {
+          const before = place;
+          let weight = 1;
+          for (let k = 36; ; k += 36) {
+            const digit = "abcdefghijklmnopqrstuvwxyz0123456789".indexOf(text[at++]);
+            if (digit < 0) return "";
+            place += digit * weight;
+            const threshold = Math.min(Math.max(k - bias, 1), 26);
+            if (digit < threshold) break;
+            weight *= 36 - threshold;
+          }
+          const size = letters.length + 1;
+          bias = nextBias(place - before, size, before === 0);
+          code += Math.floor(place / size);
+          if (code > 0x10ffff) return "";
+          place %= size;
+          letters.splice(place++, 0, String.fromCodePoint(code));
+        }
+        return letters.join("");
+      }
+
+      function nextBias(step, size, isFirst) {
+        let delta = Math.floor(step / (isFirst ? 700 : 2));
+        delta += Math.floor(delta / size);
+        let k = 0;
+        for (; delta > 455; k += 36) delta = Math.floor(delta / 35);
+        return k + Math.floor((36 * delta) / (delta + 38));
+      }
+
+      // The domain with its real letters. A label that the browser would write in another way stays as it is.
+      function readableDomain(domain) {
+        const labels = cleanDomain(domain).split(".");
+        const readable = labels.map((label) => {
+          const text = label.startsWith("xn--") && label.length < 64 ? fromPunycode(label.slice(4)) : "";
+          return text && browserHost(text) === label ? text : label;
+        });
+        return readable.join(".");
+      }
+
+      // Small letters that look like Latin ones, from Unicode's list of confusable characters. The Latin letter comes first.
+      const LOOKALIKES = "a\u0430\u03b1\u0251 c\u0441 d\u0501 e\u0435 f\u0584\u0192 g\u0261\u0581 h\u04bb\u0570 i\u0456\u0131\u03b9\u0269 j\u0458\u03f3\u0575 l\u04cf n\u0578 o\u043e\u03bf\u0585 p\u0440\u03c1 q\u051b\u0566 r\u0433 s\u0455 u\u03c5\u057d\u028b v\u0475\u03bd w\u051d\u0561 x\u0445 y\u0443\u04af\u03b3\u0263";
+      const LATIN_FOR = new Map(LOOKALIKES.split(" ").flatMap(([latin, ...others]) => others.map((other) => [other, latin])));
+
+      // Finds letters that pretend to be others: next to letters from a to z, or if the whole domain can be read as plain a to z.
+      function findLookalikes(domain) {
+        const readable = readableDomain(domain);
+        const letters = [...new Set(readable)].filter((char) => LATIN_FOR.has(char));
+        const disguise = [...readable].map((char) => LATIN_FOR.get(char) ?? char).join("");
+        const isMixed = readable.split(".").some((label) => /[a-z]/.test(label) && letters.some((char) => label.includes(char) && !/\p{Script=Latin}/u.test(char)));
+        if (!letters.length || !(isMixed || /^[\x21-\x7e]+$/.test(disguise))) return null;
+        const scripts = letters.map((char) => ["Cyrillic", "Greek", "Armenian", "Latin"].find((script) => new RegExp(`\\p{Script=${script}}`, "u").test(char)));
+        return { disguise, letters: letters.join(", "), scripts: [...new Set(scripts)].join(" and ") };
+      }
+
+      // What to call a domain on the page: bücher.example, but never a name that pretends to be another one.
+      function nameOf(domain) {
+        return findLookalikes(domain) ? cleanDomain(domain) : readableDomain(domain);
+      }
+
+      // Two domains with the same shape are easy to mix up: paypa1 and paypal, exarnple and example.
+      function shapeOf(domain) {
+        const letters = [...readableDomain(domain).normalize("NFD")].filter((char) => !/\p{Mark}/u.test(char)); // é becomes e
+        const twins = { 0: "o", 1: "l", i: "l", rn: "m", vv: "w" };
+        const plain = letters.map((char) => LATIN_FOR.get(char) ?? char).join("");
+        return plain.replace(/[01i]|rn|vv/g, (part) => twins[part]);
+      }
+
+      /* ---------- What the receiving server wrote down ---------- */
+
+      // Reads name=value pairs. Spaces and comments are allowed around "=", "." and "/": dkim (comment) = pass
+      function readPairs(tokens) {
+        const groups = [];
+        let missing = ""; // "value" after an "=", "name" after a single "." or "/"
+        for (const word of wordsOf(tokens)) {
+          const isPair = /^(?:reason|[\w-]+\.[\w-]+)=/.test(word); // in "smtp.mailfrom= smtp.helo=a.example" the first value never comes
+          const isValue = missing === "value" && !isPair;
+          if (groups.length && (isValue || missing === "name" || /^(?:=|[./]$)/.test(word))) groups.at(-1).push(word);
+          else groups.push([word]);
+          if (/^[./]$/.test(word)) missing = "name";
+          else missing = word === "=" || (!isValue && /^[^=]+=$/.test(word)) ? "value" : "";
+        }
+        const pairs = groups.map((group) => group.join("")).filter((pair) => pair.includes("="));
+        return pairs.map((pair) => [pair.slice(0, pair.indexOf("=")).toLowerCase(), pair.slice(pair.indexOf("=") + 1)]);
+      }
+
+      // Authentication-Results: mx.example.net; dkim=pass (2048-bit key) header.d=example.com; spf=pass smtp.mailfrom=... (RFC 8601)
+      function readResults(value) {
+        const parts = splitAt(tokenize(value, ";"), ";");
+        if (/^i=\d+$/.test(wordsOf(parts[0]).join(""))) parts.shift(); // ARC numbers its lines
+        // Microsoft leaves out the name of the server and starts with a result.
+        const server = parts.length && !readPairs(parts[0]).length ? (wordsOf(parts.shift())[0] ?? "") : "";
+        const results = [];
+        for (const part of parts) {
+          const [first, ...details] = readPairs(part);
+          if (first) results.push({ method: first[0].split("/")[0], result: first[1].toLowerCase(), comment: commentsOf(part).join(" "), details: new Map(details) });
+        }
+        return { server: cleanDomain(server), results };
+      }
+
+      // DKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=mail; h=from:to:subject; bh=...; b=...
+      function readTags(value) {
+        const tags = value.split(";").filter((tag) => tag.includes("="));
+        return new Map(tags.map((tag) => [tag.slice(0, tag.indexOf("=")).trim(), tag.slice(tag.indexOf("=") + 1).replace(/\s+/g, "")]));
+      }
+
+      function signerOf(tags) {
+        return nameOf(tags.get("d") ?? "") || "an unknown domain";
+      }
+
+      // The results at the top were written last, by the server that took the mail in. If there is a Received line
+      // between them and the same name further down, those were in the mail before it got there.
+      function readChecks(headers) {
+        const lists = [];
+        let above = 0;
+        for (const { key, value } of headers) {
+          if (key === "received") above++;
+          if (key === "authentication-results") lists.push({ ...readResults(value), above });
+        }
+        const top = lists.find(({ results }) => results.length) ?? { server: "" };
+        const counted = lists.filter(({ server, above }) => server === top.server && above === top.above);
+        const older = lists.filter((list) => !counted.includes(list) && list.results.length);
+        return { server: top.server, results: counted.flatMap(({ results }) => results), older };
+      }
+
+      // Mailing lists and other servers that pass a mail on write down what they saw, with a number (RFC 8617).
+      function readArc(headers) {
+        const lines = headers.filter(({ key }) => key === "arc-authentication-results");
+        const steps = lines.map(({ value }) => ({ number: Number(/^i=\s*(\d+)/.exec(value)?.[1]), ...readResults(value) }));
+        return steps.sort((a, b) => a.number - b.number);
+      }
+
+      const MEANING = {
+        SPF: {
+          pass: "The sending server may send mail for %.",
+          fail: "% does not allow the sending server to send its mail.",
+          softfail: "% says that the sending server is probably not allowed to send its mail.",
+          neutral: "% does not say if the sending server may send its mail.",
+          none: "% does not publish which servers may send its mail."
+        },
+        DKIM: {
+          pass: "The signature of % is right, so the signed parts were not changed on the way.",
+          fail: "The signature of % is wrong. The mail was changed on the way, or somebody made the signature up.",
+          none: "The mail has no signature.",
+          neutral: "The server could not make sense of the signature of %.",
+          policy: "The signature of % breaks a rule of the receiving server."
+        },
+        DMARC: {
+          pass: "SPF or DKIM passed for %.",
+          fail: "Neither SPF nor DKIM passed for %.",
+          none: "% does not publish what to do with mail that fails.",
+          bestguesspass: "% has no DMARC rule, but the mail would have passed one."
+        },
+        ARC: {
+          pass: "Every server that passed this mail on wrote down what it saw, and these notes are intact.",
+          fail: "Servers that passed this mail on wrote down what they saw, but these notes are damaged.",
+          none: "No server that passed this mail on wrote down what it saw."
+        }
+      };
+      const TROUBLE = { temperror: "The DNS record of % could not be fetched at that moment.", permerror: "The DNS record of % is missing or has a mistake in it." };
+      const WISHES = { reject: "refuse such mail", quarantine: "put such mail into the spam folder", none: "deliver such mail anyway" };
+
+      // The domain that a result speaks for. SPF looks at the address for bounces, DKIM at the signature.
+      function domainOfResult({ method, details }) {
+        const names = { spf: ["smtp.mailfrom", "smtp.mail", "smtp.helo"], dkim: ["header.d", "header.i"], dmarc: ["header.from"] }[method] ?? [];
+        const domains = names.map((name) => domainOf(details.get(name) ?? ""));
+        return domains.find((domain) => domain && domain !== "none") ?? "";
+      }
+
+      function rowFor(found, from) {
+        const { result, comment } = found;
+        const method = found.method.toUpperCase();
+        const domain = domainOfResult(found);
+        const meanings = new Map(Object.entries({ ...MEANING[method], ...TROUBLE }));
+        let text = (meanings.get(result) ?? "").replace("%", () => (domain ? nameOf(domain) : "the sender"));
+        const wish = new Map(Object.entries(WISHES)).get(/\bp=(\w+)/i.exec(comment)?.[1].toLowerCase());
+        if (method === "DMARC" && result === "fail" && wish) text += ` Its owner asks servers to ${wish}.`;
+        return { method, result, domain, text, relation: relationOf(domain, from) };
+      }
+
+      // One row for each result, in the order SPF, DKIM, DMARC, ARC.
+      function readRows(headers, { results }, from) {
+        const all = (key) => headers.filter((header) => header.key === key).map(({ value }) => value);
+        const signers = new Set(all("dkim-signature").map((value) => signerOf(readTags(value))));
+        const spf = all("received-spf").slice(0, 1).map(readReceivedSpf);
+        const missing = {
+          SPF: "The headers have no result for it.",
+          DKIM: signers.size ? `Signed by ${[...signers].join(" and ")}, but the headers do not say if the signature is right.` : "The headers have no signature and no result.",
+          DMARC: "The headers have no result for it."
+        };
+        return Object.keys(MEANING).flatMap((method) => {
+          let found = results.filter((result) => result.method === method.toLowerCase());
+          if (method === "SPF" && !found.length) found = spf;
+          if (found.length || !missing[method]) return found.map((result) => rowFor(result, from));
+          return [{ method, result: "", domain: "", text: missing[method], relation: "" }];
+        });
+      }
+
+      // Received-SPF: pass (mx.example.net: domain of a@example.com designates 192.0.2.7 as permitted sender) client-ip=192.0.2.7; envelope-from=a@example.com;
+      function readReceivedSpf(value) {
+        const tokens = tokenize(value, ";");
+        const [comment = ""] = commentsOf(tokens);
+        const details = new Map(splitAt(tokens, ";").flatMap(readPairs));
+        const sender = details.get("envelope-from") ?? /domain of (?:transitioning )?(\S+)/i.exec(comment)?.[1] ?? "";
+        details.set("smtp.mailfrom", sender).set("smtp.helo", details.get("helo") ?? "");
+        return { method: "spf", result: (wordsOf(tokens)[0] ?? "").toLowerCase(), comment, details };
+      }
+
+      function relationText({ method, result, relation }) {
+        if (result !== "pass" || method === "ARC") return "";
+        return { same: "This is the domain in From.", organisation: "It belongs together with the domain in From.", other: "This is another domain than the one in From." }[relation] ?? "";
+      }
+
+      // Is it from the domain in From? Only the results of the receiving server can say so.
+      function readVerdict({ server }, rows, domains) {
+        const [from] = domains;
+        if (!from) return { state: "", title: "There is no domain in From to compare with", text: "" };
+        if (domains.length > 1) return { state: "", title: "There is more than one domain in From", text: "Results can only be about one of them, and mail programs do not agree on which one they show." };
+        const by = server || "The receiving server";
+        const results = rows.filter(({ method, result }) => method !== "ARC" && result);
+        if (!results.length) return { state: "", title: "The headers do not say if the domain in From is right", text: `The mail says it is from ${nameOf(from)}. No server has written down a result for it.` };
+        const dmarc = results.find(({ method }) => method === "DMARC");
+        const passed = results.filter(({ method, result }) => method !== "DMARC" && result === "pass");
+        const isAligned = passed.some(({ relation }) => relation === "same" || relation === "organisation");
+        if (dmarc?.result === "pass" ? dmarc.relation !== "other" : isAligned && dmarc?.result !== "fail") {
+          return { state: "good", title: `${by} confirms the domain in From`, text: `The mail is from ${nameOf(from)}, if the receiver's own mail service wrote this result. That does not say who wrote the mail, or if they mean well.` };
+        }
+        const others = new Set(passed.filter(({ relation }) => relation === "other").map(({ domain }) => nameOf(domain)));
+        const text = others.size ? `Only ${[...others].join(" and ")} ${others.size > 1 ? "are" : "is"} confirmed.` : "No check passed for this domain.";
+        return { state: "bad", title: `${by} could not confirm the domain in From`, text: `The mail says it is from ${nameOf(from)}. ${text}` };
+      }
+
+      function stateOf({ result }) {
+        if (result === "pass") return "good";
+        return ["fail", "softfail", "permerror"].includes(result) ? "bad" : "";
+      }
+
+      /* ---------- Putting it together ---------- */
+
+      const INVISIBLE = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/;
+
+      function count(number, word) {
+        return `${number} ${word}${number === 1 ? "" : "s"}`;
+      }
+
+      // Characters that nobody can see are written out, like [U+202E], which turns the direction of the text.
+      function visible(text) {
+        return text.replace(new RegExp(INVISIBLE, "g"), (char) => `[${codeOf(char)}]`);
+      }
+
+      function codeOf(char) {
+        return `U+${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`;
+      }
+
+      function readMail(text) {
+        const { headers, loose, hasText } = readHeaders(text);
+        const first = (key) => headers.find((header) => header.key === key)?.value ?? "";
+        const addresses = (key) => headers.filter((header) => header.key === key).flatMap(({ value }) => readAddresses(value));
+        const mail = { headers, loose, hasText, subject: decodeWords(first("subject")), dateLine: first("date"), date: readDate(first("date")) };
+        Object.assign(mail, { from: addresses("from"), sender: addresses("sender"), replyTo: addresses("reply-to"), returnPath: addresses("return-path"), to: addresses("to") });
+        const domains = [...new Set(mail.from.map(({ domain }) => cleanDomain(domain)).filter(Boolean))];
+        mail.domain = domains[0] ?? "";
+        mail.steps = readRoute(headers);
+        mail.arc = readArc(headers);
+        mail.checks = readChecks(headers);
+        mail.rows = readRows(headers, mail.checks, mail.domain);
+        mail.verdict = readVerdict(mail.checks, mail.rows, domains);
+        mail.odd = [...oddSender(mail), ...oddDomains(mail), ...oddSignatures(mail), ...oddTimes(mail)].sort((a, b) => b.isSerious - a.isSerious);
+        return mail;
+      }
+
+      /* ---------- What is odd about it ---------- */
+
+      const ONLY_ONCE = ["From", "Sender", "Reply-To", "To", "Cc", "Subject", "Date", "Message-ID"];
+
+      function oddSender({ headers, from, subject, domain }) {
+        const odd = [];
+        const add = (text, isSerious = true) => odd.push({ text, isSerious });
+        const amountOf = (name) => headers.filter(({ key }) => key === name.toLowerCase()).length;
+        for (const name of ONLY_ONCE) {
+          if (amountOf(name) > 1) add(`There are ${amountOf(name)} ${name} lines. Only one is allowed, and mail programs do not agree on which one they show.`, name === "From");
+        }
+        if (!domain) add(amountOf("From") ? "From has no complete mail address in it." : "There is no From line, so the mail does not say who it is from.");
+        for (const { name, comment, ...address } of from) {
+          const shown = addressIn(name || comment);
+          if (shown && relationOf(domainOf(shown), address.domain) === "other") add(`The name in From looks like the address ${shown}, but the mail says it is from ${fullAddress(address)}.`);
+        }
+        const hidden = INVISIBLE.exec([subject, ...from.flatMap((address) => Object.values(address))].join(" "));
+        if (hidden) add(`From or Subject has characters that nobody can see, like ${codeOf(hidden[0])}. This page writes them out.`);
+        return odd;
+      }
+
+      // Finds an address in a name, also one with a wide @ in it.
+      function addressIn(name) {
+        const words = name.normalize("NFKC").split(/[\s<>()[\]"',;:]+/);
+        return words.find((word) => /^[^@]+@[^@]+\.[^@.]+$/.test(word)) ?? "";
+      }
+
+      function oddDomains({ from, sender, replyTo, returnPath, to, domain }) {
+        const odd = [];
+        const add = (text, isSerious = true) => odd.push({ text, isSerious });
+        const domainsIn = (addresses) => new Set(addresses.map((address) => cleanDomain(address.domain)).filter(Boolean));
+        const known = new Map([...domainsIn(from), ...domainsIn(to)].map((name) => [shapeOf(organisationOf(name)), name]));
+        const lines = { From: from, "Reply-To": replyTo, "Return-Path": returnPath, Sender: sender };
+        for (const [line, addresses] of Object.entries(lines)) {
+          for (const name of domainsIn(addresses)) {
+            const fake = findLookalikes(name);
+            if (fake) add(`The domain in ${line} only looks like ${fake.disguise}. It is ${name}: the letters ${fake.letters} in it are ${fake.scripts}, not the ones they look like.`);
+            else if (readableDomain(name) !== name) add(`The domain in ${line} has letters outside a to z: ${readableDomain(name)}. Its technical name is ${name}.`, false);
+            // Is it nearly the same as the domain in From, or as the one of the person who got the mail?
+            const twin = known.get(shapeOf(organisationOf(name))) ?? "";
+            if (relationOf(twin, name) === "other") add(`${nameOf(name)} in ${line} is easy to mistake for ${nameOf(twin)}, but it is another domain.`);
+          }
+        }
+        const [answers, bounces, service] = [replyTo, returnPath, sender].map((addresses) => addresses.find((address) => relationOf(address.domain, domain) === "other"));
+        if (answers) add(`Answers go to ${fullAddress(answers)}, not to ${nameOf(domain)}. Newsletters and support desks do that, but scams do too.`);
+        if (bounces) add(`Return-Path has another domain than From: ${nameOf(bounces.domain)}. That is normal if a mailing service has sent the mail.`, false);
+        if (service) add(`Sender has another domain than From: ${nameOf(service.domain)}. That is normal if a service has sent the mail for somebody.`, false);
+        return odd;
+      }
+
+      function oddSignatures({ headers, rows, domain }) {
+        const odd = [];
+        const add = (text) => odd.push({ text, isSerious: true });
+        const dmarc = rows.find(({ method, relation }) => method === "DMARC" && relation === "other");
+        if (dmarc) add(`The DMARC result is about ${nameOf(dmarc.domain)}, but From says ${nameOf(domain)}.`);
+        for (const { value } of headers.filter(({ key }) => key === "dkim-signature")) {
+          const tags = readTags(value);
+          const signer = signerOf(tags);
+          if (tags.has("l")) add(`The signature of ${signer} only covers the first ${tags.get("l")} bytes of the text. Somebody could have added more after them.`);
+          if (tags.has("h") && !tags.get("h").toLowerCase().split(":").includes("from")) add(`The signature of ${signer} leaves out From, so it says nothing about the sender.`);
+        }
+        return odd;
+      }
+
+      function oddTimes({ date, dateLine, steps }) {
+        const odd = [];
+        const add = (text) => odd.push({ text, isSerious: false });
+        const first = steps.find((step) => step.date);
+        if (dateLine && !date) add(`The Date line can't be read as a date: ${dateLine}`);
+        const wait = date && first ? first.date.time - date.time : 0;
+        if (wait > 1440 * MINUTE || wait < -60 * MINUTE) add(`The date in the mail is ${durationText(wait)} ${wait > 0 ? "before" : "after"} the moment when the first server took it.`);
+        let before = null;
+        for (const step of steps.filter((each) => each.date)) {
+          if (step.wait <= -MINUTE) add(`A clock is wrong: ${serverName(step)} got the mail ${durationText(step.wait)} before ${serverName(before)}, which had it first.`);
+          before = step;
+        }
+        return odd;
+      }
+
+      /* ---------- The report for others ---------- */
+
+      // Lines that name the person who got the mail.
+      const OWN_LINES = "to cc bcc resent-to delivered-to x-delivered-to envelope-to x-envelope-to x-original-to x-forwarded-to x-forwarded-for apparently-to x-apparently-to x-rcpt-to x-resolved-to".split(" ");
+
+      function ownAddresses({ headers, steps }) {
+        const lines = headers.filter(({ key }) => OWN_LINES.includes(key)).map(({ value }) => value);
+        // Not every line is a proper list, so each word with an @ counts, too.
+        const words = lines.flatMap((line) => line.split(/[\s<>()[\]"',;:]+/)).filter((word) => /.@./.test(word));
+        const read = words.map((word) => ({ local: word.slice(0, word.lastIndexOf("@")), domain: word.slice(word.lastIndexOf("@") + 1) }));
+        const all = [...read, ...lines.flatMap(readAddresses), ...steps.flatMap(({ recipients }) => recipients)];
+        return all.filter(({ local, domain }) => local && domain && local.length + domain.length < 320); // longer ones can't be real
+      }
+
+      // Addresses for bounces often have the receiver in them: bounce-me=example.net@mail.example.com
+      function withoutOwnAddress(text, mail) {
+        const escape = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const lower = text.toLowerCase();
+        const patterns = new Set();
+        for (const { local, domain } of ownAddresses(mail)) {
+          if (!lower.includes(local.toLowerCase())) continue;
+          const domains = [domain, cleanDomain(domain), readableDomain(domain)].map(escape).join("|");
+          patterns.add(`${escape(local)}(?:\\+[^\\s@<>]*)?"?(?:@|=|%40)(?:${domains})`);
+        }
+        return patterns.size ? text.replace(new RegExp([...patterns].join("|"), "gi"), "[your address]") : text;
+      }
+
+      function withoutIps(text) {
+        const inNames = /(^|\D)\d{1,3}(?:-\d{1,3}){3}(?!\d)/g; // host-192-0-2-7.example.com
+        const changed = text.replace(/IPv6:/gi, "").replace(/[0-9a-f:.]+/gi, (part) => {
+          const ip = [part, part.replace(/[.:]+$/, "")].find(isIp);
+          return ip ? `[IP address]${part.slice(ip.length)}` : part;
+        });
+        return changed.replace(inNames, "$1[IP address]");
+      }
+
+      function fullAddress({ local, domain }) {
+        const isPlain = !/[\s"(),:;<>@[\\\]]/.test(local);
+        return `${isPlain ? local : JSON.stringify(local)}${domain && `@${readableDomain(domain)}`}`;
+      }
+
+      // Asha <asha@bücher.example> (xn--bcher-kva.example)
+      function addressText({ name, comment, ...address }) {
+        const technical = cleanDomain(address.domain);
+        const text = name || comment ? `${name || comment} <${fullAddress(address)}>` : fullAddress(address);
+        return readableDomain(address.domain) === technical ? text : `${text} (${technical})`;
+      }
+
+      function factsOf({ from, replyTo, returnPath, subject }) {
+        const lists = Object.entries({ From: from, "Reply-To": replyTo, "Return-Path": returnPath });
+        return [...lists.map(([name, addresses]) => [name, addresses.map(addressText).join(", ")]), ["Subject", subject]];
+      }
+
+      function reportText(mail, isWithoutIps) {
+        const { dateLine, checks, rows, verdict, odd, steps } = mail;
+        const facts = [...factsOf(mail), ["Date", dateLine]].filter(([, text]) => text).map(([name, text]) => `${name}: ${text}`);
+        const results = rows.map((row) => `${row.method} ${row.result || "unknown"}: ${row.text} ${relationText(row)}`.trim());
+        const source = rows.some(({ result }) => result) ? [`This is what ${checks.server || "the receiving server"} wrote into the headers. It was not checked again.`] : [];
+        const oddLines = odd.length ? ["", "What is odd:", ...odd.map(({ text }) => `- ${text}`)] : [];
+        const way = steps.map((step, i) => `${i + 1}. ${[serverName(step), step.date && dateText(step.date), waitText(step)].filter(Boolean).join(", ")}`);
+        const lines = [...facts, "", `${verdict.title}. ${verdict.text}`.trim(), ...results, ...source, ...oddLines, ...(way.length ? ["", "The way of the mail:", ...way] : [])];
+        const text = withoutOwnAddress(lines.map(visible).join("\n"), mail);
+        return isWithoutIps ? withoutIps(text) : text;
+      }
+
+      /* ---------- The page ---------- */
+
+      const LARGEST_HEAD = 4194304; // bytes to read from a file at most if no end of the headers is in sight
+      const byId = (id) => document.getElementById(id);
+      const field = byId("text");
+      const copyButton = byId("copy");
+
+      let mail = readMail("");
+      let problem = ""; // why a file could not be used
+
+      // Text from a mail only gets into the page this way, never as HTML.
+      function element(tag, text = "", className = "", children = []) {
+        const node = document.createElement(tag);
+        node.textContent = visible(text);
+        if (className) node.className = className;
+        node.append(...children);
+        return node;
+      }
+
+      // One by one, because a call can't take the thousands of nodes that a strange mail can lead to.
+      function fill(id, nodes) {
+        byId(id).replaceChildren();
+        for (const node of nodes) byId(id).append(node);
+      }
+
+      // Setting the same text again would make a screen reader repeat it.
+      function setText(id, text) {
+        if (byId(id).textContent !== visible(text)) byId(id).textContent = visible(text);
+      }
+
+      function fillPairs(id, pairs) {
+        const nodes = pairs.flatMap(([label, text]) => (text ? [element("dt", label), element("dd", text)] : []));
+        fill(id, nodes);
+      }
+
+      /* Reading the text and a file */
+
+      function update() {
+        mail = readMail(field.value);
+        render();
+      }
+
+      // Old mails can have letters in the headers that are not UTF-8.
+      function decodeFile(bytes) {
+        if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error("It is an Outlook .msg file. Open it in Outlook and copy the headers.");
+        if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+        try {
+          return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true }); // the last letter can be cut in two
+        } catch {
+          return new TextDecoder("windows-1252").decode(bytes);
+        }
+      }
+
+      // Attachments can make a mail large, so only as much is read as it takes to find the end of the headers.
+      async function headersOf(file) {
+        for (let size = 65536; size <= LARGEST_HEAD; size *= 4) {
+          const lines = decodeFile(new Uint8Array(await file.slice(0, size).arrayBuffer())).split(LINE_END);
+          const [start, end] = findHeaders(lines);
+          if (end < lines.length || size >= file.size) return lines.slice(start, end).join("\n");
+        }
+        throw new Error("Its headers have no end.");
+      }
+
+      async function openFile(file) {
+        try {
+          const text = await headersOf(file);
+          if (!readHeaders(text).headers.length) throw new Error("There are no headers of a mail in it.");
+          field.value = text;
+          problem = "";
+        } catch (error) {
+          problem = `${file.name} can't be used. ${error.message}`;
+        }
+        update();
+      }
+
+      /* Showing it */
+
+      function render() {
+        const { headers, odd, verdict } = mail;
+        byId("help").hidden = headers.length > 0;
+        byId("result").hidden = !headers.length;
+        setText("status", problem || statusText());
+        byId("letter").className = verdict.state;
+        setText("verdict", verdict.title);
+        setText("verdict-text", verdict.text);
+        const day = mail.date ? dateText(inZoneOfReader(mail.date)) : mail.dateLine;
+        fillPairs("facts", [...factsOf(mail), ["To", mail.to.map(addressText).join(", ")], ["Date", day]]);
+        showWay();
+        const oddItems = odd.map(({ text, isSerious }) => element("li", text, isSerious ? "serious" : ""));
+        fill("odd", odd.length ? oddItems : [element("li", "Nothing that this page looks for.")]);
+        showChecks();
+        showReport();
+        setText("all-title", `${count(headers.length, "header")}, decoded`);
+        const all = headers.map(({ name, value }) => [name, decodeWords(value) || " "]);
+        fillPairs("all", all);
+      }
+
+      function statusText() {
+        const { headers, loose, hasText } = mail;
+        if (!headers.length) return field.value.trim() ? "There is no header in this text. A header is a line like Subject: Hello" : "";
+        let text = `${count(headers.length, "header")} read.`;
+        if (hasText) text += " The text below them was not read.";
+        if (loose.length) text += ` Line ${loose[0]} has neither a name nor a space in front, so it was read as a part of the line above.`;
+        if (loose.length > 1) text += ` So ${loose.length === 2 ? "was" : "were"} ${count(loose.length - 1, "more line")}.`;
+        return text;
+      }
+
+      function inZoneOfReader({ time }) {
+        return { time, zone: -new Date(time).getTimezoneOffset() };
+      }
+
+      function showWay() {
+        const { steps } = mail;
+        const longest = steps.reduce((most, { wait }) => Math.max(most, wait), 0);
+        const items = steps.map((step) => showStep(step, longest));
+        fill("steps", items);
+        setText("way-text", wayText(steps, longest));
+        byId("way-hint").hidden = !steps.length;
+      }
+
+      function wayText(steps, longest) {
+        if (!steps.length) return "There is no Received line, so no server has written down that it had this mail.";
+        const dates = steps.filter(({ date }) => date).map(({ date }) => date.time);
+        let text = count(steps.length, "server");
+        if (steps.some(({ wait }) => wait <= -MINUTE)) text += ", but their clocks do not agree";
+        else if (dates.length > 1) text += `, ${durationText(dates.at(-1) - dates[0])} from the first to the last`;
+        if (longest > 0) text += `. The longest wait was ${durationText(longest)}, before ${serverName(steps.find(({ wait }) => wait === longest))} got it`;
+        return `${text}. The times are in your time zone.`;
+      }
+
+      function showStep(step, longest) {
+        const { date, wait } = step;
+        const here = date && inZoneOfReader(date);
+        const [day, month, , clock] = date ? dateText(here).split(" ") : [];
+        const time = element("span", date ? `${day} ${month} ${clock}` : "no date");
+        const timeThere = element("span", date && date.zone !== here.zone ? dateText(date).split(" ").slice(3).join(" ") : "", "there");
+        const waiting = element("div", "", `wait ${wait <= -MINUTE ? "wrong" : ""}`);
+        if (wait > 0) {
+          const bar = element("span", "", "bar-line");
+          bar.style.width = `${(100 * wait) / longest}%`;
+          waiting.append(element("div", "", "", [bar]));
+        }
+        if (date) waiting.append(element("span", waitText(step)));
+        const details = element("details", "", "", [element("summary", stepText(step)), sourceOf(step)]);
+        return element("li", "", wait > 0 && wait === longest ? "longest" : "", [time, element("strong", serverName(step)), waiting, timeThere, details]);
+      }
+
+      function stepText({ from, protocol, isEncrypted, note }) {
+        const seen = [from.known, from.ip !== from.name && from.ip].filter(Boolean).join(", ");
+        const parts = [from.name && `from ${from.name}${seen && ` (${seen})`}`, protocol && `with ${protocol}`, isEncrypted && "encrypted", note];
+        return parts.filter(Boolean).join(", ") || "says nothing more";
+      }
+
+      // The line as it is in the mail, with its line breaks.
+      function sourceOf({ source }) {
+        const code = element("code");
+        code.textContent = source.split("\n").map(visible).join("\n");
+        return code;
+      }
+
+      function showChecks() {
+        const { rows, arc, checks } = mail;
+        const items = rows.map((row) => {
+          const text = element("span", `${row.text} ${relationText(row)}`);
+          return element("li", "", stateOf(row), [element("strong", row.method), element("strong", row.result || "no result"), text]);
+        });
+        fill("checks", items);
+        const list = (results) => results.map(({ method, result }) => `${method} ${result}`).join(", ");
+        const others = checks.results.filter(({ method }) => !rows.some((row) => row.method.toLowerCase() === method));
+        const texts = [];
+        if (others.length) texts.push(`It also wrote down: ${list(others)}.`);
+        for (const { number, server, results } of arc) if (results.length) texts.push(`${server || "A server"} left a note for the servers after it (ARC ${number}): ${list(results)}.`);
+        for (const { server, results } of checks.older) texts.push(`Further down there is a line from ${server || "a server without a name"}: ${list(results)}. It was in the mail before the last server got it, so a sender can have made it up.`);
+        const paragraphs = texts.map((text) => element("p", text));
+        fill("more-results", paragraphs);
+      }
+
+      function showReport() {
+        byId("report").textContent = reportText(mail, byId("no-ips").checked);
+      }
+
+      /* Buttons, typing and dropping */
+
+      async function copyReport() {
+        let isCopied = true;
+        try {
+          await navigator.clipboard.writeText(byId("report").textContent);
+        } catch {
+          // Some browsers do not give the clipboard to a page that was opened from disk.
+          getSelection().selectAllChildren(byId("report"));
+          isCopied = document.execCommand("copy");
+          getSelection().removeAllRanges();
+        }
+        copyButton.textContent = isCopied ? "Copied" : "Not copied";
+        setTimeout(() => (copyButton.textContent = "Copy"), 1500);
+      }
+
+      function useText(text) {
+        field.value = text;
+        problem = "";
+        update();
+      }
+
+      let timer = 0;
+      field.addEventListener("input", () => {
+        problem = "";
+        clearTimeout(timer);
+        timer = setTimeout(update, 150);
+      });
+      byId("example").addEventListener("click", () => useText(EXAMPLE));
+      byId("clear").addEventListener("click", () => {
+        useText("");
+        field.focus();
+      });
+      byId("no-ips").addEventListener("change", showReport);
+      copyButton.addEventListener("click", copyReport);
+      byId("open").addEventListener("click", () => byId("file").click());
+      byId("file").addEventListener("change", async () => {
+        await openFile(byId("file").files[0]);
+        byId("file").value = ""; // so that the same file can be opened again
+      });
+
+      let dragDepth = 0; // every element under the pointer sends its own enter and leave
+      const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
+      const showDrag = (depth) => document.body.classList.toggle("dragging", (dragDepth = Math.max(0, depth)) > 0);
+      window.addEventListener("dragenter", (event) => hasFiles(event) && showDrag(dragDepth + 1));
+      window.addEventListener("dragleave", (event) => hasFiles(event) && showDrag(dragDepth - 1));
+      window.addEventListener("dragover", (event) => hasFiles(event) && event.preventDefault());
+      window.addEventListener("drop", (event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        showDrag(0);
+        openFile(event.dataTransfer.files[0]);
+      });
+
+      /* A made up mail. The letters a, e and o in the domain of From are Cyrillic, one clock is wrong, and one server was slow. */
+
+      const EXAMPLE = `Delivered-To: mira@example.net
+Received: from mx.example.net ([192.0.2.10]) by store-3.example.net
+	with LMTP id 8KpQ2b1W; Mon, 28 Dec 2026 09:46:31 +0100
+Authentication-Results: mx.example.net;
+	dkim=pass (2048-bit key) header.d=mailer.example header.s=m1 header.b=Xq3vT0pA;
+	spf=pass smtp.mailfrom=bounce-mira=example.net@news.mailer.example;
+	dmarc=fail (p=quarantine) header.from=xn--pprbt-4ved1b9e.example
+Return-Path: <bounce-mira=example.net@news.mailer.example>
+Received: from out-7.mailer.example (out-7.mailer.example [198.51.100.7])
+	by mx.example.net (Postfix) with ESMTPS id 4F1B22C0
+	for <mira@example.net>; Mon, 28 Dec 2026 09:46:30 +0100 (CET)
+Received: from queue.mailer.example (queue.mailer.example [203.0.113.20])
+	by out-7.mailer.example (Postfix) with ESMTPS id 7C2D11A4; Mon, 28 Dec 2026 08:46:28 +0000 (UTC)
+Received: from web-2.mailer.example ([203.0.113.42])
+	by queue.mailer.example with esmtp (Exim 4.98) id 1tRb2C-0001Kq-2b; Mon, 28 Dec 2026 08:32:11 +0000
+Received: from [10.0.0.5] (helo=office)
+	by web-2.mailer.example with esmtpsa (TLS1.3) (Exim 4.98) id 1tRb51-0003Zd-7f; Mon, 28 Dec 2026 03:35:02 -0500
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=mailer.example; s=m1;
+	h=from:reply-to:to:subject:date:message-id;
+	bh=47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=;
+	b=Xq3vT0pAm2Jd8sN1kLwZy5RfUe7HbCgQiVtOxW4PaKd=
+From: =?UTF-8?Q?Paperboat_Caf=C3=A9?= <voucher@xn--pprbt-4ved1b9e.example>
+Reply-To: Paperboat <paperboat@mail.example.org>
+To: Mira <mira@example.net>
+Subject: =?ISO-8859-1?Q?Your_caf=E9_voucher?= =?ISO-8859-1?Q?_ends_today?=
+Date: Mon, 28 Dec 2026 03:35:00 -0500
+Message-ID: <20261228083500.1A2B3C@web-2.mailer.example>
+Content-Type: text/html; charset=utf-8
+`;
+
+      render();
+    </script>
+  </body>
+</html>
