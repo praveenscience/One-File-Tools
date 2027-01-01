@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Validate LLM tool-call arguments against OpenAI, Anthropic, or plain JSON Schema definitions." />
+    <title>LLM Tool Call Validator — One File Tools</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      :root {
+        color-scheme: light dark;
+        --page: #f5f7fb;
+        --surface: #ffffff;
+        --surface-muted: #f0f3f8;
+        --text: #172033;
+        --muted: #64748b;
+        --border: #dce3ee;
+        --accent: #315ee8;
+        --accent-hover: #244bc4;
+        --accent-foreground: #ffffff;
+        --good: #087443;
+        --good-bg: #e7f7ee;
+        --bad: #b42318;
+        --bad-bg: #fff0ef;
+        --warning: #8a5700;
+        --warning-bg: #fff5d8;
+        --radius: 12px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #10141c;
+          --surface: #181e29;
+          --surface-muted: #202838;
+          --text: #edf2fb;
+          --muted: #a4afc1;
+          --border: #354156;
+          --accent: #8aa8ff;
+          --accent-hover: #b0c2ff;
+          --accent-foreground: #10141c;
+          --good: #74d6a5;
+          --good-bg: #16392b;
+          --bad: #ff9a92;
+          --bad-bg: #422321;
+          --warning: #ffd26b;
+          --warning-bg: #3d321a;
+        }
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--page);
+        color: var(--text);
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        line-height: 1.5;
+      }
+
+      .shell {
+        width: min(1180px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 38px 0 24px;
+      }
+
+      header {
+        margin-bottom: 26px;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--accent);
+        font-size: 0.75rem;
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.8rem, 4vw, 2.7rem);
+        letter-spacing: -0.045em;
+        line-height: 1.12;
+      }
+
+      header > p:last-child {
+        max-width: 720px;
+        margin: 12px 0 0;
+        color: var(--muted);
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px;
+      }
+
+      .panel {
+        min-width: 0;
+        padding: 20px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        box-shadow: 0 8px 24px rgb(20 35 65 / 4%);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 1.05rem;
+        letter-spacing: -0.015em;
+      }
+
+      .panel-header p,
+      .hint {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      .examples {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+      }
+
+      button {
+        min-height: 36px;
+        padding: 7px 11px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.78rem;
+        font-weight: 650;
+        cursor: pointer;
+      }
+
+      button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      button:focus-visible,
+      textarea:focus-visible,
+      a:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+        outline-offset: 2px;
+      }
+
+      .example-button {
+        min-height: 30px;
+        padding: 4px 8px;
+        font-size: 0.72rem;
+      }
+
+      label {
+        display: block;
+        margin: 14px 0 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+      }
+
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 270px;
+        padding: 13px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--surface-muted);
+        color: var(--text);
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        font-size: 0.78rem;
+        line-height: 1.55;
+        resize: vertical;
+        tab-size: 2;
+      }
+
+      #arguments {
+        min-height: 172px;
+      }
+
+      .validate-button {
+        width: 100%;
+        margin-top: 14px;
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-foreground);
+        font-size: 0.9rem;
+      }
+
+      .validate-button:hover {
+        background: var(--accent-hover);
+        color: var(--accent-foreground);
+      }
+
+      .result {
+        display: none;
+        margin-top: 16px;
+        padding: 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+
+      .result.visible {
+        display: block;
+      }
+
+      .result.success {
+        border-color: var(--good);
+        background: var(--good-bg);
+      }
+
+      .result.failure {
+        border-color: var(--bad);
+        background: var(--bad-bg);
+      }
+
+      .result.invalid {
+        border-color: var(--warning);
+        background: var(--warning-bg);
+      }
+
+      .result-heading {
+        margin: 0 0 10px;
+        font-size: 0.98rem;
+        font-weight: 750;
+      }
+
+      .result.success .result-heading,
+      .result.success .result-list {
+        color: var(--good);
+      }
+
+      .result.failure .result-heading,
+      .result.failure .result-list {
+        color: var(--bad);
+      }
+
+      .result.invalid .result-heading,
+      .result.invalid .result-list {
+        color: var(--warning);
+      }
+
+      .result-list {
+        display: grid;
+        gap: 7px;
+        margin: 0;
+        padding-left: 20px;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        font-size: 0.77rem;
+        overflow-wrap: anywhere;
+      }
+
+      .result-note {
+        margin: 9px 0 0;
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+
+      footer {
+        padding-top: 22px;
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-align: center;
+      }
+
+      footer a {
+        color: var(--accent);
+      }
+
+      @media (max-width: 780px) {
+        .shell {
+          width: min(100% - 24px, 620px);
+          padding-top: 26px;
+        }
+
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+
+        .panel {
+          padding: 16px;
+        }
+
+        .panel-header {
+          flex-direction: column;
+        }
+
+        .examples {
+          justify-content: flex-start;
+        }
+
+        textarea {
+          min-height: 230px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <p class="eyebrow">JSON &amp; API · runs locally</p>
+        <h1>LLM Tool Call Validator</h1>
+        <p>Check a model's tool-call arguments against an OpenAI tool, an Anthropic tool, or a plain JSON Schema. Nothing is sent to a server.</p>
+      </header>
+
+      <main class="workspace">
+        <section class="panel" aria-labelledby="definition-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="definition-heading">Tool definition</h2>
+              <p>Paste a complete tool definition or its parameter schema.</p>
+            </div>
+            <div class="examples" aria-label="Load example">
+              <button class="example-button" id="load-working" type="button">Working example</button>
+              <button class="example-button" id="load-failing" type="button">Failing example</button>
+            </div>
+          </div>
+          <label for="definition">OpenAI / Anthropic tool or JSON Schema</label>
+          <textarea id="definition" spellcheck="false" aria-describedby="definition-hint" placeholder='{"type":"function","function":{"name":"search","parameters":{"type":"object","properties":{}}}}'></textarea>
+          <p class="hint" id="definition-hint">Supported wrappers: <code>function.parameters</code> and <code>input_schema</code>.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="arguments-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="arguments-heading">Tool call arguments</h2>
+              <p>Use a JSON string (as returned by OpenAI) or a JSON value.</p>
+            </div>
+          </div>
+          <label for="arguments">Arguments</label>
+          <textarea id="arguments" spellcheck="false" placeholder='{"query":"weather in Oslo","units":"celsius"}'></textarea>
+          <button class="validate-button" id="validate" type="button">Validate tool call</button>
+          <section class="result" id="result" aria-live="polite" aria-atomic="true"></section>
+        </section>
+      </main>
+
+      <footer>
+        Part of
+        <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a>
+        · Your inputs stay in this browser.
+      </footer>
+    </div>
+
+    <script>
+      "use strict";
+
+      const definitionInput = document.getElementById("definition");
+      const argumentsInput = document.getElementById("arguments");
+      const result = document.getElementById("result");
+      const supportedKeywords = new Set(["$schema", "$id", "$comment", "title", "description", "default", "examples", "deprecated", "type", "properties", "required", "items", "additionalProperties", "enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems"]);
+
+      const examples = {
+        working: {
+          definition: {
+            type: "function",
+            function: {
+              name: "get_weather",
+              description: "Look up current weather",
+              parameters: {
+                type: "object",
+                properties: {
+                  location: { type: "string", description: "City and country" },
+                  units: { type: "string", enum: ["celsius", "fahrenheit"] },
+                  days: { type: "integer", minimum: 1, maximum: 7 },
+                  alerts: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        kind: { type: "string", enum: ["rain", "wind"] },
+                        enabled: { type: "boolean" }
+                      },
+                      required: ["kind", "enabled"]
+                    }
+                  }
+                },
+                required: ["location", "units"]
+              }
+            }
+          },
+          arguments: JSON.stringify(
+            {
+              location: "Oslo, Norway",
+              units: "celsius",
+              days: 3,
+              alerts: [{ kind: "rain", enabled: true }]
+            },
+            null,
+            2
+          )
+        },
+        failing: {
+          definition: {
+            name: "get_weather",
+            input_schema: {
+              type: "object",
+              properties: {
+                location: { type: "string" },
+                units: { type: "string", enum: ["celsius", "fahrenheit"] },
+                days: { type: "integer", minimum: 1, maximum: 7 },
+                alerts: { type: "array", items: { type: "object", properties: { kind: { type: "string" } }, required: ["kind"] } }
+              },
+              required: ["location", "units", "days", "alerts"]
+            }
+          },
+          arguments: JSON.stringify(
+            {
+              location: 42,
+              units: "kelvin",
+              days: 1.5,
+              alerts: [{}, { kind: "wind" }]
+            },
+            null,
+            2
+          )
+        }
+      };
+
+      function parseJson(text, label) {
+        try {
+          return { value: JSON.parse(text), error: null };
+        } catch (error) {
+          return { value: null, error: label + " is not valid JSON: " + error.message };
+        }
+      }
+
+      function getParameterSchema(definition) {
+        if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
+          throw new Error("Tool definition must be a JSON object.");
+        }
+        if (definition.function && typeof definition.function === "object" && definition.function.parameters) {
+          return definition.function.parameters;
+        }
+        if (definition.function && typeof definition.function === "object") {
+          return { type: "object", properties: {}, additionalProperties: false };
+        }
+        if (definition.input_schema) {
+          return definition.input_schema;
+        }
+        if (definition.parameters) {
+          return definition.parameters;
+        }
+        return definition;
+      }
+
+      function displayType(value) {
+        if (value === null) return "null";
+        if (Array.isArray(value)) return "array";
+        if (Number.isInteger(value)) return "integer";
+        if (typeof value === "number") return "number";
+        return typeof value;
+      }
+
+      function isExpectedType(value, expected) {
+        switch (expected) {
+          case "null":
+            return value === null;
+          case "object":
+            return value !== null && typeof value === "object" && !Array.isArray(value);
+          case "array":
+            return Array.isArray(value);
+          case "integer":
+            return typeof value === "number" && Number.isInteger(value);
+          case "number":
+            return typeof value === "number" && Number.isFinite(value);
+          case "string":
+          case "boolean":
+            return typeof value === expected;
+          default:
+            return false;
+        }
+      }
+
+      function isJsonEqual(left, right) {
+        if (left === right) return true;
+        if (left === null || right === null || typeof left !== "object" || typeof right !== "object") return false;
+        if (Array.isArray(left) !== Array.isArray(right)) return false;
+        const leftKeys = Object.keys(left);
+        const rightKeys = Object.keys(right);
+        if (leftKeys.length !== rightKeys.length) return false;
+        return leftKeys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isJsonEqual(left[key], right[key]));
+      }
+
+      function schemaPath(path, key) {
+        return /^[A-Za-z_$][\w$]*$/.test(key) ? path + "." + key : path + "[" + JSON.stringify(key) + "]";
+      }
+
+      function collectUnsupported(schema, path, unsupported, visited) {
+        if (!schema || typeof schema !== "object" || Array.isArray(schema) || visited.has(schema)) return;
+        visited.add(schema);
+
+        Object.keys(schema).forEach((keyword) => {
+          if (!supportedKeywords.has(keyword)) {
+            unsupported.push({ keyword, path: schemaPath(path, keyword) });
+          }
+        });
+
+        if (schema.properties && typeof schema.properties === "object" && !Array.isArray(schema.properties)) {
+          Object.keys(schema.properties).forEach((key) => {
+            collectUnsupported(schema.properties[key], schemaPath(schemaPath(path, "properties"), key), unsupported, visited);
+          });
+        }
+        if (schema.items && typeof schema.items === "object" && !Array.isArray(schema.items)) {
+          collectUnsupported(schema.items, schemaPath(path, "items"), unsupported, visited);
+        }
+        if (Array.isArray(schema.items)) {
+          unsupported.push({ keyword: "items (tuple validation)", path: schemaPath(path, "items") });
+          schema.items.forEach((item, index) => {
+            collectUnsupported(item, schemaPath(schemaPath(path, "items"), String(index)), unsupported, visited);
+          });
+        }
+        if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+          collectUnsupported(schema.additionalProperties, schemaPath(path, "additionalProperties"), unsupported, visited);
+        }
+      }
+
+      function collectSchemaErrors(schema, path, errors, visited) {
+        if (!schema || typeof schema !== "object" || Array.isArray(schema) || visited.has(schema)) return;
+        visited.add(schema);
+
+        if (Object.prototype.hasOwnProperty.call(schema, "enum") && !Array.isArray(schema.enum)) {
+          errors.push("enum at " + schemaPath(path, "enum") + " must be an array.");
+        }
+        if (schema.properties && typeof schema.properties === "object" && !Array.isArray(schema.properties)) {
+          Object.keys(schema.properties).forEach((key) => {
+            collectSchemaErrors(schema.properties[key], schemaPath(schemaPath(path, "properties"), key), errors, visited);
+          });
+        }
+        if (schema.items && typeof schema.items === "object" && !Array.isArray(schema.items)) {
+          collectSchemaErrors(schema.items, schemaPath(path, "items"), errors, visited);
+        }
+        if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+          collectSchemaErrors(schema.additionalProperties, schemaPath(path, "additionalProperties"), errors, visited);
+        }
+      }
+
+      function validateValue(value, schema, path, errors) {
+        if (typeof schema === "boolean") {
+          if (!schema) errors.push({ path, message: "Value is not allowed by the false schema." });
+          return;
+        }
+        if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
+          errors.push({ path, message: "Schema at this path must be an object or boolean." });
+          return;
+        }
+
+        if (schema.type !== undefined) {
+          const expectedTypes = Array.isArray(schema.type) ? schema.type : [schema.type];
+          if (!expectedTypes.some((type) => isExpectedType(value, type))) {
+            errors.push({
+              path,
+              message: "Expected " + expectedTypes.join(" or ") + ", received " + displayType(value) + "."
+            });
+            return;
+          }
+        }
+
+        if (schema.enum && !schema.enum.some((allowed) => isJsonEqual(value, allowed))) {
+          errors.push({ path, message: "Value is not one of the allowed enum values." });
+        }
+        if (Object.prototype.hasOwnProperty.call(schema, "const") && !isJsonEqual(value, schema.const)) {
+          errors.push({ path, message: "Value does not match the required constant." });
+        }
+
+        if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+          const properties = schema.properties || {};
+          if (Array.isArray(schema.required)) {
+            schema.required.forEach((key) => {
+              if (!Object.prototype.hasOwnProperty.call(value, key)) {
+                errors.push({ path: schemaPath(path, key), message: "Required property is missing." });
+              }
+            });
+          }
+          Object.keys(properties).forEach((key) => {
+            if (Object.prototype.hasOwnProperty.call(value, key)) {
+              validateValue(value[key], properties[key], schemaPath(path, key), errors);
+            }
+          });
+          Object.keys(value).forEach((key) => {
+            if (Object.prototype.hasOwnProperty.call(properties, key)) return;
+            if (schema.additionalProperties === false) {
+              errors.push({ path: schemaPath(path, key), message: "Unexpected property is not allowed." });
+            } else if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+              validateValue(value[key], schema.additionalProperties, schemaPath(path, key), errors);
+            }
+          });
+        }
+
+        if (Array.isArray(value)) {
+          if (schema.items && !Array.isArray(schema.items) && (typeof schema.items === "object" || typeof schema.items === "boolean")) {
+            value.forEach((item, index) => validateValue(item, schema.items, path + "[" + index + "]", errors));
+          }
+          if (schema.minItems !== undefined && value.length < schema.minItems) {
+            errors.push({ path, message: "Array has fewer than " + schema.minItems + " item(s)." });
+          }
+          if (schema.maxItems !== undefined && value.length > schema.maxItems) {
+            errors.push({ path, message: "Array has more than " + schema.maxItems + " item(s)." });
+          }
+        }
+
+        if (typeof value === "string") {
+          if (schema.minLength !== undefined && value.length < schema.minLength) {
+            errors.push({ path, message: "String is shorter than the minimum length of " + schema.minLength + "." });
+          }
+          if (schema.maxLength !== undefined && value.length > schema.maxLength) {
+            errors.push({ path, message: "String is longer than the maximum length of " + schema.maxLength + "." });
+          }
+        }
+
+        if (typeof value === "number" && Number.isFinite(value)) {
+          if (schema.minimum !== undefined && value < schema.minimum) {
+            errors.push({ path, message: "Number is below the minimum of " + schema.minimum + "." });
+          }
+          if (schema.maximum !== undefined && value > schema.maximum) {
+            errors.push({ path, message: "Number is above the maximum of " + schema.maximum + "." });
+          }
+          if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) {
+            errors.push({ path, message: "Number must be greater than " + schema.exclusiveMinimum + "." });
+          }
+          if (schema.exclusiveMaximum !== undefined && value >= schema.exclusiveMaximum) {
+            errors.push({ path, message: "Number must be less than " + schema.exclusiveMaximum + "." });
+          }
+        }
+      }
+
+      function showResult(kind, heading, messages, note) {
+        result.replaceChildren();
+        result.className = "result visible " + kind;
+        const title = document.createElement("p");
+        title.className = "result-heading";
+        title.textContent = heading;
+        result.append(title);
+        if (messages.length) {
+          const list = document.createElement("ul");
+          list.className = "result-list";
+          messages.forEach((message) => {
+            const item = document.createElement("li");
+            item.textContent = message;
+            list.append(item);
+          });
+          result.append(list);
+        }
+        if (note) {
+          const noteElement = document.createElement("p");
+          noteElement.className = "result-note";
+          noteElement.textContent = note;
+          result.append(noteElement);
+        }
+      }
+
+      function validate() {
+        result.replaceChildren();
+        result.className = "result";
+
+        const parsedDefinition = parseJson(definitionInput.value, "Tool definition");
+        if (parsedDefinition.error) {
+          showResult("invalid", "Could not read the tool definition", [parsedDefinition.error]);
+          return;
+        }
+
+        const parsedArguments = parseJson(argumentsInput.value, "Arguments");
+        if (parsedArguments.error) {
+          showResult("invalid", "Could not read the tool arguments", [parsedArguments.error]);
+          return;
+        }
+
+        let schema;
+        try {
+          schema = getParameterSchema(parsedDefinition.value);
+        } catch (error) {
+          showResult("invalid", "Could not find a parameter schema", [error.message]);
+          return;
+        }
+        if (!schema || (typeof schema !== "object" && typeof schema !== "boolean")) {
+          showResult("invalid", "Could not find a parameter schema", ["Expected a JSON Schema object or boolean."]);
+          return;
+        }
+
+        const schemaErrors = [];
+        collectSchemaErrors(schema, "$", schemaErrors, new WeakSet());
+        if (schemaErrors.length) {
+          showResult("invalid", "Invalid schema", schemaErrors);
+          return;
+        }
+
+        let callArguments = parsedArguments.value;
+        if (typeof callArguments === "string") {
+          const parsedStringArguments = parseJson(callArguments, "Argument string");
+          if (parsedStringArguments.error) {
+            showResult("invalid", "Argument string is not valid JSON", [parsedStringArguments.error]);
+            return;
+          }
+          callArguments = parsedStringArguments.value;
+        }
+
+        const errors = [];
+        const unsupported = [];
+        collectUnsupported(schema, "$", unsupported, new WeakSet());
+        validateValue(callArguments, schema, "$", errors);
+        const unsupportedMessages = unsupported.map((entry) => entry.keyword + " at " + entry.path + " (not evaluated)");
+
+        if (errors.length) {
+          showResult("failure", errors.length + " validation error" + (errors.length === 1 ? "" : "s"), errors.map((error) => error.path + " — " + error.message).concat(unsupportedMessages), unsupported.length ? "Unsupported keywords are listed and were ignored; the result may not cover those constraints." : "");
+        } else {
+          showResult(unsupported.length ? "invalid" : "success", unsupported.length ? "Supported checks passed; schema is only partially checked" : "Arguments match the schema", unsupportedMessages, unsupported.length ? "These keywords were not evaluated, so this is not a complete validation." : "All supported schema checks passed.");
+        }
+      }
+
+      function loadExample(name) {
+        const example = examples[name];
+        definitionInput.value = JSON.stringify(example.definition, null, 2);
+        argumentsInput.value = example.arguments;
+        validate();
+      }
+
+      document.getElementById("validate").addEventListener("click", validate);
+      document.getElementById("load-working").addEventListener("click", () => loadExample("working"));
+      document.getElementById("load-failing").addEventListener("click", () => loadExample("failing"));
+      argumentsInput.addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") validate();
+      });
+
+      loadExample("working");
+    </script>
+  </body>
+</html>

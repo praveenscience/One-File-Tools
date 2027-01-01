@@ -776,6 +776,109 @@
           return { ok: false, location: errorLocation(source, error) };
         }
       }
+      function formatPreservingNumberLiterals(source, indentSize, minify = false) {
+        let index = 0;
+        const newline = minify ? "" : "\n";
+        const indentUnit = minify ? "" : " ".repeat(indentSize);
+
+        function skipWhitespace() {
+          while (/\s/.test(source[index] || "")) index++;
+        }
+
+        function readString() {
+          const start = index++;
+          while (index < source.length) {
+            if (source[index] === "\\") {
+              index += 2;
+            } else if (source[index] === '"') {
+              index++;
+              return source.slice(start, index);
+            } else {
+              index++;
+            }
+          }
+          return source.slice(start);
+        }
+
+        function readNumber() {
+          const match = source.slice(index).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+          if (!match) return "";
+          index += match[0].length;
+          return match[0];
+        }
+
+        function formatValue(depth) {
+          skipWhitespace();
+          const char = source[index];
+          if (char === '"') return readString();
+          if (char === "{") return formatObject(depth);
+          if (char === "[") return formatArray(depth);
+
+          const number = readNumber();
+          if (number) return number;
+          const start = index;
+          while (index < source.length && !/[\s,\]}]/.test(source[index])) index++;
+          return source.slice(start, index);
+        }
+
+        function formatObject(depth) {
+          index++;
+          skipWhitespace();
+          if (source[index] === "}") {
+            index++;
+            return "{}";
+          }
+
+          const entries = [];
+          while (index < source.length) {
+            skipWhitespace();
+            const key = readString();
+            skipWhitespace();
+            if (source[index] === ":") index++;
+            skipWhitespace();
+            entries.push(`${key}${minify ? ":" : ": "}${formatValue(depth + 1)}`);
+            skipWhitespace();
+            if (source[index] === ",") {
+              index++;
+            } else {
+              break;
+            }
+          }
+          skipWhitespace();
+          if (source[index] === "}") index++;
+
+          if (minify) return `{${entries.join(",")}}`;
+          return `{${newline}${entries.map((entry) => `${indentUnit.repeat(depth + 1)}${entry}`).join(`,${newline}`)}${newline}${indentUnit.repeat(depth)}}`;
+        }
+
+        function formatArray(depth) {
+          index++;
+          skipWhitespace();
+          if (source[index] === "]") {
+            index++;
+            return "[]";
+          }
+
+          const entries = [];
+          while (index < source.length) {
+            entries.push(formatValue(depth + 1));
+            skipWhitespace();
+            if (source[index] === ",") {
+              index++;
+            } else {
+              break;
+            }
+          }
+          skipWhitespace();
+          if (source[index] === "]") index++;
+
+          if (minify) return `[${entries.join(",")}]`;
+          return `[${newline}${entries.map((entry) => `${indentUnit.repeat(depth + 1)}${entry}`).join(`,${newline}`)}${newline}${indentUnit.repeat(depth)}]`;
+        }
+
+        skipWhitespace();
+        return formatValue(0);
+      }
       function countKeys(value) {
         if (Array.isArray(value)) return value.reduce((sum, item) => sum + countKeys(item), 0);
         if (value && typeof value === "object") return Object.entries(value).reduce((sum, [, item]) => sum + 1 + countKeys(item), 0);
@@ -858,7 +961,7 @@
           showError(result, true);
           return;
         }
-        renderOutput(JSON.stringify(result.value, null, minify ? 0 : indentSize));
+        renderOutput(formatPreservingNumberLiterals(source, indentSize, minify));
         setStatus("success", minify ? "JSON minified" : "JSON formatted", minify ? "Valid JSON compressed to a single line." : `Valid JSON formatted with ${indentSize}-space indentation.`);
       }
       function validate() {
