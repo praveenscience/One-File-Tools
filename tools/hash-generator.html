@@ -470,6 +470,7 @@ Built for One File Tools.
       let mode = "text"; // "text" | "file"
       let currentFile = null;
       let debounceTimer = null;
+      let hashRequestId = 0;
 
       // ---- MD5 (public-domain implementation, adapted for ArrayBuffer input) ----
       // Based on the well-known RSA Data Security MD5 algorithm reference
@@ -655,7 +656,9 @@ Built for One File Tools.
       }
 
       /** Computes all hashes for the given ArrayBuffer of bytes and updates the UI. */
-      async function computeAllHashes(buffer) {
+      async function computeAllHashes(buffer, requestId) {
+        if (requestId !== hashRequestId) return;
+
         if (!buffer || buffer.byteLength === 0) {
           ALGORITHMS.forEach((algo) => updateHashValue(algo.id, null));
           return;
@@ -669,22 +672,33 @@ Built for One File Tools.
         await Promise.all(
           shaAlgos.map(async (algo) => {
             const digest = await crypto.subtle.digest(algo.webCryptoName, buffer);
-            updateHashValue(algo.id, bufferToHex(digest));
+            if (requestId === hashRequestId) updateHashValue(algo.id, bufferToHex(digest));
           })
         );
       }
 
+      function beginHashRequest() {
+        if (debounceTimer !== null) {
+          clearTimeout(debounceTimer);
+          debounceTimer = null;
+        }
+        return ++hashRequestId;
+      }
+
       /** Debounced trigger for text input, so rapid typing doesn't hash on every keystroke. */
       function scheduleTextHash() {
-        if (debounceTimer) clearTimeout(debounceTimer);
+        const requestId = beginHashRequest();
         debounceTimer = setTimeout(() => {
+          debounceTimer = null;
+          if (requestId !== hashRequestId || mode !== "text") return;
           const bytes = new TextEncoder().encode(textInput.value);
-          computeAllHashes(bytes.buffer);
+          computeAllHashes(bytes.buffer, requestId);
         }, 200);
       }
 
       /** Reads a File as an ArrayBuffer and hashes the raw bytes (correct for binary files). */
       function hashFile(file) {
+        const requestId = beginHashRequest();
         currentFile = file;
         fileName.textContent = file.name;
         fileSize.textContent = formatBytes(file.size);
@@ -694,10 +708,12 @@ Built for One File Tools.
 
         const reader = new FileReader();
         reader.onload = async () => {
+          if (requestId !== hashRequestId || mode !== "file") return;
           progressNote.textContent = "";
-          await computeAllHashes(reader.result);
+          await computeAllHashes(reader.result, requestId);
         };
         reader.onerror = () => {
+          if (requestId !== hashRequestId || mode !== "file") return;
           progressNote.textContent = "";
           showToast("Could not read that file");
         };
@@ -707,7 +723,9 @@ Built for One File Tools.
       // ---- Mode tabs ----
 
       function setMode(nextMode) {
+        beginHashRequest();
         mode = nextMode;
+        progressNote.textContent = "";
         const isText = mode === "text";
         tabText.classList.toggle("active", isText);
         tabFile.classList.toggle("active", !isText);
@@ -758,6 +776,7 @@ Built for One File Tools.
       // ---- Clear ----
 
       btnClear.addEventListener("click", () => {
+        beginHashRequest();
         textInput.value = "";
         currentFile = null;
         fileInput.value = "";
