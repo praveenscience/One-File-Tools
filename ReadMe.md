@@ -248,7 +248,7 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Sitemap Generator~~ — ✅ [Built](tools/sitemap-generator.html) | Medium     |
 | ~~Canonical URL Checker~~ — ✅ [Built](tools/canonical-url-checker.html) | Medium     |
 | ~~JSON-LD / Schema.org Generator~~ — ✅ [Built](tools/jsonld-schema-generator.html) | Medium     |
-| ~~Hreflang Tag Generator — generate multi-language link tags~~ — ✅ [Built](tools/hreflang-tag-generator.html)     | Easy       |
+| ~~Hreflang Tag Generator~~ — ✅ [Built](tools/hreflang-tag-generator.html) | Easy       |
 | ~~Responsive Breakpoint Tester~~ — ✅ [Built](tools/responsive-breakpoint-tester.html) | Medium |
 | ~~Privacy Policy Generator — fill a form, get a basic privacy policy~~ | ✅ Built |
 
@@ -363,7 +363,6 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Heading Structure Visualizer~~ — ✅ [Built](tools/heading-structure-visualizer.html) | Easy       |
 | ~~Alt Text Helper~~ — ✅ [Built](tools/alt-text-helper.html) | Easy       |
 | ~~ARIA Role Reference~~ — ✅ [Built](tools/aria-role-reference.html) | Easy       |
-
 
 ### Quests — Interactive Games & Challenges
 
