@@ -1013,7 +1013,6 @@
         const hex = currentHslHex();
         const { r, g, b } = hexToRgb(hex);
 
-        pickerTriggerSwatch.style.backgroundColor = hex;
         drawSpectrum();
         updateMainUI(r, g, b);
       }
@@ -1104,7 +1103,14 @@
           if (oklchMatch[1].includes("%")) L /= 100;
           const C = parseFloat(oklchMatch[2]);
           const H = parseFloat(oklchMatch[3]);
-          return oklchToRgb(L, C, H);
+          const alpha = str.split("/")[1];
+          return { ...oklchToRgb(L, C, H), alpha: alpha ? parseFloat(alpha) || 0 : 1 };
+        }
+
+        // Read translucent colors before drawing, which can round RGB channels or erase them at zero alpha.
+        if (str.startsWith("rgba(")) {
+          const [r, g, b, alpha] = str.slice(5, -1).split(",").map(Number);
+          return { r, g, b, alpha };
         }
 
         // Rely on standard Canvas rendering to resolve all other colors natively
@@ -1117,21 +1123,23 @@
         ctx.fillRect(0, 0, 1, 1);
 
         const d = ctx.getImageData(0, 0, 1, 1).data;
-        return { r: d[0], g: d[1], b: d[2] };
+        return { r: d[0], g: d[1], b: d[2], alpha: d[3] / 255 };
       }
 
-      function isValidColor(s) {
+      function normalizeColor(s) {
         const d = document.createElement("div");
         d.style.color = s;
-        return d.style.color !== "";
+        return d.style.color;
       }
 
-      function updateMainUI(r, g, b) {
+      function updateMainUI(r, g, b, alpha = 1) {
         const hex = rgbToHex(r, g, b);
         const hsl = rgbToHsl(r, g, b);
         const oklch = rgbToOklch(r, g, b);
 
-        colorSwatch.style.backgroundColor = hex;
+        const swatch = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        colorSwatch.style.backgroundColor = swatch;
+        pickerTriggerSwatch.style.backgroundColor = swatch;
         previewValue.textContent = hex.toUpperCase();
 
         const name = getColorName(r, g, b);
@@ -1140,7 +1148,7 @@
         outputs.hex.el.textContent = hex.toLowerCase();
         outputs.rgb.el.textContent = `rgb(${r}, ${g}, ${b})`;
         outputs.hsl.el.textContent = `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`;
-        outputs.hsla.el.textContent = `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, 1)`;
+        outputs.hsla.el.textContent = `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, ${alpha})`;
         outputs.oklch.el.textContent = `oklch(${oklch.L.toFixed(4)} ${oklch.C.toFixed(4)} ${oklch.H.toFixed(1)})`;
       }
 
@@ -1149,14 +1157,14 @@
           errorMsg.textContent = "";
           return;
         }
-        if (!isValidColor(colorStr)) {
+        const normalized = normalizeColor(colorStr);
+        if (!normalized) {
           errorMsg.textContent = "Invalid color format.";
           return;
         }
         errorMsg.textContent = "";
 
-        const { r, g, b } = parseColor(colorStr);
-        const hex = rgbToHex(r, g, b);
+        const { r, g, b, alpha } = parseColor(normalized);
         const hsl = rgbToHsl(r, g, b);
 
         currentH = hsl.h;
@@ -1165,13 +1173,12 @@
         sliderH.value = currentH;
         sliderS.value = currentS;
         sliderL.value = currentL;
-        pickerTriggerSwatch.style.backgroundColor = hex;
 
-        updateMainUI(r, g, b);
+        updateMainUI(r, g, b, alpha);
       }
 
       function applyColorFromHex(hex) {
-        if (!isValidColor(hex)) return;
+        if (!normalizeColor(hex)) return;
 
         const { r, g, b } = hexToRgb(hex);
         const hsl = rgbToHsl(r, g, b);
@@ -1181,7 +1188,6 @@
         sliderH.value = currentH;
         sliderS.value = currentS;
         sliderL.value = currentL;
-        pickerTriggerSwatch.style.backgroundColor = hex;
         colorInput.value = hex;
         updateMainUI(r, g, b);
 
