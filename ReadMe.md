@@ -245,10 +245,10 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Meta Tag Generator~~ — ✅ [Built](tools/meta-tag-generator.html) | Easy       |
 | ~~Twitter / X Card Preview~~ — ✅ [Built](tools/twitter-x-card-preview.html) | Easy       |
 | ~~Robots.txt Generator~~ — ✅ [Built](tools/robots-txt-generator.html) | Easy       |
-| Sitemap Generator — create XML sitemaps                        | Medium     |
-| Canonical URL Checker — verify canonical tag setup             | Medium     |
-| JSON-LD / Schema.org Generator — build structured data         | Medium     |
-| Hreflang Tag Generator — generate multi-language link tags     | Easy       |
+| ~~Sitemap Generator~~ — ✅ [Built](tools/sitemap-generator.html) | Medium     |
+| ~~Canonical URL Checker~~ — ✅ [Built](tools/canonical-url-checker.html) | Medium     |
+| ~~JSON-LD / Schema.org Generator~~ — ✅ [Built](tools/jsonld-schema-generator.html) | Medium     |
+| ~~Hreflang Tag Generator — generate multi-language link tags~~ — ✅ [Built](tools/hreflang-tag-generator.html)     | Easy       |
 | ~~Responsive Breakpoint Tester~~ — ✅ [Built](tools/responsive-breakpoint-tester.html) | Medium |
 | ~~Privacy Policy Generator — fill a form, get a basic privacy policy~~ | ✅ Built |
 
@@ -256,11 +256,11 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 
 | Idea                                                                 | Difficulty |
 | -------------------------------------------------------------------- | ---------- |
-| Image Dimension Checker — inspect width, height, and aspect ratio    | Easy       |
-| Responsive Image Simulator — preview images at different breakpoints | Medium     |
+| ~~Image Dimension Checker~~ — ✅ [Built](tools/image-dimension-checker.html) | Easy       |
+| ~~Responsive Image Simulator~~ — ✅ [Built](tools/responsive-image-simulator.html) | Medium     |
 | ~~Aspect Ratio Calculator~~ — ✅ [Built](tools/aspect-ratio-calculator.html) | Easy  |
-| SVG Previewer — paste and preview SVG code instantly                 | Easy       |
-| Base64 Image Converter — convert images to/from Base64               | Easy       |
+| ~~SVG Previewer~~ — ✅ [Built](tools/svg-previewer.html) | Easy       |
+| ~~Base64 Image Converter~~ — ✅ [Built](tools/base64-image-converter.html) | Easy       |
 | ~~Favicon Generator~~ — ✅ [Built](tools/favicon-generator.html)     | Medium     |
 | ~~Image Metadata Viewer~~ — ✅ [Built](tools/image-metadata-viewer.html) | Medium     |
 | ~~Color Palette Extractor~~ — ✅ [Built](tools/color-palette-extractor.html)      | Medium     |
@@ -269,12 +269,12 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 
 | Idea                                                       | Difficulty |
 | ---------------------------------------------------------- | ---------- |
-| Color Picker — pick colors with HEX, RGB, HSL output       | Easy       |
-| Contrast Checker — verify WCAG contrast ratios             | Easy       |
+| ~~Color Picker~~ — ✅ [Built](tools/color-picker.html) | Easy       |
+| ~~Contrast Checker~~ — ✅ [Built](tools/contrast-checker.html) | Easy       |
 | ~~Palette Generator~~ — ✅ [Built](tools/palette-generator.html) | Medium     |
-| Gradient Builder — create CSS gradients visually           | Easy       |
+| ~~Gradient Builder~~ — ✅ [Built](tools/gradient-builder.html) | Easy       |
 | ~~CSS Color Converter~~ — ✅ [Built](tools/css-color-converter.html) | Easy      |
-| Tailwind Color Finder — find the closest Tailwind color    | Easy       |
+| ~~Tailwind Color Finder~~ — ✅ [Built](tools/tailwind-color-finder.html) | Easy       |
 
 ### CSS Tools
 
@@ -289,23 +289,23 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Flexbox Playground~~ — ✅ [Built](tools/flexbox-playground.html) | Medium     |
 | ~~CSS Unit Converter~~ — ✅ [Built](tools/css-unit-converter.html) | Easy       |
 | ~~Animation Cubic-Bezier Editor~~ — ✅ [Built](tools/animation-cubic-bezier-editor.html) | Medium     |
-| CSS Easing Visualizer — draw cubic-bezier curves with animated preview | Medium |
-| Tailwind → Vanilla CSS Converter — paste Tailwind classes, get equivalent CSS | Medium |
+| ~~CSS Easing Visualizer~~ — ✅ [Built](tools/css-easing-visualizer.html) | Medium |
+| ~~Tailwind → Vanilla CSS Converter~~ — ✅ [Built](tools/tailwind-vanilla-css-converter.html) | Medium |
 
 ### Text & Content
 
 | Idea                                                          | Difficulty |
 | ------------------------------------------------------------- | ---------- |
-| Lorem Ipsum Generator — generate placeholder text             | Easy       |
-| Word / Character Counter — count words, characters, sentences | Easy       |
+| ~~Lorem Ipsum Generator~~ — ✅ [Built](tools/lorem-ipsum-generator.html) | Easy       |
+| ~~Word / Character Counter~~ — ✅ [Built](tools/word-character-counter.html) | Easy       |
 | ~~Case Converter — transform text between cases~~ - ✅ [Built](tools/case-converter.html)    | Easy       |
-| Slug Generator — convert text to URL-friendly slugs           | Easy       |
+| ~~Slug Generator~~ — ✅ [Built](tools/slug-generator.html) | Easy       |
 | ~~Markdown Previewer~~ — ✅ [Built](tools/markdown-previewer.html) | Medium |
-| Text Diff Viewer — compare two blocks of text side by side    | Medium     |
-| Unicode Inspector — inspect Unicode characters and codepoints | Easy       |
-| HTML Entity Converter — encode/decode HTML entities and Unicode escapes | Easy |
+| ~~Text Diff Viewer~~ — ✅ [Built](tools/text-diff-viewer.html) | Medium     |
+| ~~Unicode Inspector~~ — ✅ [Built](tools/unicode-inspector.html) | Easy       |
+| ~~HTML Entity Converter~~ — ✅ [Built](tools/html-entity-converter.html) | Easy |
 | JSON to TypeScript — paste JSON, get TypeScript interfaces                   | Easy       |
-| Readme Template Generator — fill a form, get a polished README.md            | Easy       |
+| ~~Readme Template Generator~~ — ✅ [Built](tools/readme-template-generator.html) | Easy       |
 
 ### JSON & API
 
@@ -314,43 +314,43 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~JSON Formatter~~ — ✅ [Built](tools/json-formatter.html) | Easy       |
 | ~~JSON Diff Viewer~~ — ✅ [Built](tools/json-diff-viewer.html) | Medium |
 | ~~JWT Decoder~~ — ✅ [Built](tools/jwt-decoder.html)     | Easy       |
-| URL Encoder / Decoder — encode and decode URL strings    | Easy       |
+| ~~URL Encoder / Decoder~~ — ✅ [Built](tools/url-encoder-decoder.html) | Easy       |
 | ~~Base64 Encoder / Decoder~~ — ✅ [Built](tools/base64-encoder-decoder.html) | Easy       |
 | ~~Curl Builder~~ — ✅ [Built](tools/curl-builder.html) | Medium |
-| Query String Builder — build and parse URL query strings | Easy       |
-| YAML ↔ JSON Converter — convert between YAML and JSON formats | Easy    |
-| API Response Mocker — define a JSON shape, get a mock endpoint via Service Worker | Medium |
+| ~~Query String Builder~~ — ✅ [Built](tools/query-string-builder.html) | Easy       |
+| ~~YAML ↔ JSON Converter~~ — ✅ [Built](tools/yaml-json-converter.html) | Easy    |
+| ~~API Response Mocker~~ — ✅ [Built](tools/api-response-mocker.html) | Medium |
 
 ### Developer Utilities
 
 | Idea                                                         | Difficulty |
 | ------------------------------------------------------------ | ---------- |
-| Timestamp Converter — convert Unix timestamps to human dates | Easy       |
+| ~~Timestamp Converter~~ — ✅ [Built](tools/timestamp-converter.html) | Easy       |
 | Regex Tester — test regular expressions with live matching   | Medium     |
 | ~~Cron Expression Builder~~ — ✅ [Built](tools/cron-expression-builder.html) | Medium |
-| Hash Generator — generate MD5, SHA-1, SHA-256 hashes         | Easy       |
+| ~~Hash Generator~~ — ✅ [Built](tools/hash-generator.html) | Easy       |
 | ~~Password Generator~~ — ✅ [Built](tools/password-generator.html)        | Easy       |
 | ~~UUID Generator~~ — ✅ [Built](tools/uuid-generator.html)    | Easy       |
 | ~~Command Step Loader~~ — ✅ [Built](tools/command-step-loader.html) | Easy |
 | ~~Git Ignore Generator~~ — ✅ [Built](tools/git-ignore-generator.html) | Easy |
 | ~~QR Code Generator~~ — ✅ [Built](tools/qr-code-generator.html)        | Easy       |
-| Commit Message Generator — create conventional commit messages | Easy     |
-| Chmod Calculator — toggle permission bits, see numeric and symbolic notation | Easy |
-| Crontab Explainer — paste a cron expression, see next 5 run times in plain English | Easy |
+| ~~Commit Message Generator~~ — ✅ [Built](tools/commit-message-generator.html) | Easy     |
+| ~~Chmod Calculator~~ — ✅ [Built](tools/chmod-calculator.html) | Easy |
+| ~~Crontab Explainer~~ — ✅ [Built](tools/crontab-explainer.html) | Easy |
 | Epoch Converter — convert between Unix timestamps and human-readable dates   | Easy       |
-| JWT Builder — create and sign JWTs with custom payloads for testing          | Medium     |
+| ~~JWT Builder~~ — ✅ [Built](tools/jwt-builder.html) | Medium     |
 | Diff Patch Applier — paste a unified diff and see the result applied         | Medium     |
 
 ### Browser & Network
 
 | Idea                                                         | Difficulty |
 | ------------------------------------------------------------ | ---------- |
-| User Agent Parser — parse and explain user agent strings     | Easy       |
-| Viewport / Screen Info — display device and viewport details | Easy       |
-| Cookie Viewer — view and manage browser cookies              | Easy       |
-| LocalStorage Explorer — browse and edit localStorage         | Easy       |
-| HTTP Header Inspector — view response headers for a URL      | Medium     |
-| DNS Record Lookup — query A, AAAA, MX, TXT, CNAME via DNS-over-HTTPS | Medium |
+| ~~User Agent Parser~~ — ✅ [Built](tools/user-agent-parser.html) | Easy       |
+| ~~Viewport / Screen Info~~ — ✅ [Built](tools/viewport-screen-info.html) | Easy       |
+| ~~Cookie Viewer~~ — ✅ [Built](tools/cookie-viewer.html) | Easy       |
+| ~~LocalStorage Explorer~~ — ✅ [Built](tools/localstorage-explorer.html) | Easy       |
+| ~~HTTP Header Inspector~~ — ✅ [Built](tools/http-header-inspector.html) | Medium     |
+| ~~DNS Record Lookup~~ — ✅ [Built](tools/dns-record-lookup.html) | Medium |
 | WebSocket Tester — connect to a WS endpoint, send/receive messages          | Medium     |
 | CORS Debugger — explain CORS errors and suggest fixes                        | Easy       |
 | LinkedIn Timestamp Finder — extract the hidden post date from a LinkedIn URL | Easy       |
@@ -359,10 +359,11 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 
 | Idea                                                         | Difficulty |
 | ------------------------------------------------------------ | ---------- |
-| Contrast Checker (A11y) — WCAG 2.1 AA/AAA compliance checker | Easy      |
-| Heading Structure Visualizer — visualize heading hierarchy   | Easy       |
-| Alt Text Helper — preview and validate image alt text        | Easy       |
-| ARIA Role Reference — quick reference for ARIA roles         | Easy       |
+| ~~Contrast Checker (A11y)~~ — ✅ [Built](tools/contrast-checker-a11y.html) | Easy      |
+| ~~Heading Structure Visualizer~~ — ✅ [Built](tools/heading-structure-visualizer.html) | Easy       |
+| ~~Alt Text Helper~~ — ✅ [Built](tools/alt-text-helper.html) | Easy       |
+| ~~ARIA Role Reference~~ — ✅ [Built](tools/aria-role-reference.html) | Easy       |
+
 
 ### Quests — Interactive Games & Challenges
 
