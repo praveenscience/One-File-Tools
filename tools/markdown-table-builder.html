@@ -880,8 +880,57 @@
         container.innerHTML = html;
       }
 
+      function parseDelimited(text) {
+        const firstValue = text.search(/[^,\s]/);
+        if (firstValue === -1) throw new Error("Missing header");
+        text = text.slice(text.lastIndexOf("\n", firstValue) + 1);
+        const header = text.split("\n", 1)[0];
+        const delimiter = header.replace(/"[^"]*"/g, "").includes("\t") ? "\t" : ",";
+        const rows = [];
+        let row = [];
+        let field = "";
+        let quoted = false;
+        let closed = false;
+
+        for (let i = 0; i <= text.length; i++) {
+          const char = text[i];
+          if (quoted) {
+            if (char === undefined) throw new Error("Unclosed quoted field");
+            if (char === '"' && text[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else if (char === '"') {
+              quoted = false;
+              closed = true;
+            } else {
+              // Grid cells and Markdown table rows are single-line.
+              field += char === "\n" ? " " : char;
+            }
+          } else if (char === delimiter || char === "\n" || char === undefined) {
+            if (char === delimiter || row.length || closed || field.trim()) {
+              row.push(closed ? field : field.trim());
+            }
+            if (char !== delimiter && row.length) {
+              rows.push(row);
+              row = [];
+            }
+            field = "";
+            closed = false;
+          } else if (closed) {
+            if (char.trim()) throw new Error("Unexpected text after quoted field");
+          } else if (char === '"' && !field.trim()) {
+            quoted = true;
+            field = "";
+          } else {
+            field += char;
+          }
+        }
+        return rows;
+      }
+
       function parseImport() {
-        const raw = $("importInput").value.trim();
+        const input = $("importInput").value;
+        const raw = input.trim();
         if (!raw) return;
 
         try {
@@ -894,17 +943,10 @@
               state.rows = items.map((item) => state.headers.map((h) => String(item[h] ?? "")));
             }
           } else {
-            const lines = raw
-              .split("\n")
-              .map((l) => l.trim())
-              .filter(Boolean);
-            if (lines.length > 0) {
-              const delimiter = lines[0].includes("\t") ? "\t" : ",";
-              const parsed = lines.map((line) => line.split(delimiter).map((c) => c.trim().replace(/^["']|["']$/g, "")));
-              state.headers = parsed[0];
-              state.alignments = state.headers.map(() => "left");
-              state.rows = parsed.slice(1);
-            }
+            const [headers, ...rows] = parseDelimited(input);
+            state.headers = headers;
+            state.alignments = headers.map(() => "left");
+            state.rows = rows;
           }
           renderGrid();
           saveAndRender();
@@ -946,7 +988,7 @@
       }
 
       function escapeAttr(str) {
-        return String(str || "").replace(/"/g, "&quot;");
+        return escapeHtml(str).replace(/"/g, "&quot;");
       }
 
       function escapeHtml(str) {
