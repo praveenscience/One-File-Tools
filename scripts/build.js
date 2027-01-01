@@ -702,34 +702,35 @@ const resumeThemes = themesData.resume.map(mapTheme("resume"));
 const portfolioThemes = themesData.portfolio.map(mapTheme("portfolio"));
 
 // Build JSON data for the script block (used by modal + search)
-const siteJson = JSON.stringify({ title: site.title, tagline: site.tagline, url: site.url, github: site.github });
-const categoriesJson = JSON.stringify(categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
-const toolsJson = JSON.stringify(toolsData.map((t) => ({
+const safeJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
+const siteJson = safeJson({ title: site.title, tagline: site.tagline, url: site.url, github: site.github });
+const categoriesJson = safeJson(categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
+const toolsJson = safeJson(toolsData.map((t) => ({
   id: t.id, name: t.name, shortDescription: t.shortDescription, longDescription: tools.find((x) => x.id === t.id)?.longDescription || "",
   category: t.category, tags: t.tags, techStack: t.techStack, difficulty: t.difficulty
 })));
-const resumeThemesJson = JSON.stringify(resumeThemes);
-const portfolioThemesJson = JSON.stringify(portfolioThemes);
-const questsJson = JSON.stringify(questsDataBuilt.map((q) => ({
+const resumeThemesJson = safeJson(resumeThemes);
+const portfolioThemesJson = safeJson(portfolioThemes);
+const questsJson = safeJson(questsDataBuilt.map((q) => ({
   id: q.id, name: q.name, shortDescription: q.shortDescription, longDescription: quests.find((x) => x.id === q.id)?.longDescription || "",
   category: q.category, tags: q.tags, techStack: q.techStack, difficulty: q.difficulty
 })));
-const questCategoriesJson = JSON.stringify(questCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
-const quizzesJson = JSON.stringify(quizzesDataBuilt.map((q) => ({
+const questCategoriesJson = safeJson(questCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
+const quizzesJson = safeJson(quizzesDataBuilt.map((q) => ({
   id: q.id, name: q.name, shortDescription: q.shortDescription, longDescription: quizzes.find((x) => x.id === q.id)?.longDescription || "",
   category: q.category, tags: q.tags, techStack: q.techStack, difficulty: q.difficulty
 })));
-const quizCategoriesJson = JSON.stringify(quizCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
-const dsJson = JSON.stringify(dsDataBuilt.map((d) => ({
+const quizCategoriesJson = safeJson(quizCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
+const dsJson = safeJson(dsDataBuilt.map((d) => ({
   id: d.id, name: d.name, shortDescription: d.shortDescription, longDescription: designs.find((x) => x.id === d.id)?.longDescription || "",
   category: d.category, tags: d.tags, techStack: d.techStack, frameworks: d.frameworks, difficulty: d.difficulty
 })));
-const dsCategoriesJson = JSON.stringify(dsCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
-const instrumentsJson = JSON.stringify(instrumentsDataBuilt.map((inst) => ({
+const dsCategoriesJson = safeJson(dsCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
+const instrumentsJson = safeJson(instrumentsDataBuilt.map((inst) => ({
   id: inst.id, name: inst.name, shortDescription: inst.shortDescription, longDescription: instruments.find((x) => x.id === inst.id)?.longDescription || "",
   category: inst.category, tags: inst.tags, techStack: inst.techStack, difficulty: inst.difficulty
 })));
-const instrumentCategoriesJson = JSON.stringify(instrumentCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
+const instrumentCategoriesJson = safeJson(instrumentCategories.map((c) => ({ id: c.id, name: c.name, icon: c.icon })));
 
 // ── Inject into template ──
 
