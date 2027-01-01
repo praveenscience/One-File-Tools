@@ -176,7 +176,9 @@
         font-size: 0.875rem;
         font-weight: 500;
         cursor: pointer;
-        transition: background-color 0.15s ease, border-color 0.15s ease;
+        transition:
+          background-color 0.15s ease,
+          border-color 0.15s ease;
       }
 
       .btn:hover {
@@ -627,9 +629,7 @@
         // Sample Traces
         // ========================================
         const SAMPLES = {
-          java:
-            "java.lang.IllegalStateException: Failed to process checkout for user <script>alert(1)</scr" +
-            'ipt>\\n\\tat com.shop.service.CheckoutService.submitOrder(CheckoutService.java:84)\\n\\tat com.shop.controller.OrderController.create(OrderController.java:41)\\n\\tat org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:255)\\n\\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\\nCaused by: java.lang.NullPointerException: Cannot invoke "Address.getZip()" because "shipping" is null\\n\\tat com.shop.domain.OrderValidator.validateAddress(OrderValidator.java:29)\\n\\tat com.shop.service.CheckoutService.submitOrder(CheckoutService.java:79)',
+          java: "java.lang.IllegalStateException: Failed to process checkout for user <script>alert(1)</scr" + 'ipt>\\n\\tat com.shop.service.CheckoutService.submitOrder(CheckoutService.java:84)\\n\\tat com.shop.controller.OrderController.create(OrderController.java:41)\\n\\tat org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:255)\\n\\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\\nCaused by: java.lang.NullPointerException: Cannot invoke "Address.getZip()" because "shipping" is null\\n\\tat com.shop.domain.OrderValidator.validateAddress(OrderValidator.java:29)\\n\\tat com.shop.service.CheckoutService.submitOrder(CheckoutService.java:79)',
           python: `Traceback (most recent call last):
   File "/Users/alex/projects/api/app/routes/orders.py", line 47, in create_order
     total = calculate_discount(payload["coupon"])
@@ -650,9 +650,9 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
         // ========================================
         const JAVA_LIB_PREFIXES = ["java.", "javax.", "jdk.", "sun.", "com.sun.", "org.springframework.", "org.hibernate.", "org.apache.", "io.netty.", "reactor.", "kotlin.", "kotlinx.", "org.junit.", "org.mockito.", "com.fasterxml.jackson.", "org.gradle.", "org.eclipse."];
 
-        const PYTHON_LIB_MARKERS = ["site-packages", "dist-packages", "/usr/lib/python", "/usr/local/lib/python", "/library/frameworks/python.framework", "\\python\\python", "\\lib\\python", "<frozen ", "importlib"];
+        const PYTHON_LIB_MARKERS = ["site-packages", "dist-packages", "/usr/lib/python", "/usr/local/lib/python", "/library/frameworks/python.framework", "\\python\\python", "\\lib\\python", "<frozen ", "/importlib/", "\\importlib\\"];
 
-        const JS_LIB_MARKERS = ["node_modules", "node:internal", "internal/", "(node:", "webpack-internal://", "chrome-extension://", "moz-extension://", "safari-extension://"];
+        const JS_LIB_MARKERS = ["node_modules", "node:internal", "(node:", "webpack-internal://", "chrome-extension://", "moz-extension://", "safari-extension://"];
 
         // ========================================
         // DOM Elements
@@ -714,13 +714,13 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
 
         function redactPaths(value) {
           if (!value) return value;
-          // Cover /Users/<name>/, /home/<name>/, C:\Users\<name>\, and JSON-escaped C:\\Users\\<name>\\
-          return value
-            .replace(/\/Users\/[^/\s:)"']+\//g, "~/")
-            .replace(/\/home\/[^/\s:)"']+\//g, "~/")
-            .replace(/[A-Za-z]:\\\\Users\\\\[^\\\s:)"']+\\\\/g, "~\\\\")
-            .replace(/[A-Za-z]:\\Users\\[^\\\s:)"']+\\/g, "~\\")
-            .replace(/[A-Za-z]:\/Users\/[^/\s:)"']+\//g, "~/");
+          // Match complete home-directory prefixes in a single pass so Windows drive prefixes
+          // are consumed first and usernames with spaces are matched up to the next separator.
+          return value.replace(/[A-Za-z]:\\\\Users\\\\[^\\\r\n:)"']+\\\\|[A-Za-z]:\\Users\\[^\\\r\n:)"']+\\|[A-Za-z]:\/Users\/[^/\r\n:)"']+\/|\/(?:Users|home)\/[^/\s:)"']+\//g, (match) => {
+            if (match.includes("\\\\")) return "~\\\\";
+            if (match.includes("\\")) return "~\\";
+            return "~/";
+          });
         }
 
         function applyRedaction(text) {
@@ -734,18 +734,10 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
           if (/Traceback \(most recent call last\):/m.test(text) || /^\s*File\s+"[^"]+",\s+line\s+\d+/m.test(text)) {
             return "python";
           }
-          if (
-            /^\s*at\s+(?:[\w.$<>]+\/)?[\w.$<>]+\((?:[^)]*\.java:\d+|Unknown Source|Native Method)\)/m.test(text) ||
-            /^Caused by:\s+[\w.$]+/m.test(text) ||
-            /^\s*\.\.\.\s+\d+\s+more/m.test(text)
-          ) {
+          if (/^\s*at\s+(?:[\w.$<>]+\/)?[\w.$<>]+\((?:[^)]*\.java:\d+|Unknown Source|Native Method)\)(?:\s+~?\[[^\]]+\])?/m.test(text) || /^\s*(?:Caused by|Suppressed):\s+[\w.$]+/m.test(text) || /^\s*\.\.\.\s+\d+\s+more/m.test(text)) {
             return "java";
           }
-          if (
-            /^\s*at\s+.+\((?:.+:\d+:\d+|node:[^)]+)\)/m.test(text) ||
-            /^\s*at\s+(?:file:\/\/|https?:\/\/|\/|[A-Za-z]:\\|node:).+:\d+:\d+/m.test(text) ||
-            /^\s*[\w$.<>[\] ]*@(?:https?:\/\/|file:\/\/|\/|[A-Za-z]:\\).+:\d+(?::\d+)?\s*$/m.test(text)
-          ) {
+          if (/^\s*at\s+.+\((?:.+:\d+:\d+|node:[^)]+)\)(?:\s*\{)?/m.test(text) || /^\s*at\s+(?:file:\/\/|https?:\/\/|\/|[A-Za-z]:\\|node:).+:\d+:\d+(?:\s*\{)?/m.test(text) || /^\s*[\w$.<>[\] ]*@(?:https?:\/\/|file:\/\/|\/|[A-Za-z]:\\).+:\d+(?::\d+)?\s*$/m.test(text)) {
             return "javascript";
           }
           return "unknown";
@@ -759,36 +751,87 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
           return JAVA_LIB_PREFIXES.some((prefix) => clean.startsWith(prefix));
         }
 
+        function splitExceptionHeader(line) {
+          const colonIdx = line.indexOf(":");
+          return {
+            errorType: colonIdx >= 0 ? line.slice(0, colonIdx).trim() : line.trim(),
+            errorMsg: colonIdx >= 0 ? line.slice(colonIdx + 1).trim() : ""
+          };
+        }
+
+        function buildRootBlockFromPreLines(preLines, headerRegex, defaultLabel, fallbackType) {
+          let headerIdx = -1;
+          for (let i = preLines.length - 1; i >= 0; i--) {
+            if (headerRegex.test(preLines[i].trim())) {
+              headerIdx = i;
+              break;
+            }
+          }
+
+          if (headerIdx === -1) {
+            if (preLines.length === 0) {
+              return { chainLabel: defaultLabel, contextNotes: [], errorType: fallbackType, errorMsg: "", frames: [] };
+            }
+            const first = splitExceptionHeader(preLines[0]);
+            return {
+              chainLabel: defaultLabel,
+              contextNotes: [],
+              errorType: first.errorType,
+              errorMsg: [first.errorMsg, ...preLines.slice(1)].filter(Boolean).join("\n"),
+              frames: []
+            };
+          }
+
+          const header = splitExceptionHeader(preLines[headerIdx].trim());
+          const extraMsg = preLines.slice(headerIdx + 1).map((l) => l.trimEnd());
+          return {
+            chainLabel: defaultLabel,
+            contextNotes: preLines.slice(0, headerIdx).map((l) => l.trimEnd()),
+            errorType: header.errorType,
+            errorMsg: [header.errorMsg, ...extraMsg].filter(Boolean).join("\n"),
+            frames: []
+          };
+        }
+
         function parseJava(lines) {
+          const JAVA_HEADER_RE = /^(?:[a-zA-Z_][\w$]*\.)+[a-zA-Z_][\w$]*(?::.*)?$|^[A-Z][\w$]*(?:Exception|Error|Throwable)(?::.*)?$/;
           const blocks = [];
+          const preLines = [];
           let current = null;
 
           for (const rawLine of lines) {
             const line = rawLine.trimEnd();
             if (!line.trim()) continue;
 
-            const causedMatch = line.match(/^(Caused by|Suppressed):\s*(.+)$/);
+            const causedMatch = line.match(/^\s*(Caused by|Suppressed):\s*(.+)$/);
             if (causedMatch) {
+              if (!current && preLines.length > 0) {
+                blocks.push(buildRootBlockFromPreLines(preLines, JAVA_HEADER_RE, "Top-Level Exception", "Java Stack Trace"));
+                preLines.length = 0;
+              }
               const [, kind, rest] = causedMatch;
-              const colonIdx = rest.indexOf(":");
+              const header = splitExceptionHeader(rest);
               current = {
                 chainLabel: kind,
-                errorType: colonIdx >= 0 ? rest.slice(0, colonIdx).trim() : rest.trim(),
-                errorMsg: colonIdx >= 0 ? rest.slice(colonIdx + 1).trim() : "",
+                contextNotes: [],
+                errorType: header.errorType,
+                errorMsg: header.errorMsg,
                 frames: []
               };
               blocks.push(current);
               continue;
             }
 
-            const frameMatch = line.match(/^\s*at\s+([^\s(]+)\(([^)]*)\)\s*$/);
+            const frameMatch = line.match(/^\s*at\s+([^\s(]+)\(([^)]*)\)(?:\s+(~?\[[^\]]+\]))?\s*$/);
             if (frameMatch) {
               if (!current) {
-                current = { chainLabel: "Root Exception", errorType: "Java Stack Trace", errorMsg: "", frames: [] };
+                current = buildRootBlockFromPreLines(preLines, JAVA_HEADER_RE, "Top-Level Exception", "Java Stack Trace");
+                preLines.length = 0;
                 blocks.push(current);
               }
               const fn = frameMatch[1];
               const loc = frameMatch[2];
+              const jarMeta = frameMatch[3] || "";
               const lineMatch = loc.match(/^(.+):(\d+)$/);
               const file = lineMatch ? lineMatch[1] : loc;
               const lineNum = lineMatch ? lineMatch[2] : "";
@@ -798,6 +841,7 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
                 fn,
                 file: file || "(unknown)",
                 line: lineNum,
+                jarMeta,
                 copyTarget: isSyntheticLoc ? "" : lineNum ? `${file}:${lineNum}` : file,
                 isLibrary: isJavaLib(fn) || isSyntheticLoc
               });
@@ -811,14 +855,7 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
             }
 
             if (!current) {
-              const colonIdx = line.indexOf(":");
-              current = {
-                chainLabel: "Top-Level Exception",
-                errorType: colonIdx >= 0 ? line.slice(0, colonIdx).trim() : line.trim(),
-                errorMsg: colonIdx >= 0 ? line.slice(colonIdx + 1).trim() : "",
-                frames: []
-              };
-              blocks.push(current);
+              preLines.push(line);
             } else if (current.frames.length === 0) {
               current.errorMsg = current.errorMsg ? `${current.errorMsg}\n${line}` : line;
             } else {
@@ -826,10 +863,19 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
             }
           }
 
+          if (!current && preLines.length > 0) {
+            blocks.push(buildRootBlockFromPreLines(preLines, JAVA_HEADER_RE, "Root Exception", "Java Stack Trace"));
+          }
+
           if (blocks.length === 1) {
             blocks[0].chainLabel = "Root Exception";
           } else if (blocks.length > 1) {
-            blocks[blocks.length - 1].chainLabel = `${blocks[blocks.length - 1].chainLabel} (Root Cause)`;
+            for (let i = blocks.length - 1; i >= 0; i--) {
+              if (blocks[i].chainLabel === "Caused by") {
+                blocks[i].chainLabel = "Caused by (Root Cause)";
+                break;
+              }
+            }
           }
 
           return blocks;
@@ -908,10 +954,15 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
               blocks.push(current);
             }
 
-            const errMatch = line.match(/^([A-Za-z_][\w.]*(?:Error|Exception|Warning|Exit|Interrupt)?):\s*(.*)$/);
-            if (errMatch && !line.startsWith(" ")) {
-              current.errorType = errMatch[1];
-              current.errorMsg = errMatch[2];
+            const errWithMsg = line.match(/^([A-Za-z_][\w.]*):\s*(.*)$/);
+            const bareErr = !errWithMsg && !line.startsWith(" ") ? line.match(/^([A-Za-z_][\w.]*(?:Error|Exception|Warning|Exit|Interrupt)|StopIteration|StopAsyncIteration)$/) || (current.frames.length > 0 && !line.startsWith(" ") ? line.match(/^([A-Za-z_][\w.]*)$/) : null) : null;
+
+            if (errWithMsg && !line.startsWith(" ")) {
+              current.errorType = errWithMsg[1];
+              current.errorMsg = errWithMsg[2];
+            } else if (bareErr) {
+              current.errorType = bareErr[1];
+              current.errorMsg = "";
             } else if (current.frames.length === 0 && !current.errorMsg) {
               current.errorMsg = line.trim();
             } else {
@@ -932,33 +983,43 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
         }
 
         function parseJavaScript(lines) {
+          const JS_HEADER_RE = /^(?:[A-Za-z_$][\w$.]*(?:Error|Exception)|Error)(?::\s*.*)?$/;
           const blocks = [];
+          const preLines = [];
           let current = null;
 
           for (const rawLine of lines) {
             const line = rawLine.trimEnd();
             if (!line.trim()) continue;
 
-            const causedMatch = line.match(/^\s*(?:Caused by:|\[cause\]:)\s*(.+)$/);
+            // Ignore standalone closing brace from Node.js util.inspect error formatting
+            if (line.trim() === "}" && current) continue;
+
+            const causedMatch = line.match(/^\s*(?:Caused by:|(\[cause\]:))\s*(.+)$/);
             if (causedMatch) {
-              const rest = causedMatch[1];
-              const colonIdx = rest.indexOf(":");
+              if (!current && preLines.length > 0) {
+                blocks.push(buildRootBlockFromPreLines(preLines, JS_HEADER_RE, "Root Error", "JavaScript Error"));
+                preLines.length = 0;
+              }
+              const isNodeCause = Boolean(causedMatch[1]);
+              const header = splitExceptionHeader(causedMatch[2]);
               current = {
-                chainLabel: "Caused by",
-                errorType: colonIdx >= 0 ? rest.slice(0, colonIdx).trim() : rest.trim(),
-                errorMsg: colonIdx >= 0 ? rest.slice(colonIdx + 1).trim() : "",
+                chainLabel: isNodeCause ? "[cause]" : "Caused by",
+                contextNotes: [],
+                errorType: header.errorType,
+                errorMsg: header.errorMsg,
                 frames: []
               };
               blocks.push(current);
               continue;
             }
 
-            // Match V8/Node ("at fn (file:line:col)" or "at file:line:col") and Firefox/Safari ("fn@url:line:col")
+            // Match V8/Node ("at fn (file:line:col) {" or "at file:line:col {") and Firefox/Safari ("fn@url:line:col")
             let fn = "(anonymous)";
             let loc = "";
             let isFrame = false;
-            const withParen = line.match(/^\s*at\s+(.+?)\s+\((.+)\)\s*$/);
-            const noParen = !withParen ? line.match(/^\s*at\s+(.+?)\s*$/) : null;
+            const withParen = line.match(/^\s*at\s+(.+?)\s+\((.+?)\)(?:\s*\{)?\s*$/);
+            const noParen = !withParen ? line.match(/^\s*at\s+(.+?)(?:\s*\{)?\s*$/) : null;
             const firefoxMatch = !withParen && !noParen ? line.match(/^\s*([^@\s]*)@(.+)\s*$/) : null;
 
             if (withParen) {
@@ -966,7 +1027,7 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
               loc = withParen[2];
               isFrame = true;
             } else if (noParen) {
-              loc = noParen[1];
+              loc = noParen[1].replace(/\s*\{$/, "").trim();
               isFrame = true;
             } else if (firefoxMatch) {
               fn = firefoxMatch[1] || "(anonymous)";
@@ -976,7 +1037,8 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
 
             if (isFrame) {
               if (!current) {
-                current = { chainLabel: "Root Error", errorType: "JavaScript Error", errorMsg: "", frames: [] };
+                current = buildRootBlockFromPreLines(preLines, JS_HEADER_RE, "Root Error", "JavaScript Error");
+                preLines.length = 0;
                 blocks.push(current);
               }
               const locParts = loc.match(/^(.*):(\d+):(\d+)$/) || loc.match(/^(.*):(\d+)$/);
@@ -996,19 +1058,16 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
             }
 
             if (!current) {
-              const colonIdx = line.indexOf(":");
-              current = {
-                chainLabel: "Root Error",
-                errorType: colonIdx >= 0 ? line.slice(0, colonIdx).trim() : line.trim(),
-                errorMsg: colonIdx >= 0 ? line.slice(colonIdx + 1).trim() : "",
-                frames: []
-              };
-              blocks.push(current);
+              preLines.push(line);
             } else if (current.frames.length === 0) {
               current.errorMsg = current.errorMsg ? `${current.errorMsg}\n${line}` : line;
             } else {
               current.frames.push({ isNote: true, raw: line.trim() });
             }
+          }
+
+          if (!current && preLines.length > 0) {
+            blocks.push(buildRootBlockFromPreLines(preLines, JS_HEADER_RE, "Root Error", "JavaScript Error"));
           }
 
           return blocks;
@@ -1084,6 +1143,15 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
             const listEl = document.createElement("ul");
             listEl.className = "frame-list";
 
+            if (block.contextNotes && block.contextNotes.length > 0) {
+              for (const ctxLine of block.contextNotes) {
+                const ctxLi = document.createElement("li");
+                ctxLi.className = "frame-note";
+                ctxLi.textContent = applyRedaction(ctxLine);
+                listEl.appendChild(ctxLi);
+              }
+            }
+
             let visibleInBlock = 0;
             for (const frame of block.frames) {
               if (frame.isNote) {
@@ -1123,7 +1191,8 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
 
               const locDiv = document.createElement("div");
               locDiv.className = "frame-loc";
-              locDiv.textContent = applyRedaction(frame.line ? `${frame.file}:${frame.line}` : frame.file);
+              const locBase = frame.line ? `${frame.file}:${frame.line}` : frame.file;
+              locDiv.textContent = applyRedaction(frame.jarMeta ? `${locBase} ${frame.jarMeta}` : locBase);
 
               mainDiv.append(fnDiv, locDiv);
 
@@ -1235,19 +1304,28 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
           }
 
           for (const block of lastParsed.blocks) {
-            const isCaused = block.chainLabel.startsWith("Caused by") || block.chainLabel.startsWith("Suppressed");
-            const prefix = isCaused ? `${block.chainLabel.replace(" (Root Cause)", "")}: ` : "";
+            if (block.contextNotes && block.contextNotes.length > 0) {
+              for (const ctxLine of block.contextNotes) {
+                outLines.push(applyRedaction(ctxLine));
+              }
+            }
+            const isSuppressed = block.chainLabel === "Suppressed";
+            const isCaused = block.chainLabel.startsWith("Caused by");
+            const isNodeCause = block.chainLabel === "[cause]";
+            const prefix = isSuppressed ? "\tSuppressed: " : isCaused ? "Caused by: " : isNodeCause ? "[cause]: " : "";
+            const frameIndent = isSuppressed ? "\t\t" : "  ";
             const msgPart = block.errorMsg ? `: ${applyRedaction(block.errorMsg)}` : "";
             outLines.push(`${prefix}${applyRedaction(block.errorType)}${msgPart}`);
 
             for (const frame of block.frames) {
               if (frame.isNote) {
-                outLines.push(`  ${applyRedaction(frame.raw)}`);
+                outLines.push(`${frameIndent}${applyRedaction(frame.raw)}`);
                 continue;
               }
               if (hideLib && frame.isLibrary) continue;
               const loc = frame.line ? `${frame.file}:${frame.line}` : frame.file;
-              outLines.push(`  at ${applyRedaction(frame.fn)} (${applyRedaction(loc)})`);
+              const jarSuffix = frame.jarMeta ? ` ${frame.jarMeta}` : "";
+              outLines.push(`${frameIndent}at ${applyRedaction(frame.fn)} (${applyRedaction(loc)})${jarSuffix}`);
             }
             outLines.push("");
           }
