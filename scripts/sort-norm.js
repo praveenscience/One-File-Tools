@@ -29,7 +29,7 @@ const TAG_ALIASES = {
 function normalizeTag(tag) {
   if (tag === null || tag === undefined) return "";
   const key = String(tag).trim().toLowerCase();
-  return TAG_ALIASES[key] || key;
+  return Object.hasOwn(TAG_ALIASES, key) ? TAG_ALIASES[key] : key;
 }
 
 const file = process.argv[2];
