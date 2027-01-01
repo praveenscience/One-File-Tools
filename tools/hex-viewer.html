@@ -1,0 +1,1513 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hex Viewer - One File Tools</title>
+    <meta name="description" content="Look at the bytes of any file, even with gigabytes. See what it really is, the numbers at every byte, and where a PNG, JPEG, ZIP, GIF or WAV is damaged. Nothing leaves the page." />
+    <style>
+      /* Memory dumps were printed on paper with green bars, and holes on both sides. */
+      /* light-dark() takes the first color in the light theme and the second one in the dark. */
+      :root {
+        color-scheme: light dark;
+        --room: light-dark(#e7e5df, #151614);
+        --paper: light-dark(#fefefb, #1e201d);
+        --bar: light-dark(#dcefdf, #24332a);
+        --ink: light-dark(#1b1e1c, #e8e8e1);
+        --quiet: light-dark(#555a54, #a9ada4);
+        --line: light-dark(#bfc0b7, #474b44);
+        --green: light-dark(#1d6040, #93d6ae);
+        --pen: light-dark(#b01e19, #ffa196);
+        --marker: light-dark(#ffe25a, #e2c33c);
+        --edge: var(--green);
+        --sans: system-ui, sans-serif;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+        --tall: clamp(20rem, 65vh, 46rem);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        max-width: 1262px;
+        margin: 0 auto;
+        padding: 0 clamp(0.75rem, 3vw, 1.25rem) 1rem;
+        background: var(--room);
+        color: var(--ink);
+        font: 0.9rem/1.45 var(--sans);
+      }
+      h1 {
+        font: 700 1.3rem/1.2 var(--mono);
+      }
+      h2 {
+        font-size: 0.95rem;
+      }
+      :focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      header p,
+      footer,
+      .hint {
+        color: var(--quiet);
+      }
+      .bad {
+        color: var(--pen);
+      }
+
+      /* ---------- Buttons, fields and the two columns ---------- */
+      button,
+      input,
+      select {
+        padding: 0.25rem 0.6rem;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: var(--paper);
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover:enabled {
+        border-color: var(--green);
+        color: var(--green);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      #open {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      #pattern,
+      #offset {
+        font: 0.8rem/1.65 var(--mono);
+      }
+      ::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+      [aria-invalid="true"] {
+        border-color: var(--pen);
+      }
+
+      header,
+      form,
+      .line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 0.5rem;
+      }
+      header {
+        padding: 0.8rem 0 0.6rem;
+      }
+      header > div {
+        flex: 1 1 16rem;
+      }
+      .line > p {
+        flex: 1;
+      }
+
+      /* The numbers go below the bytes when there is no room beside them. */
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        align-items: start;
+      }
+      section,
+      .side {
+        display: grid;
+        flex: 1 1 24rem;
+        gap: 0.5rem;
+        min-width: 0;
+      }
+      main > section {
+        flex: 0 1 43.4rem;
+      }
+      #about {
+        flex: 1 1 100%;
+        overflow-wrap: anywhere;
+      }
+
+      /* ---------- The paper ---------- */
+      .paper {
+        border: 1px solid var(--line);
+        background: var(--paper);
+        font: 0.8125rem/1.375rem var(--mono);
+      }
+      .dragging .paper {
+        outline: 2px dashed var(--green);
+      }
+      #dump {
+        height: var(--tall);
+        overflow-y: scroll;
+        user-select: none;
+      }
+      /* It stays where it is while the space around it scrolls. */
+      .window {
+        position: sticky;
+        top: 0;
+        height: min(var(--tall), 100%);
+        overflow: hidden;
+      }
+      #empty {
+        display: grid;
+        place-content: center;
+        height: var(--tall);
+        padding: 1.5rem;
+        text-align: center;
+        font: 0.95rem/1.6 var(--sans);
+      }
+
+      .row {
+        position: relative;
+        display: flex;
+        gap: 1.1rem;
+        height: 1.375rem;
+        margin: 0 1.5rem;
+        padding: 0 0.7rem;
+        border: 1px dashed var(--line);
+        border-width: 0 1px;
+        white-space: pre;
+      }
+      .row.green {
+        background: var(--bar);
+      }
+      .holes::before,
+      .holes::after {
+        content: "○";
+        position: absolute;
+        left: -1.35rem;
+        color: var(--line);
+        font-size: 1.15rem;
+      }
+      .holes::after {
+        right: -1.35rem;
+        left: auto;
+      }
+
+      .row > span {
+        display: flex;
+      }
+      .bytes {
+        width: 23.22rem;
+      }
+      .bytes > span {
+        width: 1.42rem;
+        border-left: 2px solid transparent;
+        text-align: center;
+      }
+      .bytes > :nth-child(9) {
+        width: 1.92rem;
+        padding-left: 0.5rem;
+      }
+      .offset,
+      #columns,
+      .zero {
+        color: var(--quiet);
+      }
+      /* A line in front of every part, and one below the part with the cursor. Damaged parts have red ones. */
+      .bytes > .start {
+        border-color: var(--edge);
+      }
+      .current {
+        box-shadow: inset 0 -2px var(--edge);
+      }
+      .damaged {
+        --edge: var(--pen);
+      }
+      .selected {
+        background: var(--marker);
+        color: #1b1e1c;
+      }
+      .cursor {
+        outline: 2px solid var(--ink);
+        outline-offset: -2px;
+      }
+
+      /* ---------- Parts and numbers ---------- */
+      #parts {
+        position: relative;
+        max-height: 10.6rem;
+        padding: 0;
+        overflow-y: auto;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        list-style: none;
+      }
+      #parts button {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 0.6rem;
+        width: 100%;
+        padding: 0.15rem 0.6rem;
+        border: 0;
+        border-left: 3px solid transparent;
+        overflow-wrap: anywhere;
+        text-align: left;
+        font-size: 0.82rem;
+      }
+      #parts button:focus-visible {
+        outline-offset: -2px;
+      }
+      #parts [aria-current="true"] {
+        border-color: var(--green);
+        background: var(--bar);
+      }
+      #parts b,
+      #parts .where {
+        font-size: 0.78rem;
+        font-family: var(--mono);
+      }
+      #parts .where {
+        margin-left: auto;
+      }
+      #parts .bad {
+        flex-basis: 100%;
+      }
+
+      table {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-collapse: collapse;
+        background: var(--paper);
+        table-layout: fixed;
+        font-size: 0.8rem;
+      }
+      th,
+      td {
+        padding: 0.05rem 0.5rem;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      th {
+        color: var(--quiet);
+        font-weight: 400;
+      }
+      th:first-child {
+        width: 7.2rem;
+      }
+      td {
+        font: 0.75rem/1.5 var(--mono);
+      }
+      footer {
+        margin-top: 0.7rem;
+        font-size: 0.85rem;
+      }
+
+      /* Eight bytes in a row, and more room for a finger. The script asks for the same width. */
+      @media (max-width: 640px) {
+        .row {
+          gap: 0.5rem;
+          height: 1.75rem;
+          margin: 0;
+          padding: 0 0.4rem;
+          overflow: hidden;
+          border: 0;
+          line-height: 1.75rem;
+        }
+        .bytes {
+          width: 12rem;
+        }
+        .bytes > span {
+          width: 1.5rem;
+        }
+        button,
+        input,
+        select {
+          padding: 0.4rem 0.7rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 32 32" width="40" aria-hidden="true">
+        <rect x="3" y="1.5" width="26" height="29" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" />
+        <path d="M8.5 6.5h15V11h-15zM8.5 15.5h15V20h-15zM8.5 24.5h15v3h-15z" fill="var(--green)" fill-opacity="0.45" />
+        <path d="M5.9 5.5v.1M5.9 12.5v.1M5.9 19.5v.1M5.9 26.5v.1M26.1 5.5v.1M26.1 12.5v.1M26.1 19.5v.1M26.1 26.5v.1" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <div>
+        <h1>Hex Viewer</h1>
+        <p>The bytes of any file, what it really is, and where it is damaged. It only reads, and nothing leaves this page.</p>
+      </div>
+      <button type="button" id="open">Open a file</button>
+      <button type="button" id="example">Load example</button>
+      <input type="file" id="picker" hidden />
+    </header>
+
+    <main>
+      <p id="about" role="status">No file is open.</p>
+
+      <section aria-label="Bytes">
+        <form id="find" role="search">
+          <label for="pattern">Find</label>
+          <input id="pattern" size="22" placeholder="89 50 ?? 47" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <select id="kind" aria-label="Look for">
+            <option value="hex">Hex</option>
+            <option value="utf-8">Text</option>
+            <option value="utf-16le">Text, UTF-16 LE</option>
+            <option value="utf-16be">Text, UTF-16 BE</option>
+          </select>
+          <button type="button" id="previous">Previous</button>
+          <button>Next</button>
+          <progress id="progress" max="1" aria-label="Searched so far" hidden></progress>
+          <button type="button" id="stop" hidden>Stop</button>
+        </form>
+        <form id="jump" class="line">
+          <label for="offset">Go to</label>
+          <input id="offset" size="17" placeholder="0x1F0, +16, end-8" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button>Go</button>
+          <p id="message" role="status"></p>
+        </form>
+
+        <div class="paper">
+          <div class="row" id="columns" aria-hidden="true" hidden></div>
+          <div id="dump" tabindex="0" role="grid" aria-label="Bytes of the file" aria-readonly="true" aria-multiselectable="true" aria-describedby="keys" hidden>
+            <div id="space" role="none">
+              <div class="window" role="none">
+                <div id="rows" role="rowgroup"></div>
+              </div>
+            </div>
+          </div>
+          <p id="empty">Open a file, or drop one anywhere on this page.<br />Any kind and any size: only the part that you look at gets read.</p>
+        </div>
+
+        <div class="line">
+          <p id="selection"></p>
+          <label><input type="checkbox" id="extend" autocomplete="off" /> Extend</label>
+          <span>Copy as</span>
+          <button type="button" data-copy="hex">Hex</button>
+          <button type="button" data-copy="c">C</button>
+          <button type="button" data-copy="base64">Base64</button>
+          <button type="button" data-copy="text">Text</button>
+        </div>
+        <p class="hint" id="keys">Arrows, Page Up and Down, Home and End move, and with Shift or "Extend" they select. Ctrl+C copies as hex, Ctrl+F finds, Ctrl+G goes to an offset.</p>
+      </section>
+
+      <div class="side">
+        <section aria-labelledby="parts-title">
+          <div class="line">
+            <h2 id="parts-title">Parts</h2>
+            <p id="summary" role="status"></p>
+            <button type="button" id="problem" hidden>Next problem</button>
+            <button type="button" id="earlier" hidden>Earlier</button>
+            <button type="button" id="later" hidden>Later</button>
+          </div>
+          <ol id="parts" hidden></ol>
+        </section>
+        <section aria-labelledby="values-title">
+          <h2 id="values-title">Numbers</h2>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Read as</th>
+                <th scope="col">Little endian</th>
+                <th scope="col">Big endian</th>
+              </tr>
+            </thead>
+            <tbody id="values"></tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Bytes, numbers and words ---------- */
+
+      const LITTLE = true; // how a DataView is told the byte order
+      const BIG = false;
+
+      const hex = (number, digits = 2) => number.toString(16).toUpperCase().padStart(digits, "0");
+      const place = (at) => `0x${hex(at)}`;
+      const decimal = (number) => number.toLocaleString("en-US");
+      const between = (low, value, high) => Math.max(low, Math.min(value, high));
+      const viewOf = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const count = (number, word) => `${decimal(number)} ${word}${number === 1 ? "" : "s"}`;
+
+      // The text column has a dot for everything that is not printable ASCII, like xxd.
+      const letter = (byte) => (byte >= 0x20 && byte < 0x7f ? String.fromCharCode(byte) : ".");
+      const letters = (bytes) => Array.from(bytes, letter).join("");
+
+      // Returns a function that reads any place of the file, but never the whole file at once. It takes a bit
+      // more and keeps it, because the next question is usually about the same place. At the end it gives fewer bytes.
+      const BLOCK = 256 * 1024;
+
+      function makeReader(file, signal) {
+        let from = 0;
+        let kept = new Uint8Array(0);
+        return async (at, length) => {
+          signal?.throwIfAborted();
+          const end = Math.min(at + length, file.size);
+          if (at < from || end > from + kept.length) {
+            const start = at - (at % BLOCK);
+            kept = new Uint8Array(await file.slice(start, end + BLOCK).arrayBuffer());
+            from = start;
+          }
+          return kept.subarray(at - from, Math.max(at, end) - from);
+        };
+      }
+
+      /* ---------- Patterns and searching ---------- */
+
+      // "89 50 ?? 47" becomes values and masks. A byte fits if it is the value after the mask was laid over it, so a
+      // mask of 00 takes everything and F0 (from "4?") only looks at the first half.
+      function parsePattern(text) {
+        const digits = text.replace(/\b0x|[\s,]/gi, "");
+        const wrong = /[^\da-f?]/i.exec(digits);
+        if (wrong) throw new Error(`"${wrong[0]}" is not a hex digit. Write bytes like 89 50 ?? 47.`);
+        if (!digits) throw new Error("Type what to look for.");
+        if (digits.length % 2) throw new Error("Every byte needs two digits, for example 0A.");
+        if (!/[^?]/.test(digits)) throw new Error("At least one digit has to be known.");
+        const pairs = digits.match(/../g);
+        return {
+          values: pairs.map((pair) => parseInt(pair.replaceAll("?", "0"), 16)),
+          masks: pairs.map((pair) => parseInt(pair.replace(/[^?]/g, "F").replaceAll("?", "0"), 16))
+        };
+      }
+
+      function textPattern(text, encoding) {
+        if (!text) throw new Error("Type what to look for.");
+        let values = [...new TextEncoder().encode(text)];
+        if (encoding !== "utf-8") {
+          const pairs = text.split("").map((unit) => [unit.charCodeAt(0) & 0xff, unit.charCodeAt(0) >> 8]);
+          values = pairs.flatMap(([low, high]) => (encoding === "utf-16le" ? [low, high] : [high, low]));
+        }
+        return { values, masks: values.map(() => 0xff) };
+      }
+
+      function fits(bytes, { values, masks }, at) {
+        for (let i = 0; i < values.length; i++) {
+          if ((bytes[at + i] & masks[i]) !== values[i]) return false;
+        }
+        return at + values.length <= bytes.length;
+      }
+
+      const SEARCH_CHUNK = 4 * 1024 * 1024;
+
+      // Looks for the first match that starts at `low` or later and before `high`, or for the last one. Every chunk gets
+      // a few bytes of the next one, one less than the pattern has. So a match across the border of two chunks is found.
+      async function searchBetween(file, pattern, low, high, isBackwards, signal, onProgress) {
+        const extra = pattern.values.length - 1;
+        for (let done = 0; done < high - low; done += SEARCH_CHUNK) {
+          const size = Math.min(SEARCH_CHUNK, high - low - done);
+          const start = isBackwards ? high - done - size : low + done;
+          const bytes = new Uint8Array(await file.slice(start, start + size + extra).arrayBuffer());
+          signal?.throwIfAborted();
+          const last = bytes.length - pattern.values.length;
+          for (let i = 0; i <= last; i++) {
+            const at = isBackwards ? last - i : i;
+            if (fits(bytes, pattern, at)) return start + at;
+          }
+          onProgress?.(size);
+        }
+        return -1;
+      }
+
+      // From the cursor to the end of the file, then from the start to the cursor. Backwards it is the other way round.
+      async function search(file, pattern, cursor, isBackwards, signal, onProgress) {
+        const look = (low, high) => searchBetween(file, pattern, low, high, isBackwards, signal, onProgress);
+        const lookAfter = () => look(cursor + 1, file.size);
+        const lookBefore = () => look(0, cursor);
+        for (const next of isBackwards ? [lookBefore, lookAfter] : [lookAfter, lookBefore]) {
+          const found = await next();
+          if (found >= 0) return found;
+        }
+        return look(cursor, cursor + 1); // the cursor can be on the only match
+      }
+
+      // 0x1F0, 1F0h and 1F0 are hex, 496 is decimal. +16 and -16 count from the cursor, end-16 from the end.
+      function parseOffset(text, cursor, size) {
+        const [, base, sign, number] = /^(end)?([+-])?(.*)$/i.exec(text.replace(/[\s,_]/g, ""));
+        let distance = NaN;
+        if (/^\d+$/.test(number)) distance = Number(number);
+        else if (/^(0x)?[\da-f]+h?$/i.test(number)) distance = parseInt(number, 16);
+        if (base && !sign && !number) return size - 1;
+        if (Number.isNaN(distance) || (base && !sign)) throw new Error("Write an offset like 0x1F0, 496, +16 or end-16.");
+        const from = base ? size : sign ? cursor : 0;
+        const at = sign === "-" ? from - distance : from + distance;
+        if (at < 0) throw new Error("That is before the start of the file.");
+        if (at >= size) throw new Error(`The last byte is at ${place(size - 1)} = ${decimal(size - 1)}.`);
+        return at;
+      }
+
+      /* ---------- The numbers at the cursor ---------- */
+
+      // Milliseconds since 1970 as a BigInt: eight bytes that are no date can be far outside of what Date knows.
+      function dateText(milliseconds) {
+        const date = new Date(Number(milliseconds));
+        if (Number.isNaN(date.getTime())) return "not a date";
+        const [day, time] = date.toISOString().split("T");
+        return `${day} ${time.replace(/(\.000)?Z$/, "")}`;
+      }
+
+      const numberText = (number) => (Object.is(number, -0) ? "-0" : String(number));
+
+      // 0.1 with 32 bit is 0.10000000149011612. Take the shortest number that has the same four bytes.
+      function float32Text(number) {
+        for (let digits = 1; digits < 10; digits++) {
+          const short = Number(number.toPrecision(digits));
+          if (number && Math.fround(short) === number) return String(short);
+        }
+        return numberText(number);
+      }
+
+      // Windows writes the first three groups of a GUID with the low byte first.
+      function guidText(view, order) {
+        const groups = [hex(view.getUint32(0, order), 8), hex(view.getUint16(4, order), 4), hex(view.getUint16(6, order), 4)];
+        const rest = Array.from({ length: 8 }, (_, i) => hex(view.getUint8(8 + i))).join("");
+        return [...groups, rest.slice(0, 4), rest.slice(4)].join("-");
+      }
+
+      // Name, how many bytes it takes, and how to read it. The byte order is always given, never the one of the computer.
+      const VALUES = [
+        ["int8", 1, (view) => view.getInt8(0)],
+        ["uint8", 1, (view) => view.getUint8(0)],
+        ["int16", 2, (view, order) => view.getInt16(0, order)],
+        ["uint16", 2, (view, order) => view.getUint16(0, order)],
+        ["int32", 4, (view, order) => view.getInt32(0, order)],
+        ["uint32", 4, (view, order) => view.getUint32(0, order)],
+        ["int64", 8, (view, order) => view.getBigInt64(0, order)],
+        ["uint64", 8, (view, order) => view.getBigUint64(0, order)],
+        ["float16", 2, (view, order) => numberText(view.getFloat16?.(0, order) ?? "this browser cannot read it")],
+        ["float32", 4, (view, order) => float32Text(view.getFloat32(0, order))],
+        ["float64", 8, (view, order) => numberText(view.getFloat64(0, order))],
+        ["Unix 32 bit, UTC", 4, (view, order) => dateText(BigInt(view.getInt32(0, order)) * 1000n)],
+        ["Unix 64 bit, UTC", 8, (view, order) => dateText(view.getBigInt64(0, order) * 1000n)],
+        ["FILETIME, UTC", 8, (view, order) => dateText(view.getBigUint64(0, order) / 10000n - 11644473600000n)],
+        ["GUID", 16, (view, order) => guidText(view, order)]
+      ];
+
+      // `bytes` start at the cursor. Gives the name and one text, or two if the order of the bytes matters.
+      function inspect(bytes) {
+        const view = viewOf(bytes);
+        return VALUES.map(([name, length, read]) => {
+          if (bytes.length < length) return [name, bytes.length ? "too few bytes left" : ""];
+          return length === 1 ? [name, String(read(view))] : [name, String(read(view, LITTLE)), String(read(view, BIG))];
+        });
+      }
+
+      function characterAt(bytes) {
+        const first = bytes[0];
+        if (first >= 0x80 && first < 0xc0) return "inside of a character";
+        const length = first < 0x80 ? 1 : first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
+        try {
+          const character = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, length));
+          const code = `U+${hex(character.codePointAt(0), 4)}, ${count(length, "byte")}`;
+          // Spaces, control characters and accents without a letter would be invisible or stick to the text around them.
+          return /[\p{C}\p{Z}\p{M}]/u.test(character) ? code : `${character}  ${code}`;
+        } catch {
+          return "not valid";
+        }
+      }
+
+      /* ---------- What the file is ---------- */
+
+      const TEXT_ENDINGS = "txt text log md csv tsv json jsonl xml html htm xhtml css scss js mjs cjs ts tsx jsx svg yml yaml toml ini cfg conf env sql sh bat cmd ps1 py rb php java kt c h cpp hpp cs go rs swift lua tex srt vtt ics vcf pem".split(" ");
+
+      // Name, usual endings of the file name, first bytes (some have several), where they are, and how to find the parts.
+      const TYPES = [
+        ["PNG image", "png apng", "89 50 4E 47", 0, pngParts],
+        ["JPEG image", "jpg jpeg jpe jfif", "FF D8 FF", 0, jpegParts],
+        ["GIF image", "gif", "47 49 46 38", 0, gifParts],
+        ["WebP image", "webp", "52 49 46 46 ?? ?? ?? ?? 57 45 42 50"],
+        ["BMP image", "bmp dib", "42 4D ?? ?? ?? ?? 00 00 00 00"],
+        ["TIFF image or camera raw", "tif tiff dng cr2 nef arw", "49 49 2A 00|4D 4D 00 2A"],
+        ["Windows icon", "ico", "00 00 01 00"],
+        ["Photoshop document", "psd psb", "38 42 50 53"],
+        ["HEIC or AVIF image", "heic heif hif avif", "66 74 79 70 68 65 69|66 74 79 70 6D 69 66 31|66 74 79 70 61 76 69", 4],
+        ["MP4 or QuickTime media", "mp4 m4v m4a m4b mov qt 3gp cr3", "66 74 79 70", 4],
+        ["Matroska or WebM media", "mkv mka mks webm", "1A 45 DF A3"],
+        ["AVI video", "avi", "52 49 46 46 ?? ?? ?? ?? 41 56 49 20"],
+        ["MPEG video", "mpg mpeg vob m2p m1v m2v", "00 00 01 BA|00 00 01 B3"],
+        ["WAV audio", "wav wave", "52 49 46 46 ?? ?? ?? ?? 57 41 56 45", 0, wavParts],
+        ["MP3 audio", "mp3", "49 44 33|FF FB|FF F3|FF FA"],
+        ["FLAC audio", "flac", "66 4C 61 43"],
+        ["Ogg media", "ogg oga ogv opus spx", "4F 67 67 53"],
+        ["MIDI music", "mid midi kar", "4D 54 68 64"],
+        ["PDF document", "pdf ai", "25 50 44 46 2D"],
+        ["RTF document", "rtf doc", "7B 5C 72 74 66"],
+        ["Old Office document or MSI", "doc xls ppt dot xlt pps msi msp db", "D0 CF 11 E0 A1 B1 1A E1"],
+        ["ZIP archive", "zip docx xlsx pptx docm xlsm pptm dotx odt ods odp epub jar war apk aar aab ipa xpi vsix nupkg whl cbz kmz 3mf pages numbers usdz", "50 4B 03 04|50 4B 05 06", 0, zipParts],
+        ["Gzip archive", "gz tgz svgz", "1F 8B"],
+        ["Bzip2 archive", "bz2 tbz tbz2", "42 5A 68"],
+        ["XZ archive", "xz txz", "FD 37 7A 58 5A 00"],
+        ["Zstandard archive", "zst tzst", "28 B5 2F FD"],
+        ["7z archive", "7z", "37 7A BC AF 27 1C"],
+        ["RAR archive", "rar cbr", "52 61 72 21 1A 07"],
+        ["Tar archive", "tar", "75 73 74 61 72", 257],
+        ["ISO disk image", "iso", "43 44 30 30 31", 32769],
+        ["SQLite database", "sqlite sqlite3 db db3", "53 51 4C 69 74 65 20 66 6F 72 6D 61 74 20 33 00"],
+        ["TrueType or OpenType font", "ttf otf ttc", "00 01 00 00 00|4F 54 54 4F|74 74 63 66"],
+        ["WOFF font", "woff woff2", "77 4F 46 46|77 4F 46 32"],
+        ["WebAssembly module", "wasm", "00 61 73 6D"],
+        ["Windows program", "exe dll sys scr ocx cpl efi mui drv com", "4D 5A"],
+        ["Linux program (ELF)", "elf so", "7F 45 4C 46"],
+        ["macOS program", "dylib", "CF FA ED FE|CA FE BA BE 00 00 00 0?"],
+        ["Java class", "class", "CA FE BA BE"],
+        ["Text, UTF-8 with a BOM", "", "EF BB BF"],
+        ["Text, UTF-32 with a BOM", "", "FF FE 00 00"],
+        ["Text, UTF-16 with a BOM, low byte first", "", "FF FE"],
+        ["Text, UTF-16 with a BOM, high byte first", "", "FE FF"]
+      ].map(([name, endings, starts, at = 0, parts]) => {
+        const encoding = { "FF FE": "utf-16le", "FE FF": "utf-16be" }[starts] ?? "utf-8";
+        return { name, endings: endings ? endings.split(" ") : TEXT_ENDINGS, patterns: starts.split("|").map(parsePattern), at, parts, encoding };
+      });
+
+      const HEAD = 64 * 1024; // enough to tell the type
+
+      function findType(head) {
+        const known = TYPES.find((type) => type.patterns.some((pattern) => fits(head, pattern, type.at)));
+        if (known || !head.length) return known;
+        // Text has no control characters, apart from tab, line breaks, form feed and escape.
+        if (head.some((byte) => (byte < 0x20 ? ![9, 10, 12, 13, 27].includes(byte) : byte === 0x7f))) return undefined;
+        let name = head.every((byte) => byte < 0x80) ? "Text, plain ASCII" : "Text, UTF-8";
+        try {
+          // With `stream` it is fine if the last character goes on after these bytes.
+          new TextDecoder("utf-8", { fatal: true }).decode(head, { stream: true });
+        } catch {
+          name = "Looks like text, but not UTF-8";
+        }
+        return { name, endings: TEXT_ENDINGS, encoding: "utf-8" };
+      }
+
+      // Only speaks up when the ending belongs to something else. A PNG with the name data.bin is fine.
+      function nameWarning(fileName, type) {
+        const ending = /\.([^.]+)$/.exec(fileName)?.[1].toLowerCase() ?? "";
+        if (type?.endings.includes(ending)) return "";
+        const claimed = TYPES.find((each) => each.endings.includes(ending));
+        if (!claimed) return "";
+        if (type) return `The name says .${ending}, the first bytes say ${type.name}.`;
+        return `The name says .${ending}, but the file does not start like one.`;
+      }
+
+      /* ---------- Copying ---------- */
+
+      const COPY_LIMIT = 1024 * 1024;
+
+      const COPY = {
+        hex: (bytes) => Array.from(bytes, (byte) => hex(byte)).join(" "),
+        base64: (bytes) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")),
+        // On Windows, pasted text would end at the first zero byte.
+        text: (bytes, type) => new TextDecoder(type?.encoding ?? "utf-8").decode(bytes).replaceAll("\0", "."),
+        // The same as xxd -i.
+        c: (bytes, type, fileName) => {
+          const name = fileName.replace(/[^a-z\d]/gi, "_").replace(/^(?=\d)/, "__");
+          const values = Array.from(bytes, (byte, i) => `${i % 12 ? " " : "\n  "}0x${hex(byte).toLowerCase()}`);
+          return `unsigned char ${name}[] = {${values.join(",")}\n};\nunsigned int ${name}_len = ${bytes.length};\n`;
+        }
+      };
+
+      /* ---------- The parts of a file ---------- */
+
+      // Every format has a function that walks through the file and yields its parts. `problem` says in words what is
+      // wrong. If damage hides where the next part starts, the rest of the file is one part, and `return yield` ends the walk.
+      const part = (name, start, end, note = "", problem = "") => ({ name, start, end, note, problem });
+      const unreadable = (start, size, problem) => part("Not readable", start, size, count(size - start, "byte"), problem);
+      const noEnd = (size, problem) => part("No end", size, size, "", problem);
+      const afterEnd = (start, size, hint = "") => part("After the end", start, size, "", `${count(size - start, "byte")} that do not belong to it.${hint}`);
+      const cutOff = (missing) => `The file ends in here. Missing: ${count(missing, "byte")}.`;
+      const HERE_OR_BEFORE = "The damage is here, or in the length of the part before.";
+      const PIECE = 1024 * 1024;
+
+      const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
+        for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+        return value;
+      });
+
+      // `crc` is the result of the bytes before these, so a big part can be checked in pieces.
+      function crc32(bytes, crc = 0) {
+        crc = ~crc;
+        for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        return ~crc >>> 0;
+      }
+
+      const crcProblem = (stored, real) => (stored === real ? "" : `The checksum is wrong: the file says ${hex(stored, 8)}, the bytes give ${hex(real, 8)}.`);
+
+      /* PNG: a signature, then chunks. Each has its length, a name of four letters, data, and a checksum. */
+      const PNG_SIGNATURE = parsePattern("89 50 4E 47 0D 0A 1A 0A");
+      const PNG_END = parsePattern("49 45 4E 44 AE 42 60 82"); // IEND and its checksum
+      const PNG_COLORS = { 0: "gray", 2: "RGB", 3: "palette", 4: "gray and alpha", 6: "RGBA" };
+
+      async function* pngParts(read, size) {
+        const isUsual = fits(await read(0, 8), PNG_SIGNATURE, 0);
+        yield part("Signature", 0, Math.min(8, size), "", isUsual ? "" : "Not the usual eight bytes. A program that changes line breaks does this, or the file is cut.");
+        const isComplete = fits(await read(Math.max(0, size - 8), 8), PNG_END, 0);
+        const seen = new Set();
+        let at = 8;
+        while (at < size && !seen.has("IEND")) {
+          const head = await read(at, 8);
+          const name = letters(head.subarray(4));
+          if (head.length < 8) return yield unreadable(at, size, "The file ends in the middle of a chunk header.");
+          if (!/^[a-z]{4}$/i.test(name)) return yield unreadable(at, size, `A chunk should start here. ${HERE_OR_BEFORE}`);
+          const length = viewOf(head).getUint32(0, BIG);
+          const end = at + 12 + length;
+          const note = pngNote(name, await read(at + 8, Math.min(length, 80)));
+          if (end > size) return yield part(name, at, size, note, isComplete ? "Its length is wrong, it goes past the end of the file." : cutOff(end - size));
+          const stored = viewOf(await read(end - 4, 4)).getUint32(0, BIG);
+          let crc = 0;
+          for (let i = at + 4; i < end - 4; i += PIECE) crc = crc32(await read(i, Math.min(PIECE, end - 4 - i)), crc);
+          let problem = crcProblem(stored, crc);
+          if (!seen.size && name !== "IHDR") problem ||= "The first chunk has to be IHDR.";
+          if (name === "IEND" && !seen.has("IDAT")) problem ||= "There was no picture data (IDAT).";
+          yield part(name, at, end, note, problem);
+          seen.add(name);
+          at = end;
+        }
+        if (!seen.has("IEND")) yield noEnd(size, "There is no IEND chunk. The rest of the picture is missing.");
+        else if (at < size) yield afterEnd(at, size);
+      }
+
+      const beforeZero = (bytes) => letters(bytes.subarray(0, bytes.indexOf(0)));
+
+      function pngNote(name, data) {
+        if (name === "tEXt") return `${beforeZero(data)}: ${letters(data.subarray(data.indexOf(0) + 1))}`;
+        if (name !== "IHDR" || data.length < 13) return "";
+        const view = viewOf(data);
+        return `${view.getUint32(0, BIG)} × ${view.getUint32(4, BIG)}, ${data[8]} bit ${PNG_COLORS[data[9]] ?? "unknown color type"}`;
+      }
+
+      /* JPEG: segments that start with FF and a number. The picture itself follows after the segment SOS. */
+      const JPEG_NAMES = { 0xc4: "DHT, code tables", 0xcc: "DAC", 0xda: "SOS, start of the data", 0xdb: "DQT, quality tables", 0xdd: "DRI, restarts", 0xfe: "Comment" };
+
+      function jpegName(code) {
+        if (code >= 0xe0 && code < 0xf0) return `APP${code - 0xe0}`;
+        if (code >= 0xc0 && code < 0xd0) return JPEG_NAMES[code] ?? `SOF${code - 0xc0}, size`;
+        return JPEG_NAMES[code] ?? "";
+      }
+
+      async function* jpegParts(read, size) {
+        yield part("SOI, start", 0, 2);
+        let hasPicture = false;
+        let at = 2;
+        while (at < size) {
+          const head = await read(at, 4);
+          const [first, code] = head;
+          if (first === 0xff && code === 0xd9) break;
+          if (first === 0xff && code === 0xff) {
+            at++; // more than one FF is allowed in front of a number
+            continue;
+          }
+          const name = jpegName(code);
+          if (first !== 0xff || (!name && head.length > 1)) return yield unreadable(at, size, `A segment should start here with FF. ${HERE_OR_BEFORE}`);
+          if (head.length < 4) return yield unreadable(at, size, "The file ends in the middle of a segment header.");
+          const length = Math.max(2, viewOf(head).getUint16(2, BIG)); // it counts its own two bytes
+          const end = at + 2 + length;
+          const note = jpegNote(name, await read(at + 4, Math.min(length - 2, 60)));
+          if (end > size) return yield part(name, at, size, note, cutOff(end - size));
+          yield part(name, at, end, note);
+          at = end;
+          if (code === 0xda && at < size) {
+            hasPicture = true;
+            const next = await endOfScan(read, at, size);
+            yield part("Picture data", at, next, "has no checksum");
+            at = next;
+          }
+        }
+        if (at >= size) return yield noEnd(size, "The end marker FF D9 is missing. The rest of the picture is not there.");
+        yield part("EOI, end", at, at + 2, "", hasPicture ? "" : "The file ends without a picture.");
+        if (at + 2 < size) yield afterEnd(at + 2, size, " Phones sometimes put a second picture or a video there.");
+      }
+
+      function jpegNote(name, data) {
+        if (name === "Comment") return letters(data);
+        if (name.startsWith("APP")) return beforeZero(data);
+        if (!name.startsWith("SOF") || data.length < 5) return "";
+        const view = viewOf(data);
+        return `${view.getUint16(3, BIG)} × ${view.getUint16(1, BIG)}${name.startsWith("SOF2") ? ", progressive" : ""}`;
+      }
+
+      // In the picture data FF 00 is a normal FF, and FF D0 to FF D7 are marks to start again after an error.
+      async function endOfScan(read, start, size) {
+        let at = start;
+        while (at < size) {
+          const bytes = await read(at, PIECE);
+          for (let i = bytes.indexOf(0xff); i >= 0 && i + 1 < bytes.length; i = bytes.indexOf(0xff, i + 1)) {
+            const next = bytes[i + 1];
+            if (next !== 0 && next !== 0xff && (next < 0xd0 || next > 0xd7)) return at + i;
+          }
+          at += Math.max(1, bytes.length - 1); // the last byte can be the FF of a marker
+        }
+        return size;
+      }
+
+      /* GIF: a header, then blocks. Their data comes in pieces of up to 255 bytes, each with its length in front. */
+      const GIF_EXTENSIONS = { 0x01: "Text", 0xf9: "Timing", 0xfe: "Comment", 0xff: "Program data" };
+
+      async function* gifParts(read, size) {
+        const head = await read(0, 13);
+        if (head.length < 13) return yield unreadable(0, size, "The file ends in the middle of the header.");
+        const sizeAt = (bytes, field) => `${viewOf(bytes).getUint16(field, LITTLE)} × ${viewOf(bytes).getUint16(field + 2, LITTLE)}`;
+        const colorBytes = (flags) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+        const version = letters(head.subarray(3, 6));
+        yield part("Header", 0, 13, `${version}, ${sizeAt(head, 6)}`, ["87a", "89a"].includes(version) ? "" : "The version has to be 87a or 89a.");
+        let at = 13 + colorBytes(head[10]);
+        if (at > 13) yield part("Color table", 13, Math.min(at, size), count((at - 13) / 3, "color"), at > size ? cutOff(at - size) : "");
+        let frames = 0;
+        while (at < size) {
+          const block = await read(at, 10);
+          let [name, note, problem] = [GIF_EXTENSIONS[block[1]] ?? "Extension", "", ""];
+          let data = at + 2; // where the pieces start
+          if (block[0] === 0x3b) {
+            yield part("Trailer, end", at, at + 1, "", frames ? "" : "The file ends without a picture.");
+            if (at + 1 < size) yield afterEnd(at + 1, size);
+            return;
+          } else if (block[0] === 0x2c) {
+            name = `Frame ${++frames}`;
+            data = at + 11 + colorBytes(block[9]);
+            if (block.length === 10) note = `${sizeAt(block, 5)}, has no checksum`;
+            const [codeSize] = await read(data - 1, 1);
+            if (codeSize < 2 || codeSize > 8) problem = `Its code size is ${codeSize}, it has to be from 2 to 8.`;
+          } else if (block[0] !== 0x21) {
+            return yield unreadable(at, size, `A block should start here with 21, 2C or 3B. ${HERE_OR_BEFORE}`);
+          }
+          const end = await endOfPieces(read, data, size);
+          if (end > size) return yield part(name, at, size, note, "The file ends in here.");
+          yield part(name, at, end, note, problem);
+          at = end;
+        }
+        if (at === size) yield noEnd(size, "The trailer 3B is missing. There may have been more frames.");
+      }
+
+      async function endOfPieces(read, at, size) {
+        while (at < size) {
+          const [length] = await read(at, 1);
+          at += 1 + length;
+          if (!length) return at;
+        }
+        return size + 1; // the file ended before the last piece
+      }
+
+      /* WAV: a header, then chunks with a name, a length and data. An odd length is filled up with one byte. */
+      const WAV_FORMATS = { 1: "PCM", 2: "ADPCM", 3: "float", 6: "A-law", 7: "µ-law", 0x55: "MP3", 0xfffe: "PCM or float" };
+
+      async function* wavParts(read, size) {
+        const riffLength = viewOf(await read(4, 4)).getUint32(0, LITTLE);
+        // Programs that write while they record do not know the length yet, and leave 0 or FFFFFFFF.
+        const declared = [0, 0xffffffff].includes(riffLength) ? size : riffLength + 8;
+        yield part("Header", 0, 12, `for ${count(declared, "byte")}`);
+        const seen = new Set();
+        let bytesPerSecond = 0;
+        let at = 12;
+        while (at < Math.min(size, declared)) {
+          const chunk = await read(at, 24);
+          const name = letters(chunk.subarray(0, 4));
+          if (chunk.length < 8) return yield unreadable(at, size, "The file ends in the middle of a chunk header.");
+          if (!/^[\w ]{4}$/.test(name)) return yield unreadable(at, size, `A chunk should start here. ${HERE_OR_BEFORE}`);
+          const view = viewOf(chunk);
+          let length = view.getUint32(4, LITTLE);
+          if (name === "data" && length === 0xffffffff) length = size - at - 8;
+          const end = at + 8 + length;
+          if (end > size) return yield part(name, at, size, "", cutOff(end - size));
+          let [note, problem] = ["", ""];
+          if (name === "fmt " && length >= 16) {
+            const [format, channels, perSample, bits] = [8, 10, 20, 22].map((field) => view.getUint16(field, LITTLE));
+            const [rate, perSecond] = [12, 16].map((field) => view.getUint32(field, LITTLE));
+            bytesPerSecond = perSecond;
+            note = `${WAV_FORMATS[format] ?? "other format"}, ${rate} Hz, ${bits} bit, ${count(channels, "channel")}`;
+            if ([1, 3].includes(format) && (perSample !== (channels * bits) / 8 || perSecond !== rate * perSample)) problem = "Its numbers do not fit together.";
+          }
+          if (name === "data" && bytesPerSecond) note = `${(length / bytesPerSecond).toFixed(2)} s, has no checksum`;
+          if (name === "data" && !seen.has("fmt ")) problem = "The format (fmt) has to come first.";
+          seen.add(name);
+          yield part(name, at, Math.min(end + (length % 2), size), note, problem);
+          at = end + (length % 2);
+        }
+        if (declared > size) return yield noEnd(size, `The header promises more. Missing: ${count(declared - size, "byte")}.`);
+        if (at < size) yield afterEnd(at, size);
+        if (!seen.has("data")) yield noEnd(size, "There is no sound in it (data).");
+      }
+
+      /* ZIP: files one after the other, and at the end a list of them. The list decides, so it is read first. */
+      const ZIP_FILE = parsePattern("50 4B 03 04");
+      const ZIP_ENTRY = parsePattern("50 4B 01 02");
+      const ZIP_END = parsePattern("50 4B 05 06");
+      const ZIP_END_64 = parsePattern("50 4B 06 06");
+      const ZIP_METHODS = { 0: "stored", 8: "deflate", 9: "deflate64", 12: "bzip2", 14: "LZMA", 93: "Zstandard", 95: "XZ", 98: "PPMd", 99: "AES" };
+      const notInList = (start, end) => part("Not in the list", start, end, count(end - start, "byte"));
+      const zipName = (bytes) => new TextDecoder().decode(bytes);
+
+      async function* zipParts(read, size, file, signal) {
+        const record = await readZipEnd(read, size);
+        if (!record) return yield* zipFromTheFront(read, size, file, signal);
+        const listStart = Math.max(0, record.start - record.listSize);
+        const entries = await readZipList(read, listStart, record.start);
+        // 0 if everything is where the archive says. Otherwise bytes were added in front of the list, or are missing.
+        const shift = record.start - record.listSize - record.listStart;
+        let at = 0;
+        for (const [i, entry] of entries.entries()) {
+          if (shift && !fits(await read(entry.start, 4), ZIP_FILE, 0)) entry.start += shift;
+          if (entry.start < at || entry.start >= listStart) {
+            yield part(entry.name, at, at, "", `The list puts it at ${place(entry.start)}, where it cannot be.`);
+            continue;
+          }
+          if (entry.start > at) yield notInList(at, entry.start);
+          const next = between(entry.start, entries[i + 1]?.start ?? listStart, listStart);
+          const checked = await checkZipFile(entry, next, read, file, signal);
+          yield checked;
+          at = checked.end;
+        }
+        if (listStart > at) yield notInList(at, listStart);
+        let problem = "";
+        if (shift) problem = `It should be at ${place(record.listStart)}. ${shift > 0 ? "Too many bytes" : "Bytes missing"} before it: ${decimal(Math.abs(shift))}.`;
+        if (entries.length !== record.entries) problem = `It should have ${count(record.entries, "file")}. The damage is in the list.`;
+        yield part("List of files", listStart, record.start, count(entries.length, "file"), problem);
+        yield part("End record", record.start, Math.min(record.end, size), "", record.end > size ? cutOff(record.end - size) : "");
+        if (record.end < size) yield afterEnd(record.end, size);
+      }
+
+      // The last thing in an archive says where the list is. Only a comment of up to 65,535 bytes can follow.
+      async function readZipEnd(read, size) {
+        const from = Math.max(0, size - 22 - 0xffff);
+        const bytes = await read(from, size - from);
+        let at = bytes.length - 22;
+        while (at >= 0 && !fits(bytes, ZIP_END, at)) at--;
+        if (at < 0) return null;
+        const view = viewOf(bytes.subarray(at));
+        const start = from + at;
+        const end = start + 22 + view.getUint16(20, LITTLE);
+        // Over 4 GB or 65,535 files (ZIP64) the real numbers are in another record, 76 bytes in front of this one.
+        const long = await read(Math.max(0, start - 76), 56);
+        if (!fits(long, ZIP_END_64, 0)) return { start, end, entries: view.getUint16(10, LITTLE), listSize: view.getUint32(12, LITTLE), listStart: view.getUint32(16, LITTLE) };
+        const [entries, listSize, listStart] = [32, 40, 48].map((field) => Number(viewOf(long).getBigUint64(field, LITTLE)));
+        return { start: start - 76, end, entries, listSize, listStart };
+      }
+
+      async function readZipList(read, start, end) {
+        const entries = [];
+        let at = start;
+        while (at < end) {
+          const head = await read(at, 46);
+          if (!fits(head, ZIP_ENTRY, 0) || head.length < 46) break;
+          const view = viewOf(head);
+          const [flags, method, nameLength, extraLength, commentLength] = [8, 10, 28, 30, 32].map((field) => view.getUint16(field, LITTLE));
+          const [crc, packed, size, fileStart] = [16, 20, 24, 42].map((field) => view.getUint32(field, LITTLE));
+          const more = await read(at + 46, nameLength + extraLength);
+          const entry = { name: zipName(more.subarray(0, nameLength)), flags, method, crc, packed, size, start: fileStart };
+          readLongNumbers(entry, more.subarray(nameLength));
+          entries.push(entry);
+          at += 46 + nameLength + extraLength + commentLength;
+        }
+        return entries.sort((a, b) => a.start - b.start);
+      }
+
+      // ZIP64 again: a number that needs more than 32 bit is FFFFFFFF, and its real value is in the extra field 1.
+      function readLongNumbers(entry, extra) {
+        const view = viewOf(extra);
+        for (let at = 0; at + 4 <= extra.length; at += 4 + view.getUint16(at + 2, LITTLE)) {
+          if (view.getUint16(at, LITTLE) !== 1) continue;
+          let from = at + 4;
+          for (const key of ["size", "packed", "start"]) {
+            if (entry[key] !== 0xffffffff || from + 8 > extra.length) continue;
+            entry[key] = Number(view.getBigUint64(from, LITTLE));
+            from += 8;
+          }
+        }
+      }
+
+      async function checkZipFile(entry, next, read, file, signal) {
+        const note = `${count(entry.size, "byte")}, ${ZIP_METHODS[entry.method] ?? "other method"}`;
+        const damaged = (problem) => part(entry.name, entry.start, next, note, problem);
+        const head = await read(entry.start, 30);
+        if (!fits(head, ZIP_FILE, 0) || head.length < 30) return damaged("The list says that a file starts here, but it does not.");
+        const [method, nameLength, extraLength] = [8, 26, 28].map((field) => viewOf(head).getUint16(field, LITTLE));
+        if (method !== entry.method) return damaged("It is packed in another way than the list says.");
+        if (zipName(await read(entry.start + 30, nameLength)) !== entry.name) return damaged("Its name here is not the one in the list.");
+        const start = entry.start + 30 + nameLength + extraLength;
+        const end = start + entry.packed;
+        if (end > next) return damaged(`Its data goes into the next part. Missing: ${count(end - next, "byte")}.`);
+        const partEnd = next - end > 24 ? end : next; // up to 24 bytes can follow, with the sizes once more
+        if (entry.flags & 1) return part(entry.name, entry.start, partEnd, `${note}, encrypted, not checked`);
+        if (![0, 8].includes(entry.method)) return part(entry.name, entry.start, partEnd, `${note}, not checked`);
+        return part(entry.name, entry.start, partEnd, note, await zipDataProblem(entry, file.slice(start, end).stream(), signal));
+      }
+
+      // Unpacks a file piece by piece without keeping it, for its size and checksum.
+      async function zipDataProblem(entry, stream, signal) {
+        const reader = (entry.method === 8 ? stream.pipeThrough(new DecompressionStream("deflate-raw")) : stream).getReader();
+        let crc = 0;
+        let size = 0;
+        try {
+          for (let step = await reader.read(); !step.done && size <= entry.size; step = await reader.read()) {
+            signal?.throwIfAborted();
+            crc = crc32(step.value, crc);
+            size += step.value.length;
+          }
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          return "Its data is damaged and cannot be unpacked.";
+        }
+        reader.cancel();
+        if (size !== entry.size) return `It should unpack to ${count(entry.size, "byte")}, but it is ${size > entry.size ? "more" : count(size, "byte")}.`;
+        return crcProblem(entry.crc, crc);
+      }
+
+      // Without the list there is still a small header in front of every file.
+      async function* zipFromTheFront(read, size, file, signal) {
+        let at = 0;
+        for (let head = await read(0, 30); fits(head, ZIP_FILE, 0) && head.length === 30; head = await read(at, 30)) {
+          const view = viewOf(head);
+          const [flags, nameLength, extraLength] = [6, 26, 28].map((field) => view.getUint16(field, LITTLE));
+          const data = Math.min(size, at + 30 + nameLength + extraLength);
+          let end = data + view.getUint32(18, LITTLE);
+          if (flags & 8) {
+            // The size comes after the data, so look for the next header.
+            const found = await searchBetween(file, ZIP_FILE, data, size, false, signal);
+            end = found < 0 ? size : found;
+          }
+          yield part(zipName(await read(at + 30, nameLength)), at, Math.min(end, size), "", end > size ? cutOff(end - size) : "");
+          at = end;
+        }
+        if (at < size) yield part(fits(await read(at, 4), ZIP_ENTRY, 0) ? "List of files" : "Rest", at, size, count(size - at, "byte"));
+        yield noEnd(size, "The end of the list of files is missing. The archive was cut off.");
+      }
+
+      // Which part has the byte? They are in order, so half of them can be left out with every step.
+      function partIndexAt(parts, at) {
+        let low = 0;
+        let high = parts.length;
+        while (low < high) {
+          const middle = (low + high) >> 1;
+          if (parts[middle].end > at) high = middle;
+          else low = middle + 1;
+        }
+        return low < parts.length && parts[low].start <= at ? low : -1;
+      }
+
+      /* ---------- The page ---------- */
+
+      const byId = (id) => document.getElementById(id);
+      const dump = byId("dump");
+      const rows = byId("rows");
+      const extend = byId("extend");
+      const phone = matchMedia("(max-width: 640px)");
+
+      let file = null;
+      let type; // what findType says about it
+      let read; // the reader for the screen
+      let parts = [];
+      let isChecked = false; // all parts are there
+      let cursor = 0; // the byte that the keys move
+      let anchor = 0; // the other end of the selection
+      let perRow = 16;
+      let rowHeight = 22;
+      let firstRow = 0; // at the top of the screen, with a fraction while scrolling
+      let checking = new AbortController(); // stops looking for the parts
+      let searching = new AbortController();
+
+      // Bytes and names from the file only get into the page this way, never as HTML.
+      function element(tag, text = "", className = "", role = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (className) node.className = className;
+        if (role) node.setAttribute("role", role);
+        return node;
+      }
+
+      const selection = () => ({ from: Math.min(cursor, anchor), to: Math.max(cursor, anchor) });
+      const cannotRead = (name) => `${name} cannot be read. It is a folder, or it was changed or moved after it was opened.`;
+
+      function fileIsGone() {
+        say(cannotRead(file.name), dump);
+        return new Uint8Array(0);
+      }
+
+      /* Opening */
+      async function openFile(next) {
+        checking.abort();
+        searching.abort();
+        checking = new AbortController();
+        const { signal } = checking;
+        try {
+          const head = new Uint8Array(await next.slice(0, HEAD).arrayBuffer());
+          if (signal.aborted) return; // somebody opened another file in the meantime
+          file = next;
+          type = findType(head);
+          const reader = makeReader(file);
+          read = (at, length) => reader(at, length).catch(fileIsGone);
+          parts = [];
+          isChecked = false;
+          cursor = anchor = firstRow = 0;
+          byId("parts").replaceChildren();
+          showFile();
+          layout();
+          render();
+          if (type?.parts) await findParts(signal);
+        } catch {
+          if (!signal.aborted) say(cannotRead(next.name), dump);
+        }
+      }
+
+      async function findParts(signal) {
+        let shown = performance.now();
+        for await (const next of type.parts(makeReader(file, signal), file.size, file, signal)) {
+          if (signal.aborted) return;
+          parts.push(next);
+          if (performance.now() - shown < 200) continue;
+          render();
+          shown = performance.now();
+        }
+        isChecked = true;
+        render();
+      }
+
+      function showFile() {
+        const { size, name } = file;
+        const short = size < 1e6 ? "" : size < 1e9 ? `${(size / 1e6).toFixed(1)} MB, ` : `${(size / 1e9).toFixed(1)} GB, `;
+        const kind = size ? (type?.name ?? "Unknown type") : "Empty";
+        byId("about").replaceChildren(element("strong", name), ` ${short}${count(size, "byte")}. `, element("strong", kind), " ", element("span", size ? nameWarning(name, type) : "", "bad"));
+        dump.hidden = byId("columns").hidden = !size;
+        byId("empty").hidden = size > 0;
+        byId("empty").textContent = "There is not a single byte in this file.";
+        say("");
+      }
+
+      /* Drawing: only the rows that fit on the screen exist, and scrolling makes new ones. */
+      // A browser cannot show an element of more than about 17 million pixels, and 2 GB are 134 million rows. So the space
+      // that scrolls stops growing here, and in a longer file the scroll bar stands for a share of the file.
+      const MAX_HEIGHT = 8_000_000;
+
+      const rowCount = () => Math.ceil(file.size / perRow);
+      const lastFirstRow = () => Math.max(0, rowCount() - dump.clientHeight / rowHeight);
+      const offsetDigits = () => Math.max(8, hex(file.size).length);
+
+      function layout() {
+        if (!file?.size) return;
+        const top = firstRow * perRow;
+        perRow = phone.matches ? 8 : 16;
+        const columns = element("span", "", "bytes");
+        for (let i = 0; i < perRow; i++) columns.append(element("span", hex(i)));
+        byId("columns").replaceChildren(element("span", "Offset".padEnd(offsetDigits())), columns, element("span", "Text"));
+        rowHeight = byId("columns").getBoundingClientRect().height;
+        byId("space").style.height = `${Math.min(MAX_HEIGHT, rowCount() * rowHeight)}px`;
+        scrollToRow(top / perRow);
+      }
+
+      let drawing = 0;
+
+      async function draw() {
+        const number = ++drawing;
+        const top = Math.floor(firstRow);
+        const size = Math.ceil(dump.clientHeight / rowHeight + 1) * perRow;
+        const bytes = await read(top * perRow, size);
+        if (number !== drawing) return; // the next picture is already on its way
+        const made = Array.from({ length: Math.ceil(bytes.length / perRow) }, (_, i) => makeRow(top + i, bytes.subarray(i * perRow, (i + 1) * perRow)));
+        rows.replaceChildren(...made);
+        rows.style.transform = `translateY(${(top - firstRow) * rowHeight}px)`;
+        dump.setAttribute("aria-activedescendant", `byte-${cursor}`);
+      }
+
+      function makeRow(number, bytes) {
+        const row = element("div", "", `row${number % 8 < 4 ? " green" : ""}${number % 2 ? "" : " holes"}`, "row");
+        const cells = element("span", "", "bytes", "none");
+        const text = element("span", "", "letters");
+        text.ariaHidden = "true"; // the same bytes once more
+        bytes.forEach((byte, i) => {
+          const at = number * perRow + i;
+          const names = classesFor(at, byte);
+          const cell = element("span", hex(byte), names, "gridcell");
+          const character = element("span", letter(byte), names);
+          cell.id = `byte-${at}`;
+          cell.ariaSelected = String(names.includes("selected"));
+          cell.at = character.at = at;
+          cells.append(cell);
+          text.append(character);
+        });
+        row.ariaRowIndex = String(number + 1);
+        row.append(element("span", hex(number * perRow, offsetDigits()), "offset", "rowheader"), cells, text);
+        return row;
+      }
+
+      function classesFor(at, byte) {
+        const { from, to } = selection();
+        const here = parts[partIndexAt(parts, at)];
+        const names = { zero: byte === 0, start: here?.start === at, current: here && here === parts[partIndexAt(parts, cursor)], damaged: here?.problem, selected: at >= from && at <= to, cursor: at === cursor };
+        const active = Object.keys(names).filter((name) => names[name]);
+        return active.join(" ");
+      }
+
+      /* Scrolling */
+      let lastScroll = 0;
+      let scrollTimer = 0;
+      const scrollWay = () => Math.max(1, dump.scrollHeight - dump.clientHeight);
+
+      dump.addEventListener("scroll", () => {
+        const moved = dump.scrollTop - lastScroll;
+        lastScroll = dump.scrollTop;
+        const isLong = rowCount() * rowHeight > MAX_HEIGHT;
+        const isInside = lastScroll > 0 && lastScroll < scrollWay() - 1;
+        // In a long file one pixel of the scroll bar is many rows. The wheel and a finger move less than a screen at once,
+        // and that has to stay exact. Everything else is the scroll bar.
+        if (isLong && isInside && Math.abs(moved) < dump.clientHeight) firstRow = between(0, firstRow + moved / rowHeight, lastFirstRow());
+        else if (lastScroll >= scrollWay() - 1)
+          firstRow = lastFirstRow(); // half a pixel less would be many rows
+        else firstRow = (lastScroll / scrollWay()) * lastFirstRow();
+        draw();
+        clearTimeout(scrollTimer);
+        if (isLong) scrollTimer = setTimeout(placeScrollBar, 200);
+      });
+
+      // The scroll bar shows the share of the file that is above. Near the start and the end of a long file it keeps up to
+      // 5,000 pixels of distance, so that the wheel can go all the way.
+      function placeScrollBar() {
+        const above = Math.min(5000, firstRow * rowHeight);
+        const below = Math.min(5000, (lastFirstRow() - firstRow) * rowHeight);
+        dump.scrollTop = between(above, (firstRow / Math.max(1, lastFirstRow())) * scrollWay(), scrollWay() - below);
+        lastScroll = dump.scrollTop;
+      }
+
+      function scrollToRow(row) {
+        firstRow = between(0, row, lastFirstRow());
+        placeScrollBar();
+        draw();
+      }
+
+      /* The cursor and what is shown about it */
+      function moveTo(at, isExtending = false) {
+        cursor = between(0, at, file.size - 1);
+        if (!isExtending) anchor = cursor;
+        const row = Math.floor(cursor / perRow);
+        const page = Math.floor(dump.clientHeight / rowHeight);
+        // A step over the edge scrolls just enough, a jump puts the byte into the middle.
+        if (row < firstRow - page || row > firstRow + 2 * page) scrollToRow(row - Math.floor(page / 2));
+        else if (row < firstRow) scrollToRow(row);
+        else if (row > firstRow + page - 1) scrollToRow(row - page + 1);
+        render();
+      }
+
+      function select(from, to) {
+        anchor = to;
+        moveTo(from, true);
+      }
+
+      function render() {
+        const { from, to } = selection();
+        const size = file?.size ? to - from + 1 : 0;
+        const isTooMuch = size > COPY_LIMIT;
+        const range = `${place(from)} to ${place(to)}, ${count(size, "byte")}${isTooMuch ? ". Copying goes up to 1 MB." : ""}`;
+        byId("selection").textContent = size > 1 ? range : size ? `${place(from)} = ${decimal(from)}` : "";
+        for (const button of document.querySelectorAll("[data-copy]")) button.disabled = !size || isTooMuch;
+        if (size) draw();
+        showValues(from);
+        showParts();
+      }
+
+      async function showValues(from) {
+        const bytes = (await read?.(from, 16)) ?? new Uint8Array(0);
+        if (from !== selection().from) return; // the cursor is somewhere else by now
+        const bits = bytes.length ? bytes[0].toString(2).padStart(8, "0").replace(/^..../, "$& ") : "";
+        const lines = [["UTF-8", bytes.length ? characterAt(bytes) : ""], ["Bits", bits], ...inspect(bytes)];
+        const items = lines.map(([name, ...texts]) => {
+          const row = element("tr");
+          row.append(element("th", name), ...texts.map((text) => element("td", text)));
+          row.firstChild.scope = "row";
+          if (texts.length === 1) row.lastChild.colSpan = 2;
+          return row;
+        });
+        byId("values").replaceChildren(...items);
+        byId("values-title").textContent = bytes.length ? `Numbers from ${place(from)} on` : "Numbers";
+      }
+
+      /* Parts: the list has the hundred around the cursor. */
+      const PARTS_SHOWN = 100;
+      let shownFrom = 0;
+
+      function showParts() {
+        const list = byId("parts");
+        const current = partIndexAt(parts, cursor);
+        const from = Math.max(0, current - (current % PARTS_SHOWN));
+        const to = Math.min(parts.length, from + PARTS_SHOWN);
+        if (from !== shownFrom) list.replaceChildren();
+        shownFrom = from;
+        while (from + list.children.length < to) list.append(partItem(parts[from + list.children.length]));
+        [...list.children].forEach((item, i) => item.firstChild.setAttribute("aria-current", String(from + i === current)));
+        const item = list.children[current - from];
+        // scrollIntoView would move the whole page as well.
+        if (item) list.scrollTop = between(item.offsetTop + item.offsetHeight - list.clientHeight, list.scrollTop, item.offsetTop);
+        const problems = parts.filter((each) => each.problem).length;
+        const result = !isChecked ? "still checking" : problems ? count(problems, "problem") : "no damage found";
+        byId("summary").textContent = type?.parts ? `${count(parts.length, "part")}, ${result}` : "For PNG, JPEG, ZIP, GIF and WAV files.";
+        byId("summary").className = problems ? "bad" : "";
+        byId("problem").hidden = !problems;
+        byId("earlier").hidden = from === 0;
+        byId("later").hidden = to === parts.length;
+        list.hidden = !parts.length;
+      }
+
+      function partItem({ name, start, end, note, problem }) {
+        const item = element("li");
+        const button = element("button");
+        button.type = "button";
+        button.append(element("b", name), element("span", note), element("span", `${place(start)}, ${count(end - start, "byte")}`, "where"));
+        if (problem) button.append(element("span", problem, "bad"));
+        button.addEventListener("click", () => moveTo(start));
+        item.append(button);
+        return item;
+      }
+
+      byId("earlier").addEventListener("click", () => moveTo(parts[shownFrom - PARTS_SHOWN].start));
+      byId("later").addEventListener("click", () => moveTo(parts[shownFrom + PARTS_SHOWN].start));
+      byId("problem").addEventListener("click", () => {
+        const current = partIndexAt(parts, cursor);
+        const next = parts.find((each, i) => each.problem && i > current) ?? parts.find((each) => each.problem);
+        moveTo(next.start);
+      });
+
+      /* Finding, going to a place, copying */
+      // With a field or the dump in `wrong` it is an error, and the field gets marked.
+      function say(text, wrong) {
+        byId("message").textContent = text;
+        byId("message").className = wrong ? "bad" : "";
+        for (const field of [byId("pattern"), byId("offset")]) field.ariaInvalid = String(field === wrong);
+      }
+
+      async function find(isBackwards) {
+        if (!file?.size) return;
+        searching.abort();
+        const job = new AbortController();
+        searching = job;
+        const progress = byId("progress");
+        const kind = byId("kind").value;
+        try {
+          const pattern = kind === "hex" ? parsePattern(byId("pattern").value) : textPattern(byId("pattern").value, kind);
+          say("Searching");
+          progress.value = 0;
+          progress.hidden = byId("stop").hidden = false;
+          const found = await search(file, pattern, selection().from, isBackwards, job.signal, (size) => (progress.value += size / file.size));
+          if (found >= 0) select(found, found + pattern.values.length - 1);
+          say(found >= 0 ? `Found at ${place(found)}.` : `Not in this file.${kind === "hex" ? "" : " Upper and lower case count."}`);
+        } catch (error) {
+          if (searching !== job) return; // stopped by the next search
+          if (job.signal.aborted) say("Stopped.");
+          else say(error instanceof DOMException ? cannotRead(file.name) : error.message, byId("pattern"));
+        }
+        progress.hidden = byId("stop").hidden = true;
+      }
+
+      byId("find").addEventListener("submit", (event) => {
+        event.preventDefault();
+        find(false);
+      });
+      byId("previous").addEventListener("click", () => find(true));
+      byId("stop").addEventListener("click", () => searching.abort());
+
+      byId("jump").addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!file?.size) return;
+        try {
+          const at = parseOffset(byId("offset").value, cursor, file.size);
+          moveTo(at, extend.checked);
+          say(`${place(at)} = ${decimal(at)}`);
+        } catch (error) {
+          say(error.message, byId("offset"));
+        }
+      });
+
+      async function copy(kind) {
+        const { from, to } = selection();
+        if (!file?.size || to - from >= COPY_LIMIT) return;
+        try {
+          await navigator.clipboard.writeText(COPY[kind](await read(from, to - from + 1), type, file.name));
+          say(`Copied ${count(to - from + 1, "byte")}.`);
+        } catch {
+          say("The browser did not allow copying.", dump);
+        }
+      }
+
+      for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", () => copy(button.dataset.copy));
+
+      /* Keys, mouse and finger */
+      dump.addEventListener("keydown", (event) => {
+        const isCommand = event.ctrlKey || event.metaKey;
+        const page = Math.floor(dump.clientHeight / rowHeight) * perRow;
+        const start = cursor - (cursor % perRow);
+        const places = {
+          ArrowLeft: cursor - 1,
+          ArrowRight: cursor + 1,
+          ArrowUp: cursor - perRow,
+          ArrowDown: cursor + perRow,
+          PageUp: cursor - page,
+          PageDown: cursor + page,
+          Home: isCommand ? 0 : start,
+          End: isCommand ? file.size - 1 : start + perRow - 1,
+          Escape: cursor
+        };
+        const commands = { a: () => select(0, file.size - 1), c: () => copy("hex"), f: () => byId("pattern").select(), g: () => byId("offset").select() };
+        if (event.altKey) return;
+        if (event.key in places) moveTo(places[event.key], event.shiftKey || extend.checked);
+        else if (isCommand && !event.shiftKey && event.key.toLowerCase() in commands) commands[event.key.toLowerCase()]();
+        else return;
+        event.preventDefault();
+      });
+
+      const byteUnder = ({ clientX, clientY }) => document.elementFromPoint(clientX, clientY)?.at ?? -1;
+      let pointer = ""; // the kind that was used last
+      let dragTimer = 0;
+
+      dump.addEventListener("pointerdown", (event) => {
+        pointer = event.pointerType;
+        const at = byteUnder(event);
+        if (pointer !== "mouse" || event.button !== 0 || at < 0) return;
+        moveTo(at, event.shiftKey || extend.checked);
+        dump.setPointerCapture(event.pointerId);
+      });
+      dump.addEventListener("pointermove", (event) => {
+        if (!dump.hasPointerCapture(event.pointerId)) return;
+        const at = byteUnder(event);
+        if (at >= 0 && at !== cursor) moveTo(at, true);
+        // Above or below the rows it goes on by itself.
+        clearInterval(dragTimer);
+        const { top, bottom } = dump.getBoundingClientRect();
+        const step = event.clientY < top ? -perRow : event.clientY > bottom ? perRow : 0;
+        if (step) dragTimer = setInterval(() => moveTo(cursor + step, true), 50);
+      });
+      dump.addEventListener("lostpointercapture", () => clearInterval(dragTimer));
+
+      // A finger has to be able to scroll, so only a tap counts.
+      dump.addEventListener("click", (event) => {
+        const at = byteUnder(event);
+        if (pointer !== "mouse" && at >= 0) moveTo(at, extend.checked);
+      });
+
+      /* Files */
+      const picker = byId("picker");
+      byId("open").addEventListener("click", () => picker.click());
+      picker.addEventListener("change", () => {
+        if (picker.files.length) openFile(picker.files[0]);
+        picker.value = ""; // so that the same file can be opened again
+      });
+      byId("example").addEventListener("click", () => openFile(new File([Uint8Array.from(atob(EXAMPLE), (character) => character.charCodeAt(0))], "logo.jpg")));
+
+      window.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        document.body.classList.add("dragging");
+      });
+      window.addEventListener("dragleave", (event) => event.relatedTarget || document.body.classList.remove("dragging"));
+      window.addEventListener("drop", (event) => {
+        event.preventDefault();
+        document.body.classList.remove("dragging");
+        if (event.dataTransfer.files.length) openFile(event.dataTransfer.files[0]);
+      });
+
+      render();
+      new ResizeObserver(layout).observe(dump);
+
+      // A PNG with the ending of a JPEG, and one letter of its text was changed after it was saved.
+      const EXAMPLE = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwAgMAAAAqbBEUAAAAFHRFWHRUaXRsZQBHcmVlbmJhciBwYXBlcmCDXG4AAAA9dEVYdENvbW1lbnQAU2F2ZWQgd2l0aG91dCBhIG1pc3Rha2UuIFRoZW4gb25lIGxldHRlciB3YXMgY2hhbmczZC6GFc+1AAAADFBMVEX+/vsdYECwHhn/4lrTRn6WAAAASElEQVR42mNgwA1YQ6EgAIMDU4LJ4YCwFTA5qHpYIWYR4HBAOAqYHFQ9OJ1Dptv+/0dyDg4OB4SjgMlB1UNttw2mcMOZQnABACwoQUez1XvHAAAAAElFTkSuQmCC";
+    </script>
+  </body>
+</html>
