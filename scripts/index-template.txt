@@ -599,6 +599,18 @@
         color: var(--bg);
         border-color: var(--text);
       }
+      .pill .fav-pill-star {
+        display: inline-flex;
+        align-items: center;
+        color: var(--accent);
+      }
+      .pill[aria-pressed="true"] .fav-pill-star {
+        color: currentColor;
+      }
+      .pill .fav-pill-star svg {
+        width: 13px;
+        height: 13px;
+      }
       .pill .pi {
         font-size: 14px;
         line-height: 1;
@@ -640,6 +652,66 @@
         margin-bottom: 6px;
       }
 
+      .fav-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 2;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(15, 15, 18, 0.78);
+        color: #e4e4eb;
+        display: grid;
+        place-items: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        transition:
+          background var(--t-fast) var(--ease),
+          border-color var(--t-fast) var(--ease),
+          color var(--t-fast) var(--ease),
+          transform var(--t-fast) var(--ease);
+      }
+      [data-theme="light"] .fav-btn {
+        border-color: rgba(9, 9, 11, 0.16);
+        background: rgba(255, 255, 255, 0.92);
+        color: #27272e;
+        box-shadow: 0 2px 8px rgba(9, 9, 11, 0.14);
+      }
+      .fav-btn:hover {
+        background: rgba(24, 24, 30, 0.94);
+        border-color: var(--accent);
+        color: #ffffff;
+        transform: scale(1.05);
+      }
+      [data-theme="light"] .fav-btn:hover {
+        background: #ffffff;
+        border-color: var(--accent);
+        color: #131316;
+      }
+      .fav-btn[aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: rgba(19, 19, 25, 0.9);
+      }
+      [data-theme="light"] .fav-btn[aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: rgba(255, 255, 255, 0.96);
+      }
+      .fav-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .fav-btn svg {
+        width: 17px;
+        height: 17px;
+        pointer-events: none;
+      }
+      .empty-action {
+        margin-top: 14px;
+      }
       .card {
         position: relative;
         text-align: left;
@@ -821,6 +893,7 @@
         margin-bottom: 22px;
       }
       .theme-card {
+        position: relative;
         border: 1px solid var(--border);
         background: var(--surface);
         border-radius: var(--radius);
@@ -1293,6 +1366,19 @@
             <h2 id="resume-heading">One File Resume</h2>
             <p>ATS-friendly resume themes generated from a single JSON file. Zero JavaScript, A4 print-ready.</p>
           </div>
+          <div class="toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input type="search" id="resumeSearch" placeholder="Search resume themes…" aria-label="Search resume themes" autocomplete="off" />
+            </div>
+            <div class="filters" id="resumeFilters" role="group" aria-label="Filter resume themes">
+              <button class="pill" type="button" data-cat="all" aria-pressed="true"><span class="pi" aria-hidden="true">&#x25A6;</span> All <span class="pill-count">(0)</span></button>
+            </div>
+          </div>
+          <p class="count-row" id="resumeCountRow" aria-live="polite"></p>
           <div class="showcase" id="resumeGrid">
 {{RESUME_CARDS}}
           </div>
@@ -1312,6 +1398,19 @@
             <h2 id="portfolio-heading">One File Portfolio</h2>
             <p>Developer portfolio themes generated from a single JSON file. Dark/light mode, responsive.</p>
           </div>
+          <div class="toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input type="search" id="portfolioSearch" placeholder="Search portfolio themes…" aria-label="Search portfolio themes" autocomplete="off" />
+            </div>
+            <div class="filters" id="portfolioFilters" role="group" aria-label="Filter portfolio themes">
+              <button class="pill" type="button" data-cat="all" aria-pressed="true"><span class="pi" aria-hidden="true">&#x25A6;</span> All <span class="pill-count">(0)</span></button>
+            </div>
+          </div>
+          <p class="count-row" id="portfolioCountRow" aria-live="polite"></p>
           <div class="showcase" id="portfolioGrid">
 {{PORTFOLIO_CARDS}}
           </div>
@@ -1614,212 +1713,331 @@
       }
 
       /* =================================================================
-   TOOLS: search + filter (cards are static, we show/hide)
+   FAVOURITES & PILLAR FILTERING (shared across all 7 pillars)
    ================================================================= */
-      let activeCategory = "all";
-      let searchTerm = "";
+      const FAV_STORAGE_KEY = "oft-favourites-v1";
+      const PILLAR_CONFIGS = [
+        { pillar: "tools", gridId: "toolGrid", filtersId: "filters", searchId: "search", countId: "countRow", items: TOOLS, catLookup: catById, noun: "tool", plural: "tools" },
+        { pillar: "resume", gridId: "resumeGrid", filtersId: "resumeFilters", searchId: "resumeSearch", countId: "resumeCountRow", items: RESUME_THEMES, catLookup: null, noun: "resume theme", plural: "resume themes", isTheme: true },
+        { pillar: "portfolio", gridId: "portfolioGrid", filtersId: "portfolioFilters", searchId: "portfolioSearch", countId: "portfolioCountRow", items: PORTFOLIO_THEMES, catLookup: null, noun: "portfolio theme", plural: "portfolio themes", isTheme: true },
+        { pillar: "quests", gridId: "questGrid", filtersId: "questFilters", searchId: "questSearch", countId: "questCountRow", items: QUESTS, catLookup: questCatById, noun: "quest", plural: "quests" },
+        { pillar: "quizzes", gridId: "quizGrid", filtersId: "quizFilters", searchId: "quizSearch", countId: "quizCountRow", items: QUIZZES, catLookup: quizCatById, noun: "quiz", plural: "quizzes" },
+        { pillar: "design-system", gridId: "dsGrid", filtersId: "dsFilters", searchId: "dsSearch", countId: "dsCountRow", items: DESIGNS, catLookup: dsCatById, noun: "design", plural: "designs" },
+        { pillar: "instruments", gridId: "instrumentGrid", filtersId: "instrumentFilters", searchId: "instrumentSearch", countId: "instrumentCountRow", items: INSTRUMENTS, catLookup: instrumentCatById, noun: "instrument", plural: "instruments" }
+      ];
 
-      $$("#filters .pill").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          activeCategory = btn.dataset.cat;
-          $$("#filters .pill").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-          filterAndUpdate();
+      const VALID_IDS_BY_PILLAR = new Map(
+        PILLAR_CONFIGS.map((cfg) => [cfg.pillar, new Set(cfg.items.map((item) => item.id))])
+      );
+
+      function parseFavouriteKey(rawKey) {
+        if (typeof rawKey !== "string") return null;
+        const colon = rawKey.indexOf(":");
+        if (colon <= 0) return null;
+        const pillar = rawKey.slice(0, colon);
+        const id = rawKey.slice(colon + 1);
+        const validSet = VALID_IDS_BY_PILLAR.get(pillar);
+        if (!validSet || !validSet.has(id)) return null;
+        return pillar + ":" + id;
+      }
+
+      function loadFavouritesSet() {
+        let raw = null;
+        try { raw = localStorage.getItem(FAV_STORAGE_KEY); } catch (e) { return new Set(); }
+        if (!raw) return new Set();
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.version !== 1 || !Array.isArray(parsed.items)) {
+            return new Set();
+          }
+          const valid = new Set();
+          parsed.items.forEach((entry) => {
+            const clean = parseFavouriteKey(entry);
+            if (clean) valid.add(clean);
+          });
+          return valid;
+        } catch (e) {
+          return new Set();
+        }
+      }
+
+      function saveFavouritesSet(favSet) {
+        const cleanItems = [];
+        favSet.forEach((entry) => {
+          const clean = parseFavouriteKey(entry);
+          if (clean) cleanItems.push(clean);
         });
-      });
+        try {
+          localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify({ version: 1, items: cleanItems }));
+        } catch (e) {}
+      }
 
-      function filterAndUpdate() {
-        const q = searchTerm.trim().toLowerCase();
-        const cards = $$("#toolGrid .card");
+      const favouriteKeys = loadFavouritesSet();
+      const pillarState = {};
+
+      function createStarSvg(filled) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("fill", filled ? "currentColor" : "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", "M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.47L12 17.32l-5.8 3.05 1.11-6.47-4.7-4.58 6.49-.94L12 2.5z");
+        svg.appendChild(path);
+        return svg;
+      }
+
+      function setFavBtnState(btn, itemName, isFav) {
+        btn.setAttribute("aria-pressed", String(isFav));
+        const actionLabel = isFav ? "Remove " + itemName + " from favourites" : "Add " + itemName + " to favourites";
+        btn.setAttribute("aria-label", actionLabel);
+        btn.setAttribute("title", isFav ? "Remove from favourites" : "Add to favourites");
+        btn.textContent = "";
+        btn.appendChild(createStarSvg(isFav));
+      }
+
+      function countPillarFavourites(pillar) {
+        let count = 0;
+        const prefix = pillar + ":";
+        favouriteKeys.forEach((k) => {
+          if (k.startsWith(prefix)) count++;
+        });
+        return count;
+      }
+
+      function renderEmptyState(gridEl, cfg, favCount, trimmedSearch) {
+        const prevEmpty = gridEl.querySelector(".empty");
+        if (prevEmpty) prevEmpty.remove();
+        const box = document.createElement("div");
+        box.className = "empty";
+        box.setAttribute("role", "status");
+
+        const head = document.createElement("span");
+        head.className = "mono";
+        const body = document.createElement("span");
+
+        const activeCat = pillarState[cfg.pillar].activeCategory;
+        if (activeCat === "favourites" && favCount === 0) {
+          head.textContent = "No favourites saved yet";
+          body.textContent = "Click the star on any " + cfg.noun + " card to save it to your favourites.";
+        } else if (activeCat === "favourites" && trimmedSearch) {
+          head.textContent = "No matching favourites";
+          body.textContent = "None of your saved " + cfg.plural + " match \u201C" + trimmedSearch + "\u201D.";
+        } else if (trimmedSearch) {
+          head.textContent = "No " + cfg.plural + " match \u201C" + trimmedSearch + "\u201D";
+          body.textContent = "Try a different search term or clear your filter.";
+        } else {
+          head.textContent = "No " + cfg.plural + " found";
+          body.textContent = "Try switching back to All " + cfg.plural + ".";
+        }
+
+        box.appendChild(head);
+        box.appendChild(body);
+
+        if (activeCat === "favourites") {
+          const wrap = document.createElement("div");
+          wrap.className = "empty-action";
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "pill";
+          resetBtn.textContent = "Browse all " + cfg.plural;
+          resetBtn.addEventListener("click", () => {
+            const filtersEl = document.getElementById(cfg.filtersId);
+            const allBtn = filtersEl ? filtersEl.querySelector('[data-cat="all"]') : null;
+            if (allBtn) {
+              allBtn.click();
+              allBtn.focus();
+            }
+          });
+          wrap.appendChild(resetBtn);
+          box.appendChild(wrap);
+        }
+
+        gridEl.appendChild(box);
+      }
+
+      function renderCountSummary(countEl, visible, cfg, activeCat, trimmedSearch) {
+        countEl.textContent = "";
+        const bold = document.createElement("b");
+        bold.textContent = String(visible);
+        countEl.appendChild(bold);
+        const nounWord = visible === 1 ? cfg.noun : cfg.plural;
+        let suffix = " " + nounWord;
+        if (activeCat === "favourites") {
+          suffix += " in Favourites";
+        } else if (activeCat !== "all" && cfg.catLookup) {
+          const catObj = cfg.catLookup(activeCat);
+          suffix += " in " + ((catObj && catObj.name) || activeCat);
+        }
+        if (trimmedSearch) {
+          suffix += " matching \u201C" + trimmedSearch + "\u201D";
+        }
+        countEl.appendChild(document.createTextNode(suffix));
+      }
+
+      function updatePillarView(cfg) {
+        const st = pillarState[cfg.pillar];
+        const gridEl = document.getElementById(cfg.gridId);
+        const filtersEl = document.getElementById(cfg.filtersId);
+        const countEl = document.getElementById(cfg.countId);
+        if (!gridEl || !filtersEl || !countEl) return;
+
+        const cardSel = cfg.isTheme ? ".theme-card" : ".card";
+        const cards = $$(cardSel, gridEl);
+        const trimmedSearch = st.searchTerm.trim();
+        const q = trimmedSearch.toLowerCase();
+        const favCount = countPillarFavourites(cfg.pillar);
+
+        const favPillCount = filtersEl.querySelector('[data-cat="favourites"] .pill-count');
+        if (favPillCount) favPillCount.textContent = "(" + favCount + ")";
+
         let visible = 0;
-
         cards.forEach((card) => {
-          const cat = card.dataset.category;
-          const hay = card.dataset.search;
-          const catMatch = activeCategory === "all" || cat === activeCategory;
+          const cat = card.dataset.category || "all";
+          const hay = card.dataset.search || "";
+          const key = cfg.pillar + ":" + card.dataset.id;
+          const catMatch =
+            st.activeCategory === "all" ||
+            (st.activeCategory === "favourites" ? favouriteKeys.has(key) : cat === st.activeCategory);
           const searchMatch = !q || hay.includes(q);
           const show = catMatch && searchMatch;
           card.style.display = show ? "" : "none";
           if (show) visible++;
         });
 
-        const catName = activeCategory !== "all" ? (catById(activeCategory) || {}).name || activeCategory : "";
-        const countEl = $("#countRow");
-        countEl.innerHTML = "<b>" + visible + "</b> " + (visible === 1 ? "tool" : "tools") +
-          (catName ? " in " + escapeHtml(catName) : "") +
-          (q ? " matching \u201C" + escapeHtml(searchTerm.trim()) + "\u201D" : "");
+        const existingEmpty = gridEl.querySelector(".empty");
+        if (visible === 0) {
+          renderEmptyState(gridEl, cfg, favCount, trimmedSearch);
+        } else if (existingEmpty) {
+          existingEmpty.remove();
+        }
+
+        renderCountSummary(countEl, visible, cfg, st.activeCategory, trimmedSearch);
       }
 
-      /* =================================================================
-   QUESTS: search + filter (same pattern as tools)
-   ================================================================= */
-      let questActiveCategory = "all";
-      let questSearchTerm = "";
+      function toggleFavourite(cfg, itemId, triggerBtn) {
+        const key = parseFavouriteKey(cfg.pillar + ":" + itemId);
+        if (!key) return;
+        const gridEl = document.getElementById(cfg.gridId);
+        const cardSel = cfg.isTheme ? ".theme-card" : ".card";
+        const visibleBefore = gridEl ? $$(cardSel, gridEl).filter((c) => c.style.display !== "none") : [];
+        const triggerCard = triggerBtn ? triggerBtn.closest(cardSel) : null;
+        const prevIndex = triggerCard ? visibleBefore.indexOf(triggerCard) : -1;
 
-      $$("#questFilters .pill").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          questActiveCategory = btn.dataset.cat;
-          $$("#questFilters .pill").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-          filterAndUpdateQuests();
-        });
-      });
+        if (favouriteKeys.has(key)) favouriteKeys.delete(key);
+        else favouriteKeys.add(key);
+        saveFavouritesSet(favouriteKeys);
 
-      function filterAndUpdateQuests() {
-        const q = questSearchTerm.trim().toLowerCase();
-        const cards = $$("#questGrid .card");
-        let visible = 0;
+        if (triggerBtn) {
+          setFavBtnState(triggerBtn, triggerCard ? triggerCard.dataset.favName || itemId : itemId, favouriteKeys.has(key));
+        }
 
-        cards.forEach((card) => {
-          const cat = card.dataset.category;
-          const hay = card.dataset.search;
-          const catMatch = questActiveCategory === "all" || cat === questActiveCategory;
-          const searchMatch = !q || hay.includes(q);
-          const show = catMatch && searchMatch;
-          card.style.display = show ? "" : "none";
-          if (show) visible++;
-        });
+        const wasFocused = document.activeElement === triggerBtn;
+        updatePillarView(cfg);
 
-        const catName = questActiveCategory !== "all" ? (questCatById(questActiveCategory) || {}).name || questActiveCategory : "";
-        const countEl = $("#questCountRow");
-        countEl.innerHTML = "<b>" + visible + "</b> " + (visible === 1 ? "quest" : "quests") +
-          (catName ? " in " + escapeHtml(catName) : "") +
-          (q ? " matching \u201C" + escapeHtml(questSearchTerm.trim()) + "\u201D" : "");
+        if (wasFocused && triggerCard && triggerCard.style.display === "none") {
+          const visibleAfter = gridEl ? $$(cardSel, gridEl).filter((c) => c.style.display !== "none") : [];
+          if (visibleAfter.length > 0) {
+            const nextCard = visibleAfter[Math.min(prevIndex >= 0 ? prevIndex : 0, visibleAfter.length - 1)];
+            const nextFav = nextCard.querySelector(".fav-btn");
+            if (nextFav) { nextFav.focus(); return; }
+          }
+          const filtersEl = document.getElementById(cfg.filtersId);
+          const favPill = filtersEl ? filtersEl.querySelector('[data-cat="favourites"]') : null;
+          if (favPill) favPill.focus();
+        }
       }
 
-      $("#questSearch").addEventListener("input", (e) => {
-        questSearchTerm = e.target.value;
-        filterAndUpdateQuests();
-      });
+      function initAllPillarFavourites() {
+        PILLAR_CONFIGS.forEach((cfg) => {
+          pillarState[cfg.pillar] = { activeCategory: "all", searchTerm: "" };
+          const gridEl = document.getElementById(cfg.gridId);
+          const filtersEl = document.getElementById(cfg.filtersId);
+          const searchEl = document.getElementById(cfg.searchId);
+          if (!gridEl || !filtersEl) return;
 
-      filterAndUpdateQuests();
+          if (cfg.isTheme) {
+            const allCountSpan = filtersEl.querySelector('[data-cat="all"] .pill-count');
+            if (allCountSpan) allCountSpan.textContent = "(" + cfg.items.length + ")";
+            const themeCards = $$(".theme-card", gridEl);
+            themeCards.forEach((card) => {
+              const pathEl = card.querySelector(".path");
+              const linkEl = card.querySelector(".preview-btn");
+              const fileTxt = pathEl ? pathEl.textContent.trim() : (linkEl ? (linkEl.getAttribute("href") || "").trim() : "");
+              const item = cfg.items.find((x) => x.file === fileTxt || (cfg.pillar + "/" + x.id + ".html") === fileTxt);
+              if (!item) return;
+              card.dataset.id = item.id;
+              card.dataset.category = "all";
+              card.dataset.search = (item.name + " " + (item.description || "")).toLowerCase();
+            });
+          }
 
-      /* =================================================================
-   QUIZZES: search + filter (same pattern as quests)
-   ================================================================= */
-      let quizActiveCategory = "all";
-      let quizSearchTerm = "";
+          // Inject Favourites filter pill immediately after the All filter pill
+          const allPill = filtersEl.querySelector('[data-cat="all"]');
+          if (allPill && !filtersEl.querySelector('[data-cat="favourites"]')) {
+            const favPill = document.createElement("button");
+            favPill.type = "button";
+            favPill.className = "pill pill-fav";
+            favPill.dataset.cat = "favourites";
+            favPill.setAttribute("aria-pressed", "false");
+            const starSpan = document.createElement("span");
+            starSpan.className = "pi fav-pill-star";
+            starSpan.setAttribute("aria-hidden", "true");
+            starSpan.appendChild(createStarSvg(true));
+            const countSpan = document.createElement("span");
+            countSpan.className = "pill-count";
+            countSpan.textContent = "(0)";
+            favPill.appendChild(starSpan);
+            favPill.appendChild(document.createTextNode(" Favourites "));
+            favPill.appendChild(countSpan);
+            allPill.insertAdjacentElement("afterend", favPill);
+          }
 
-      $$("#quizFilters .pill").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          quizActiveCategory = btn.dataset.cat;
-          $$("#quizFilters .pill").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-          filterAndUpdateQuizzes();
+          // Inject card star toggles cleanly outside any link
+          const cardSel = cfg.isTheme ? ".theme-card" : ".card";
+          $$(cardSel, gridEl).forEach((card) => {
+            const itemId = card.dataset.id;
+            const itemObj = cfg.items.find((x) => x.id === itemId);
+            const itemName = itemObj ? itemObj.name : ((card.querySelector("h4") && card.querySelector("h4").textContent) || itemId);
+            card.dataset.favName = itemName;
+            if (!itemId || card.querySelector(".fav-btn")) return;
+            const favBtn = document.createElement("button");
+            favBtn.type = "button";
+            favBtn.className = "fav-btn";
+            favBtn.setAttribute("data-nomodal", "");
+            setFavBtnState(favBtn, itemName, favouriteKeys.has(cfg.pillar + ":" + itemId));
+            favBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              toggleFavourite(cfg, itemId, favBtn);
+            });
+            card.insertBefore(favBtn, card.firstChild);
+          });
+
+          // Wire filter pill clicks
+          $$(".pill", filtersEl).forEach((btn) => {
+            btn.addEventListener("click", () => {
+              pillarState[cfg.pillar].activeCategory = btn.dataset.cat || "all";
+              $$(".pill", filtersEl).forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+              updatePillarView(cfg);
+            });
+          });
+
+          // Wire search input
+          if (searchEl) {
+            searchEl.addEventListener("input", (e) => {
+              pillarState[cfg.pillar].searchTerm = e.target.value;
+              updatePillarView(cfg);
+            });
+          }
+
+          updatePillarView(cfg);
         });
-      });
-
-      function filterAndUpdateQuizzes() {
-        const q = quizSearchTerm.trim().toLowerCase();
-        const cards = $$("#quizGrid .card");
-        let visible = 0;
-
-        cards.forEach((card) => {
-          const cat = card.dataset.category;
-          const hay = card.dataset.search;
-          const catMatch = quizActiveCategory === "all" || cat === quizActiveCategory;
-          const searchMatch = !q || hay.includes(q);
-          const show = catMatch && searchMatch;
-          card.style.display = show ? "" : "none";
-          if (show) visible++;
-        });
-
-        const catName = quizActiveCategory !== "all" ? (quizCatById(quizActiveCategory) || {}).name || quizActiveCategory : "";
-        const countEl = $("#quizCountRow");
-        countEl.innerHTML = "<b>" + visible + "</b> " + (visible === 1 ? "quiz" : "quizzes") +
-          (catName ? " in " + escapeHtml(catName) : "") +
-          (q ? " matching \u201C" + escapeHtml(quizSearchTerm.trim()) + "\u201D" : "");
       }
 
-      $("#quizSearch").addEventListener("input", (e) => {
-        quizSearchTerm = e.target.value;
-        filterAndUpdateQuizzes();
-      });
-
-      filterAndUpdateQuizzes();
-
-      /* =================================================================
-   DESIGN SYSTEM: search + filter (same pattern as quests)
-   ================================================================= */
-      let dsActiveCategory = "all";
-      let dsSearchTerm = "";
-
-      $$("#dsFilters .pill").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          dsActiveCategory = btn.dataset.cat;
-          $$("#dsFilters .pill").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-          filterAndUpdateDs();
-        });
-      });
-
-      function filterAndUpdateDs() {
-        const q = dsSearchTerm.trim().toLowerCase();
-        const cards = $$("#dsGrid .card");
-        let visible = 0;
-
-        cards.forEach((card) => {
-          const cat = card.dataset.category;
-          const hay = card.dataset.search;
-          const catMatch = dsActiveCategory === "all" || cat === dsActiveCategory;
-          const searchMatch = !q || hay.includes(q);
-          const show = catMatch && searchMatch;
-          card.style.display = show ? "" : "none";
-          if (show) visible++;
-        });
-
-        const catName = dsActiveCategory !== "all" ? (dsCatById(dsActiveCategory) || {}).name || dsActiveCategory : "";
-        const countEl = $("#dsCountRow");
-        countEl.innerHTML = "<b>" + visible + "</b> " + (visible === 1 ? "design" : "designs") +
-          (catName ? " in " + escapeHtml(catName) : "") +
-          (q ? " matching “" + escapeHtml(dsSearchTerm.trim()) + "”" : "");
-      }
-
-      $("#dsSearch").addEventListener("input", (e) => {
-        dsSearchTerm = e.target.value;
-        filterAndUpdateDs();
-      });
-
-      filterAndUpdateDs();
-
-      /* =================================================================
-   INSTRUMENTS: search + filter (same pattern as design system)
-   ================================================================= */
-      let instrumentActiveCategory = "all";
-      let instrumentSearchTerm = "";
-
-      $$("#instrumentFilters .pill").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          instrumentActiveCategory = btn.dataset.cat;
-          $$("#instrumentFilters .pill").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-          filterAndUpdateInstruments();
-        });
-      });
-
-      function filterAndUpdateInstruments() {
-        const q = instrumentSearchTerm.trim().toLowerCase();
-        const cards = $$("#instrumentGrid .card");
-        let visible = 0;
-
-        cards.forEach((card) => {
-          const cat = card.dataset.category;
-          const hay = card.dataset.search;
-          const catMatch = instrumentActiveCategory === "all" || cat === instrumentActiveCategory;
-          const searchMatch = !q || hay.includes(q);
-          const show = catMatch && searchMatch;
-          card.style.display = show ? "" : "none";
-          if (show) visible++;
-        });
-
-        const catName = instrumentActiveCategory !== "all" ? (instrumentCatById(instrumentActiveCategory) || {}).name || instrumentActiveCategory : "";
-        const countEl = $("#instrumentCountRow");
-        countEl.innerHTML = "<b>" + visible + "</b> " + (visible === 1 ? "instrument" : "instruments") +
-          (catName ? " in " + escapeHtml(catName) : "") +
-          (q ? " matching “" + escapeHtml(instrumentSearchTerm.trim()) + "”" : "");
-      }
-
-      $("#instrumentSearch").addEventListener("input", (e) => {
-        instrumentSearchTerm = e.target.value;
-        filterAndUpdateInstruments();
-      });
-
-      filterAndUpdateInstruments();
+      initAllPillarFavourites();
 
       /* =================================================================
    Cmd/Ctrl+K to focus search
@@ -1969,11 +2187,6 @@
       /* =================================================================
    INIT
    ================================================================= */
-      $("#search").addEventListener("input", (e) => {
-        searchTerm = e.target.value;
-        filterAndUpdate();
-      });
-
       applyHash(false);
     </script>
   </body>

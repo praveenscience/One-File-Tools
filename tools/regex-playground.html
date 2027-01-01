@@ -522,23 +522,19 @@
           const re = new RegExp(pattern, flags);
           errorMsg.style.display = "none";
 
-          // Count matches
+          // Match the original text before escaping it for display.
+          const matches = re.global ? text.matchAll(re) : [re.exec(text)].filter(Boolean);
           let matchCount = 0;
-          if (flags.includes("g")) {
-            const matches = text.match(re);
-            matchCount = matches ? matches.length : 0;
-          } else {
-            matchCount = re.test(text) ? 1 : 0;
+          let highlightedText = "";
+          let lastIndex = 0;
+          for (const match of matches) {
+            highlightedText += escapeHtml(text.slice(lastIndex, match.index));
+            highlightedText += `<mark>${escapeHtml(match[0])}</mark>`;
+            lastIndex = match.index + match[0].length;
+            matchCount++;
           }
-          matchInfo.textContent = `$( {matchCount} match $){matchCount !== 1 ? 'es' : ''} found.`;
-
-          // Generate highlighted HTML
-          const globalFlags = flags.includes("g") ? flags : flags + "g";
-          const globalRe = new RegExp(pattern, globalFlags);
-
-          let highlightedText = escapeHtml(text).replace(globalRe, (match) => {
-            return `<mark>${match}</mark>`;
-          });
+          highlightedText += escapeHtml(text.slice(lastIndex));
+          matchInfo.textContent = `${matchCount} ${matchCount === 1 ? "match" : "matches"} found.`;
 
           if (text.endsWith("\n")) {
             highlightedText += " ";
@@ -546,7 +542,8 @@
 
           backdrop.innerHTML = highlightedText;
 
-          // Replace logic
+          // A sticky match can advance lastIndex.
+          re.lastIndex = 0;
           replaceResult.value = text.replace(re, replacement);
         } catch (e) {
           errorMsg.textContent = e.message;
@@ -584,12 +581,14 @@
         backdrop.style.height = testStringTextarea.offsetHeight + "px";
       }).observe(testStringTextarea);
 
+      const copyLabel = copyBtn.textContent;
+      let copyTimer;
       copyBtn.addEventListener("click", () => {
-        const reStr = `/$( {patternInput.value}/ $){flagsInput.value}`;
+        const reStr = `/${patternInput.value}/${flagsInput.value}`;
         navigator.clipboard.writeText(reStr).then(() => {
-          const orig = copyBtn.textContent;
+          clearTimeout(copyTimer);
           copyBtn.textContent = "Copied!";
-          setTimeout(() => (copyBtn.textContent = orig), 1500);
+          copyTimer = setTimeout(() => (copyBtn.textContent = copyLabel), 1500);
         });
       });
 
