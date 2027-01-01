@@ -652,7 +652,7 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
 
         const PYTHON_LIB_MARKERS = ["site-packages", "dist-packages", "/usr/lib/python", "/usr/local/lib/python", "/library/frameworks/python.framework", "\\python\\python", "\\lib\\python", "<frozen ", "/importlib/", "\\importlib\\"];
 
-        const JS_LIB_MARKERS = ["node_modules", "node:internal", "(node:", "webpack-internal://", "chrome-extension://", "moz-extension://", "safari-extension://"];
+        const JS_LIB_MARKERS = ["node_modules", "node:", "webpack-internal://", "chrome-extension://", "moz-extension://", "safari-extension://"];
 
         // ========================================
         // DOM Elements
@@ -715,8 +715,8 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
         function redactPaths(value) {
           if (!value) return value;
           // Match complete home-directory prefixes in a single pass so Windows drive prefixes
-          // are consumed first and usernames with spaces are matched up to the next separator.
-          return value.replace(/[A-Za-z]:\\\\Users\\\\[^\\\r\n:)"']+\\\\|[A-Za-z]:\\Users\\[^\\\r\n:)"']+\\|[A-Za-z]:\/Users\/[^/\r\n:)"']+\/|\/(?:Users|home)\/[^/\s:)"']+\//g, (match) => {
+          // are consumed first and usernames with spaces or apostrophes are matched up to the next separator.
+          return value.replace(/[A-Za-z]:\\\\Users\\\\[^\\\r\n:"<>|*?)]+\\\\|[A-Za-z]:\\Users\\[^\\\r\n:"<>|*?)]+\\|[A-Za-z]:\/Users\/[^/\r\n:"<>|*?)]+\/|\/(?:Users|home)\/[^/\s:)"']+\//g, (match) => {
             if (match.includes("\\\\")) return "~\\\\";
             if (match.includes("\\")) return "~\\";
             return "~/";
@@ -782,11 +782,17 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
             };
           }
 
-          const header = splitExceptionHeader(preLines[headerIdx].trim());
+          const rawHeader = preLines[headerIdx].trim();
+          const threadMatch = rawHeader.match(/^(Exception in thread "[^"]+")\s+(.+)$/);
+          const header = splitExceptionHeader(threadMatch ? threadMatch[2] : rawHeader);
+          const contextNotes = preLines.slice(0, headerIdx).map((l) => l.trimEnd());
+          if (threadMatch) {
+            contextNotes.push(threadMatch[1]);
+          }
           const extraMsg = preLines.slice(headerIdx + 1).map((l) => l.trimEnd());
           return {
             chainLabel: defaultLabel,
-            contextNotes: preLines.slice(0, headerIdx).map((l) => l.trimEnd()),
+            contextNotes,
             errorType: header.errorType,
             errorMsg: [header.errorMsg, ...extraMsg].filter(Boolean).join("\n"),
             frames: []
@@ -794,7 +800,7 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
         }
 
         function parseJava(lines) {
-          const JAVA_HEADER_RE = /^(?:[a-zA-Z_][\w$]*\.)+[a-zA-Z_][\w$]*(?::.*)?$|^[A-Z][\w$]*(?:Exception|Error|Throwable)(?::.*)?$/;
+          const JAVA_HEADER_RE = /^(?:Exception in thread "[^"]+"\s+)?(?:(?:[a-zA-Z_][\w$]*\.)+[a-zA-Z_][\w$]*(?::.*)?|[A-Z][\w$]*(?:Exception|Error|Throwable)(?::.*)?)$/;
           const blocks = [];
           const preLines = [];
           let current = null;
@@ -983,7 +989,7 @@ AttributeError: 'NoneType' object has no attribute 'percent'`,
         }
 
         function parseJavaScript(lines) {
-          const JS_HEADER_RE = /^(?:[A-Za-z_$][\w$.]*(?:Error|Exception)|Error)(?::\s*.*)?$/;
+          const JS_HEADER_RE = /^(?:[A-Za-z_$][\w$.]*(?:Error|Exception)|Error)(?:\s+\[[A-Za-z0-9_.-]+\])?(?::\s*.*)?$|^[A-Za-z_$][\w$.]*\s+\[[A-Za-z0-9_.-]+\](?::\s*.*)?$/;
           const blocks = [];
           const preLines = [];
           let current = null;
