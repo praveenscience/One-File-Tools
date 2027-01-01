@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SemVer Range Checker - One File Tools</title>
+    <meta name="description" content="Type an npm range like ^1.2.3 and see what it turns into, which versions it takes and why it says no to the others. Compares two ranges, too. Nothing leaves the page." />
+    <style>
+      /* ========================================
+         A yellow folding rule on a white bench
+         ======================================== */
+      :root {
+        color-scheme: light dark;
+        --page: #f9f9f7;
+        --field: #ffffff;
+        --ink: #191a1c;
+        --quiet: #5a5d63;
+        --line: #dcdddb;
+        --edge: #85888e;
+        --rule: #ffca1a;
+        --on-rule: #191a1c;
+        --bare: #e6e7e5;
+        --bad: #ad2017;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #17181a;
+          --field: #1f2023;
+          --ink: #eeeeeb;
+          --quiet: #a9acb2;
+          --line: #303236;
+          --edge: #74787f;
+          --rule: #f0bd13;
+          --bare: #2c2e32;
+          --bad: #ff9e93;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        max-width: 1220px;
+        margin: 0 auto;
+        padding: 0 1.25rem 2rem;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          0.95rem/1.5 system-ui,
+          sans-serif;
+      }
+
+      h1,
+      p,
+      ul {
+        margin: 0;
+      }
+
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      code {
+        font: 0.92em/1.5 var(--mono);
+        overflow-wrap: anywhere;
+      }
+
+      :focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .quiet {
+        color: var(--quiet);
+        font-size: 0.87rem;
+        font-weight: 400;
+      }
+
+      .problem {
+        color: var(--bad);
+      }
+
+      /* ========================================
+         Header
+         ======================================== */
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem 0 0.8rem;
+      }
+
+      header svg {
+        width: 2.75rem;
+        height: 2.75rem;
+      }
+
+      header > div {
+        flex: 1 1 16rem;
+      }
+
+      header p {
+        color: var(--quiet);
+      }
+
+      h1 {
+        font-size: 1.45rem;
+        line-height: 1.25;
+      }
+
+      .ticks {
+        display: block;
+        width: 100%;
+        height: 0.6rem;
+        border-top: 2px solid;
+      }
+
+      /* ========================================
+         Fields and buttons
+         ======================================== */
+      button,
+      select,
+      input:not([type="checkbox"]),
+      textarea {
+        border: 1px solid var(--edge);
+        border-radius: 3px;
+        background: var(--field);
+        color: inherit;
+        font: inherit;
+      }
+
+      button,
+      select {
+        padding: 0.35rem 0.75rem;
+        cursor: pointer;
+      }
+
+      button:hover:enabled {
+        border-color: var(--on-rule);
+        background: var(--rule);
+        color: var(--on-rule);
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
+      input:not([type="checkbox"]),
+      textarea {
+        display: block;
+        width: 100%;
+        margin: 0.35rem 0 0.5rem;
+        padding: 0.5rem 0.7rem;
+        font-family: var(--mono);
+      }
+
+      input::placeholder,
+      textarea::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+
+      #range {
+        padding: 0.6rem 0.7rem;
+        border: 2px solid var(--ink);
+        font-size: 1.2rem;
+      }
+
+      :is(#range, #second)[aria-invalid="true"] {
+        border-color: var(--bad);
+      }
+
+      textarea {
+        min-height: 6rem;
+        font-size: 0.85rem;
+        resize: vertical;
+      }
+
+      .name {
+        font-weight: 650;
+      }
+
+      /* ========================================
+         The range on the left
+         ======================================== */
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+        align-items: start;
+        gap: 0 2.75rem;
+      }
+
+      main > :last-child {
+        padding-top: 0.6rem;
+      }
+
+      /* Stays in view next to a long list. The padding is for the outline of a focused field. */
+      .ranges {
+        position: sticky;
+        top: 0;
+        max-height: 100vh;
+        margin: 0 -0.4rem;
+        padding: 0.6rem 0.4rem;
+        overflow-y: auto;
+      }
+
+      .ranges > * + .name,
+      .ranges > .option {
+        display: block;
+        margin-top: 1.2rem;
+      }
+
+      #start {
+        margin-bottom: 0.4rem;
+      }
+
+      #meaning {
+        width: 100%;
+        border-spacing: 0;
+      }
+
+      #meaning th {
+        padding: 0 0.75rem 0.15rem 0;
+        color: var(--quiet);
+        text-align: left;
+        font-size: 0.87rem;
+        font-weight: 400;
+      }
+
+      #meaning td {
+        padding: 0.25rem 0.75rem 0.25rem 0;
+        border-top: 1px solid var(--line);
+        vertical-align: top;
+      }
+
+      #meaning button {
+        padding: 0.05rem 0.45rem;
+        font: 0.87rem/1.5 var(--mono);
+        white-space: nowrap;
+      }
+
+      #notes {
+        display: grid;
+        gap: 0.4rem;
+        margin-top: 0.75rem;
+      }
+
+      #notes:empty {
+        display: none;
+      }
+
+      #overlap ul {
+        margin: 0.35rem 0;
+        padding-left: 0.7rem;
+        border-left: 0.3rem solid var(--rule);
+      }
+
+      /* ========================================
+         The versions on the right
+         ======================================== */
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 1rem;
+        margin: 0.75rem 0;
+      }
+
+      #summary {
+        margin-top: 1rem;
+      }
+
+      #copy {
+        margin-left: auto;
+      }
+
+      #list {
+        width: 100%;
+        border-spacing: 0;
+      }
+
+      #list th {
+        text-align: left;
+        font-weight: 400;
+      }
+
+      thead th {
+        color: var(--quiet);
+        font-size: 0.87rem;
+      }
+
+      #list td,
+      #list th {
+        padding: 0.2rem 0.75rem 0.2rem 0;
+        vertical-align: top;
+      }
+
+      .version,
+      .answer,
+      .why {
+        border-top: 1px solid var(--line);
+      }
+
+      .version {
+        white-space: nowrap;
+      }
+
+      .why {
+        width: 100%;
+        color: var(--quiet);
+        font-size: 0.9rem;
+      }
+
+      .no {
+        color: var(--quiet);
+      }
+
+      /* Without a range there is nothing to say about a version. */
+      .only-sorted thead {
+        display: none;
+      }
+
+      .yes .version,
+      .yes .answer {
+        font-weight: 650;
+      }
+
+      .highest {
+        margin-left: 0.5rem;
+        padding: 0.1rem 0.4rem;
+        border-radius: 2px;
+        background: var(--rule);
+        color: var(--on-rule);
+        font-size: 0.8rem;
+        font-weight: 400;
+      }
+
+      /* The folding rule: yellow where the range is, with one tick for every version. */
+      .rule {
+        position: relative;
+        min-width: 2.4rem;
+      }
+
+      .rule::before,
+      .rule::after {
+        position: absolute;
+        top: 0;
+        left: 0.4rem;
+        width: 1.1rem;
+        height: 100%;
+        background: var(--bare);
+        content: "";
+      }
+
+      .rule::after {
+        top: 0.9rem;
+        width: 0.5rem;
+        height: 1px;
+        background: var(--quiet);
+      }
+
+      .inside .rule::before {
+        background: var(--rule);
+      }
+
+      .inside .rule::after {
+        background: var(--on-rule);
+      }
+
+      /* A border has its own row. The upper and the lower half of the rule can be different there. */
+      .border td {
+        height: 1.35rem;
+        padding: 0;
+        color: var(--ink);
+        font-size: 0.85rem;
+        line-height: 1.35rem;
+      }
+
+      .border .rule::before {
+        height: 50%;
+      }
+
+      .border .rule::after {
+        top: 50%;
+        width: 1.1rem;
+        height: 50%;
+        background: var(--bare);
+      }
+
+      .above .rule::before,
+      .below .rule::after {
+        background: var(--rule);
+      }
+
+      .border .rule span {
+        position: absolute;
+        z-index: 1;
+        top: calc(50% - 0.35rem);
+        left: 0.6rem;
+        width: 0.7rem;
+        height: 0.7rem;
+        border: 2px solid var(--ink);
+        border-radius: 50%;
+        background: var(--page);
+        box-shadow: 0 0 0 2px var(--page);
+      }
+
+      .included .rule span {
+        background: var(--ink);
+      }
+
+      #unreadable {
+        margin-top: 1rem;
+      }
+
+      footer {
+        margin-top: 2rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--line);
+      }
+
+      /* ========================================
+         Phones: one column, the reason below the version
+         ======================================== */
+      @media (max-width: 800px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .ranges {
+          position: static;
+          max-height: none;
+        }
+
+        /* iOS zooms into fields with smaller text. */
+        #second,
+        select,
+        textarea {
+          font-size: 1rem;
+        }
+
+        #list,
+        #list tbody {
+          display: block;
+        }
+
+        #list thead {
+          display: none;
+        }
+
+        #list tr {
+          display: grid;
+          grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+        }
+
+        #list.only-sorted :is(tr, th) {
+          display: block;
+        }
+
+        .version {
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+
+        .rule {
+          grid-row: 1 / span 2;
+        }
+
+        #list .why {
+          grid-column: 2 / -1;
+          padding-top: 0;
+          border-top: 0;
+        }
+
+        .border td:last-child {
+          grid-column: 2 / -1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M1 13h30" />
+        <path d="M8 13h16" stroke="var(--rule)" stroke-width="8" />
+        <circle cx="8" cy="13" r="4" fill="currentColor" />
+        <circle cx="24" cy="13" r="4" fill="var(--page)" />
+        <path d="M2 23v3M8 23v6M14 23v3M20 23v3M26 23v3" />
+      </svg>
+      <div>
+        <h1>SemVer Range Checker</h1>
+        <p>See which versions an npm range takes, and what says no to the others.</p>
+      </div>
+      <button type="button" id="example">Load example</button>
+      <button type="button" id="clear">Clear</button>
+    </header>
+    <svg class="ticks" aria-hidden="true">
+      <pattern id="ticks" width="50" height="10" patternUnits="userSpaceOnUse">
+        <path d="M.5 0v10M10.5 0v4M20.5 0v4M30.5 0v4M40.5 0v4" stroke="currentColor" />
+      </pattern>
+      <rect width="100%" height="10" fill="url(#ticks)" />
+    </svg>
+
+    <main>
+      <section class="ranges" aria-label="Ranges">
+        <label class="name" for="range">Range</label>
+        <input id="range" placeholder="^1.2.3" aria-describedby="range-problem" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <p class="problem" id="range-problem" role="status"></p>
+        <p id="start">Type a range, or begin with one of these.</p>
+        <table id="meaning">
+          <thead>
+            <tr>
+              <th scope="col">You write</th>
+              <th scope="col">npm compares with</th>
+            </tr>
+          </thead>
+          <tbody id="parts"></tbody>
+        </table>
+        <ul class="quiet" id="notes"></ul>
+
+        <div class="option">
+          <label><input type="checkbox" id="include" aria-describedby="include-hint" autocomplete="off" /> Include prereleases</label>
+          <p class="quiet" id="include-hint">Off when npm installs a package, on when it checks <code>engines</code>.</p>
+        </div>
+
+        <label class="name" for="second">Second range <span class="quiet">to see if they overlap</span></label>
+        <input id="second" placeholder=">=1.6" aria-describedby="second-problem" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <p class="problem" id="second-problem" role="status"></p>
+        <div id="overlap" role="status"></div>
+      </section>
+
+      <section aria-label="Versions">
+        <label class="name" for="versions">Versions</label>
+        <textarea id="versions" placeholder="1.9.0, 1.10.0, 2.0.0-beta.1" aria-describedby="versions-hint" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <p class="quiet" id="versions-hint">In any form: lines, commas, git tags or the output of <code>npm view react versions --json</code>. Nothing leaves this page.</p>
+
+        <p id="summary" role="status"></p>
+        <p class="quiet" id="install"></p>
+        <div class="bar" id="bar">
+          <select id="order" aria-label="Order" autocomplete="off">
+            <option value="high">Highest first</option>
+            <option value="low">Lowest first</option>
+          </select>
+          <label><input type="checkbox" id="only" autocomplete="off" /> Only the ones that fit</label>
+          <button type="button" id="copy">Copy list</button>
+        </div>
+        <table id="list">
+          <thead>
+            <tr>
+              <td></td>
+              <th scope="col">Version</th>
+              <th scope="col">Fits</th>
+              <th scope="col">Why</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <ul class="quiet" id="unreadable"></ul>
+      </section>
+    </main>
+
+    <footer class="quiet">
+      <p>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a>. Follows the rules of npm's <a href="https://github.com/npm/node-semver">semver</a> package.</p>
+    </footer>
+
+    <script>
+      "use strict";
+
+      /* ---------- Versions ---------- */
+
+      // npm refuses longer versions and bigger numbers.
+      const LONGEST = 256;
+      const LARGEST = Number.MAX_SAFE_INTEGER;
+
+      const NUMBER = "0|[1-9]\\d*";
+      const NAMES = "[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*"; // the beta.1 of 1.0.0-beta.1
+      const VERSION = new RegExp(`^v?(${NUMBER})\\.(${NUMBER})\\.(${NUMBER})(?:-(${NAMES}))?(?:\\+${NAMES})?$`);
+
+      function hasLeadingZero(names = "") {
+        return names.split(".").some((name) => /^0\d+$/.test(name));
+      }
+
+      // Returns null for everything that is not a complete version.
+      function readVersion(text) {
+        const match = VERSION.exec(text);
+        if (!match || text.length > LONGEST || hasLeadingZero(match[4])) return null;
+        const numbers = match.slice(1, 4).map(Number);
+        if (numbers.some((number) => number > LARGEST)) return null;
+        return { text, numbers, prerelease: match[4]?.split(".") ?? [] };
+      }
+
+      // Without the v and the build metadata, which never count.
+      function plain({ numbers, prerelease }) {
+        return numbers.join(".") + (prerelease.length ? `-${prerelease.join(".")}` : "");
+      }
+
+      // Below zero if a comes before b.
+      function compare(a, b) {
+        for (let i = 0; i < 3; i++) {
+          if (a.numbers[i] !== b.numbers[i]) return a.numbers[i] - b.numbers[i];
+        }
+        // 1.0.0-beta comes before 1.0.0.
+        if (!a.prerelease.length || !b.prerelease.length) return b.prerelease.length - a.prerelease.length;
+        return comparePrereleases(a.prerelease, b.prerelease);
+      }
+
+      function comparePrereleases(a, b) {
+        for (let i = 0; i < Math.max(a.length, b.length); i++) {
+          if (a[i] === b[i]) continue;
+          if (a[i] === undefined || b[i] === undefined) return a.length - b.length; // beta comes before beta.1
+          const isNumber = [a[i], b[i]].map((name) => /^\d+$/.test(name));
+          if (isNumber[0] && isNumber[1]) return a[i] - b[i];
+          if (isNumber[0] || isNumber[1]) return isNumber[0] ? -1 : 1; // numbers come before words
+          return a[i] < b[i] ? -1 : 1;
+        }
+        return 0;
+      }
+
+      // Finds the versions in lines, commas, JSON or git tags. Words without a digit are skipped.
+      function readList(text) {
+        const versions = [];
+        const unreadable = [];
+        for (const word of new Set(text.split(/[^0-9A-Za-z.+-]+/))) {
+          const version = readVersion(word);
+          if (version) versions.push(version);
+          else if (/\d/.test(word)) unreadable.push(word);
+        }
+        return { versions, unreadable };
+      }
+
+      /* ---------- Ranges ---------- */
+
+      // A range has parts with || between them. A part has terms with spaces between them. Every term turns into
+      // comparators, and only these are compared with a version: ^1.2 becomes >=1.2.0 and <2.0.0-0.
+      // The rules are the ones of npm's semver package, and that is what "npm" means in the comments here.
+      const PLACE = `(${NUMBER}|[xX*])`;
+      const PARTIAL = `${PLACE}(?:\\.${PLACE}(?:\\.${PLACE}(?:-(${NAMES}))?)?)?`; // 1, 1.2, 1.2.x or 1.2.3-beta
+      const TERM = new RegExp(`^(\\^|~>?|[<>]?=?)([v=]*)${PARTIAL}$`);
+      const HYPHEN = new RegExp(`^([v= ]*)${PARTIAL} - ([v= ]*)${PARTIAL}$`);
+      const BUILD = new RegExp(`\\+${NAMES}`, "g"); // never counts
+
+      // `prefix` is a v or a = in front of it. `numbers` end at the first x: [1, 2] for 1.2, 1.2.x and 1.2.*.
+      function readPartial([prefix, major, minor, patch, prerelease]) {
+        if (hasLeadingZero(prerelease)) return null;
+        const places = [major, minor, patch];
+        const firstX = places.findIndex((place) => !/^\d/.test(place));
+        const complete = firstX < 0;
+        const numbers = (complete ? places : places.slice(0, firstX)).map(Number);
+        return { prefix, numbers, complete, prerelease };
+      }
+
+      // 1.2 starts at 1.2.0.
+      function fill(numbers) {
+        return [...numbers, 0, 0, 0].slice(0, 3).join(".");
+      }
+
+      // The first version that is too high if the first `kept` numbers have to stay: 1.3.0-0 for 1.2.3 and 2.
+      // -0 is the lowest prerelease there is.
+      function after(numbers, kept) {
+        const next = numbers.slice(0, kept);
+        next[kept - 1]++;
+        return `${fill(next)}-0`;
+      }
+
+      // The only difference between ^, ~ and x is how many numbers have to stay.
+      function countKept(operator, numbers) {
+        const firstNotZero = numbers.findIndex((number) => number > 0);
+        if (operator === "^" && firstNotZero >= 0) return firstNotZero + 1;
+        return operator.startsWith("~") ? Math.min(numbers.length, 2) : numbers.length;
+      }
+
+      // Returns the comparators as text. No comparator at all means every version.
+      function expand(operator, { prefix, numbers, complete, prerelease }, includePrerelease) {
+        if (!numbers.length) return operator === "<" || operator === ">" ? ["<0.0.0-0"] : [];
+        const lowest = complete ? prerelease : includePrerelease && "0";
+        const start = fill(numbers) + (lowest ? `-${lowest}` : "");
+        const end = after(numbers, countKept(operator, numbers));
+        if (operator === "^" || operator.startsWith("~")) return [`>=${start}`, `<${end}`];
+        if (complete) return [operator + prefix + start];
+        if (operator === ">") return [`>=${includePrerelease ? end : end.replace("-0", "")}`];
+        if (operator === ">=") return [`>=${start}`];
+        if (operator === "<") return [`<${fill(numbers)}-0`];
+        if (operator === "<=") return [`<${end}`];
+        return [`>=${start}`, `<${end}`];
+      }
+
+      function readComparators(texts, includePrerelease) {
+        const comparators = [];
+        for (const text of texts) {
+          if (text === (includePrerelease ? ">=0.0.0-0" : ">=0.0.0")) continue; // npm leaves this out, it is no real border
+          const [sign] = /^[<>]?=?/.exec(text);
+          const version = readVersion(text.slice(sign.length));
+          if (!version) return null;
+          const operator = sign === "=" ? "" : sign;
+          comparators.push({ operator, version, text: operator + plain(version) });
+        }
+        return comparators;
+      }
+
+      // Returns null if the term is not valid.
+      function readTerm(text, includePrerelease) {
+        const bare = text.replace(BUILD, "");
+        const match = TERM.exec(bare);
+        if (!match) {
+          // npm drops one * that it has no use for, so 1.2.3-rc* is exactly 1.2.3-rc.
+          const rest = bare.replace(/[<>]?=?\*/, "");
+          const isComplete = rest !== bare && readVersion(rest.replace(/^[<>]?=?/, ""));
+          return isComplete ? { ...readTerm(rest, includePrerelease), withStar: text } : null;
+        }
+        const operator = match[1];
+        const partial = readPartial(match.slice(2));
+        const numberAfterX = /^[^-]*[xX*]\.\d/.test(bare);
+        if (!partial || (numberAfterX && !/^[~^]/.test(operator))) return null; // npm reads ^1.x.3, but not 1.x.3
+        const comparators = readComparators(expand(operator, partial, includePrerelease), includePrerelease);
+        const kept = partial.numbers.slice(0, countKept(operator, partial.numbers)).join(".");
+        return comparators && { text, operator, kept, comparators };
+      }
+
+      function readHyphen(text, includePrerelease) {
+        const match = HYPHEN.exec(text);
+        const from = match && readPartial(match.slice(1, 6));
+        const to = match && readPartial(match.slice(6));
+        if (!from || !to) return null;
+        // With prereleases, 1.2.3 - 2.3.4 starts at 1.2.3-0.
+        if (includePrerelease) from.prerelease ??= "0";
+        if (to.prerelease) to.prefix = ""; // npm reads "1.2.3 - =2.0.0-beta", but not "1.2.3 - =2.0.0"
+        let end = expand("<=", to, includePrerelease);
+        // npm writes <=2.3.4 as <2.3.5-0 then. That is the same, because no version is between the two.
+        if (includePrerelease && to.complete && !to.prerelease) end = [`<${after(to.numbers, 3)}`];
+        const comparators = readComparators([...expand(">=", from, includePrerelease), ...end], includePrerelease);
+        return comparators && { text, operator: "-", comparators };
+      }
+
+      function readPart(source, includePrerelease) {
+        const words = source
+          .replace(/(^|[^<>=v])([<>]=?|=) ([v= ]*[\dxX*])/g, "$1$2$3") // "> 1.2" is ">1.2"
+          .replace(/([~^])>? /g, "$1")
+          .split(" ")
+          .filter((word) => word.replace(BUILD, ""));
+        const hyphen = readHyphen(source.replace(BUILD, ""), includePrerelease);
+        const terms = hyphen ? [hyphen] : words.map((word) => readTerm(word, includePrerelease));
+        // A hyphen is never valid on its own, so name another word if there is one.
+        const unreadable = words.filter((word, i) => terms[i] === null);
+        if (unreadable.length) return { unreadable: unreadable.find((word) => word !== "-") ?? "-" };
+        const comparators = new Map(terms.flatMap((term) => term.comparators).map((comparator) => [comparator.text, comparator]));
+        return { source: source || "*", terms, comparators: [...comparators.values()] };
+      }
+
+      // `parts` are all of them, for showing. `used` are the ones that decide.
+      function readRange(text, includePrerelease) {
+        const sources = text.trim().replace(/\s+/g, " ").split("||");
+        const parts = sources.map((source) => readPart(source.trim(), includePrerelease));
+        const broken = parts.find((part) => part.unreadable);
+        if (broken) return { unreadable: broken.unreadable };
+        // If one part takes every version, npm forgets the others, and with them the prereleases they name.
+        const everything = parts.find((part) => !part.comparators.length);
+        return { parts, used: everything ? [everything] : parts };
+      }
+
+      // The way npm writes a part.
+      function write(part) {
+        return part.comparators.map((comparator) => comparator.text).join(" ") || "*";
+      }
+
+      /* ---------- Does it fit? ---------- */
+
+      function passes(version, comparator) {
+        const order = compare(version, comparator.version);
+        if (comparator.operator === "<") return order < 0;
+        if (comparator.operator === "<=") return order <= 0;
+        if (comparator.operator === ">") return order > 0;
+        if (comparator.operator === ">=") return order >= 0;
+        return order === 0;
+      }
+
+      // The comparator that says no. Without one, the version is inside the part.
+      function findRefusal(version, part) {
+        return part.comparators.find((comparator) => !passes(version, comparator));
+      }
+
+      // A prerelease only fits if the part names one with the same three numbers.
+      function takesPrerelease(version, part, includePrerelease) {
+        if (!version.prerelease.length || includePrerelease) return true;
+        return part.comparators.some((comparator) => comparator.version.prerelease.length && fill(comparator.version.numbers) === fill(version.numbers));
+      }
+
+      function fits(version, part, includePrerelease) {
+        return !findRefusal(version, part) && takesPrerelease(version, part, includePrerelease);
+      }
+
+      // Text for the page. It is a list of strings and pieces of code, so nothing in it can become HTML.
+      const code = (text) => ({ code: text });
+
+      // Yes or no for one version, and the reason.
+      function judge(version, { used }, includePrerelease) {
+        const name = (part) => (used.length > 1 ? code(part.source) : "the range");
+        const numbers = fill(version.numbers);
+        const build = version.text.includes("+") ? " What stands after the + does not count." : "";
+
+        const taker = used.find((part) => fits(version, part, includePrerelease));
+        if (taker) {
+          const isNamed = version.prerelease.length && !includePrerelease;
+          return { fits: true, inside: true, why: ["Inside ", name(taker), isNamed ? `, which names a prerelease of ${numbers}.` : ".", build] };
+        }
+        const inside = used.find((part) => !findRefusal(version, part));
+        if (inside) return { fits: false, inside: true, why: [`Prereleases of ${numbers} only fit if `, name(inside), " names one.", build] };
+
+        // Outside of every part: name the nearest border below and above.
+        const refusals = used.map((part) => ({ part, comparator: findRefusal(version, part) })).sort((a, b) => compare(a.comparator.version, b.comparator.version));
+        const isTooHigh = ({ comparator }) => comparator.operator.startsWith("<") || (!comparator.operator && compare(version, comparator.version) > 0);
+        const describe = (words, { part, comparator }) => {
+          if (used.length === 1 || part.source === comparator.text) return [words, code(comparator.text)];
+          return [words, code(part.source), " (", code(comparator.text), ")"];
+        };
+        const below = refusals.findLast(isTooHigh);
+        const above = refusals.find((refusal) => !isTooHigh(refusal));
+        const why = below ? describe("Too high for ", below) : describe("Too low for ", above);
+        if (below && above) why.push(...describe(", too low for ", above));
+        return { fits: false, inside: false, why: [...why, ".", build] };
+      }
+
+      /* ---------- Two ranges ---------- */
+
+      // The lowest version that both parts take is 0.0.0, a version that one of them names, or the next one after it:
+      // the next prerelease, patch, minor or major version. So try them all.
+      function findLowest(a, b, includePrerelease) {
+        const texts = ["0.0.0-0", "0.0.0"];
+        for (const { version } of [...a.comparators, ...b.comparators]) {
+          texts.push(plain(version), `${plain(version)}.0`, fill(version.numbers));
+          for (const kept of [3, 2, 1]) texts.push(after(version.numbers, kept), after(version.numbers, kept).replace("-0", ""));
+        }
+        const shared = texts.map(readVersion).filter((version) => version && [a, b].every((part) => fits(version, part, includePrerelease)));
+        return shared.sort(compare)[0];
+      }
+
+      // What two parts have in common, written as a range.
+      function intersect(a, b, lowest, includePrerelease) {
+        const ends = [...a.comparators, ...b.comparators].filter(({ operator }) => !operator.startsWith(">"));
+        const [end] = ends.sort((x, y) => compare(x.version, y.version) || x.operator.length - y.operator.length); // < is stricter than <=
+        if (!end) return `>=${plain(lowest)}`;
+        if (compare(lowest, end.version) === 0) return plain(lowest);
+        // A prerelease at the end only counts if both parts name one there.
+        const isShared = [a, b].every((part) => takesPrerelease(end.version, part, includePrerelease));
+        return `>=${plain(lowest)} ${isShared ? end.text : `<${fill(end.version.numbers)}-0`}`;
+      }
+
+      // One entry for every pair of parts that share a version, the lowest first.
+      function findOverlaps(first, second, includePrerelease) {
+        const overlaps = new Map();
+        for (const a of first.used) {
+          for (const b of second.used) {
+            const lowest = findLowest(a, b, includePrerelease);
+            if (!lowest) continue;
+            const text = write(readPart(intersect(a, b, lowest, includePrerelease), includePrerelease));
+            overlaps.set(text, { lowest, text });
+          }
+        }
+        return [...overlaps.values()].sort((a, b) => compare(a.lowest, b.lowest));
+      }
+
+      /* ---------- What to say about it ---------- */
+
+      // What is wrong with a term or a version that is not valid. The first pattern that matches counts.
+      const PROBLEMS = [
+        [/["'`“”]/, "Leave out the quotes."],
+        [/,/, "A range has no commas. A space means “and”."],
+        [/[&|]/, "“And” is a space, “or” is ||."],
+        [/!/, "A range has no “not”."],
+        [/^=[<>]/, "The = comes last: >= or <=."],
+        [/^(==|<>|><|>>|<<|\^\^|~~|\^[~<>]|~[\^<]|v[v=])/, "There is one sign too many in front of it."],
+        [/^[\^~<>=v]+$/, "There is no version after it."],
+        [/^-|-$/, "A hyphen range is two plain versions with a space on both sides of the hyphen, like 1.2 - 2.3."],
+        [/^[\^~<>=]*V\d/, "The v has to be small."],
+        [/^[\^~<>=v]*[A-WYZa-uwyz@]/, "Tags, links and other packages cannot be compared, npm looks them up."],
+        [/\d[^<>=~^]*[<>=~^]/, "There has to be a space in the middle, like >=1.2 <2."],
+        [/^[\^~<>=v]*(\d+\.){0,2}\d{16,}/, `The number is too big, the limit is ${LARGEST}.`],
+        [/(^|[v.\-^~<>=])0\d+(?![\w-])/, "Numbers cannot have leading zeros."],
+        [/^[^-]*[xX*]\.\d/, "No number can stand behind an x."],
+        [/^[\^~<>=v]*\d+(\.\d+)?-/, "A prerelease needs all three numbers in front of it, like 1.2.0-beta."],
+        [/^[\^~<>=v]*\d+(\.[\dxX*]+){3,}|^v?\d+(\.\d+)?$/, "A version has three numbers."],
+        [/^[\^~<>=v]*\d+\.\d+\.\d+[A-Za-z]/, "A prerelease needs a hyphen in front of it, like 1.2.3-beta."],
+        [/[.+]$|[.+-]\.|\.[+-]|^[\^~<>=v]*\./, "Something is missing next to a dot or a plus."]
+      ];
+
+      function explain(text) {
+        if (text.length > LONGEST) return `A version can have up to ${LONGEST} characters.`;
+        const known = PROBLEMS.find(([pattern]) => pattern.test(text));
+        if (known) return known[1];
+        // Some of these cannot be seen, like the U+200B that comes along when text is copied from a web page.
+        const [strange] = /[^0-9A-Za-z.+*^~<>=-]/u.exec(text) ?? [];
+        if (!strange) return "It is neither a version nor a range.";
+        return `“${strange}” (U+${strange.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}) cannot be in a version.`;
+      }
+
+      // What may surprise somebody about a valid range.
+      function findNotes({ parts, used }, includePrerelease) {
+        const terms = parts.flatMap((part) => part.terms);
+        const notes = [];
+        const caret = terms.find((term) => term.operator === "^" && term.kept);
+        const tilde = terms.find((term) => term.operator.startsWith("~") && term.kept);
+        const lowest = terms.flatMap((term) => term.comparators).find((comparator) => /^<.*\d-0$/.test(comparator.text));
+        const withStar = terms.find((term) => term.withStar);
+        const glued = terms.find((term) => /^[=v]*\d+\.\d+\.\d+-\d+(\.\d+)+$/.test(term.text));
+        const never = parts.find((part) => !findLowest(part, part, includePrerelease));
+
+        if (never) notes.push(["No version can fit ", code(never.source), "."]);
+        if (used.length < parts.length) notes.push([code(used[0].source), " takes every version, and then npm forgets the other parts."]);
+        if (glued) notes.push([code(glued.text), " is one version. A hyphen range has spaces around the hyphen."]);
+        if (withStar) notes.push(["npm drops the * of ", code(withStar.withStar), " and reads ", code(withStar.text), "."]);
+        if (caret) notes.push([code("^"), " keeps everything up to the first number that is not 0. In ", code(caret.text), ` that is ${caret.kept}.`]);
+        if (tilde) notes.push([code("~"), " keeps major and minor. In ", code(tilde.text), ` that is ${tilde.kept}.`]);
+        if (lowest && !never) notes.push([code("-0"), " is the lowest prerelease, so ", code(lowest.text), " also keeps out ", code(`${fill(lowest.version.numbers)}-beta`), "."]);
+        return notes;
+      }
+
+      // The borders of the range between two neighbours of the sorted list, from high to low.
+      function findBorders(upper, lower, parts) {
+        const borders = [];
+        for (const part of parts) {
+          const end = findRefusal(upper, part);
+          const start = findRefusal(lower, part);
+          if (end && !start) borders.push(end);
+          if (start && !end) borders.push(start);
+        }
+        const order = ["<=", ">", "<", ">="]; // the first two are above their version, the others below it
+        return borders.sort((a, b) => compare(b.version, a.version) || order.indexOf(a.operator) - order.indexOf(b.operator));
+      }
+
+      // Puts the borders between the sorted rows. `above` and `below` say if the range goes on there.
+      function arrange(rows, { used }) {
+        const parts = used.filter((part) => part.comparators.every((comparator) => comparator.operator)); // one exact version has no borders
+        const top = { version: { numbers: [Infinity, 0, 0], prerelease: [] } };
+        const bottom = { version: readVersion("0.0.0-0") };
+        const items = [];
+        [...rows, bottom].forEach((row, i) => {
+          const upper = (rows[i - 1] ?? top).version;
+          let open = parts.filter((part) => !findRefusal(upper, part)).length;
+          for (const border of findBorders(upper, row.version, parts)) {
+            const above = open > 0;
+            open += border.operator.startsWith("<") ? 1 : -1;
+            const last = items.at(-1);
+            if (last?.border?.text === border.text) last.below = open > 0;
+            else items.push({ border, above, below: open > 0 });
+          }
+          if (row !== bottom) items.push(row);
+        });
+        return items;
+      }
+
+      /* ---------- The page ---------- */
+
+      const SAMPLES = ["^1.2.3", "^0.2.3", "^0.0.3", "~1.4", "1.x", "1.2.3 - 2.3", ">=2 <3 || 4.x"];
+      const SHOWN_WORDS = 8; // of the ones that are not versions
+
+      const byId = (id) => document.getElementById(id);
+      const fields = ["range", "second", "versions"].map(byId);
+      let shown = []; // the versions in the list, for the copy button
+      let isExample = false;
+
+      // Everything that comes from outside gets into the page as text.
+      function element(tag, content = "", className = "") {
+        const node = document.createElement(tag);
+        node.append(...[content].flat().map((piece) => (piece.code === undefined ? piece : element("code", piece.code))));
+        if (className) node.className = className;
+        return node;
+      }
+
+      // A screen reader reads these again when they are replaced, so that only happens for something new.
+      function setStatus(id, content) {
+        const fresh = element("div", content);
+        if (fresh.textContent !== byId(id).textContent) byId(id).replaceChildren(...fresh.childNodes);
+      }
+
+      function count(number, word) {
+        return `${number} ${word}${number === 1 ? "" : "s"}`;
+      }
+
+      function shorten(text) {
+        return text.length > 60 ? `${text.slice(0, 60)}…` : text;
+      }
+
+      function render() {
+        const includePrerelease = byId("include").checked;
+        const range = readField("range", includePrerelease);
+        const second = readField("second", includePrerelease);
+        const { versions, unreadable } = readList(byId("versions").value);
+        versions.sort((a, b) => compare(b, a));
+        showRange(range, includePrerelease);
+        showOverlap(range, second, versions, includePrerelease);
+        showVersions(range, versions, includePrerelease);
+        showUnreadable(unreadable);
+      }
+
+      // Returns null for an empty field.
+      function readField(id, includePrerelease) {
+        const text = byId(id).value;
+        const range = text.trim() ? readRange(text, includePrerelease) : null;
+        const word = range?.unreadable;
+        byId(id).setAttribute("aria-invalid", Boolean(word));
+        setStatus(`${id}-problem`, word ? [code(shorten(word)), " is not valid. ", explain(word)] : "");
+        return range;
+      }
+
+      function showRange(range, includePrerelease) {
+        const rows = (range?.parts ?? []).map((part) => [code(part.source), write(part)]);
+        if (!range) rows.push(...SAMPLES.map((text) => [sampleButton(text), readRange(text, includePrerelease).parts.map(write).join(" || ")]));
+        byId("parts").replaceChildren(...rows.map(([source, meaning]) => element("tr", [element("td", source), element("td", code(meaning))])));
+        byId("meaning").hidden = !rows.length;
+        byId("start").hidden = Boolean(range);
+        const notes = range?.parts ? findNotes(range, includePrerelease) : [];
+        byId("notes").replaceChildren(...notes.map((note) => element("li", note)));
+      }
+
+      function sampleButton(text) {
+        const button = element("button", text);
+        button.type = "button";
+        button.addEventListener("click", () => {
+          byId("range").value = text;
+          isExample = false;
+          render();
+          byId("range").focus(); // the button is gone now
+        });
+        return button;
+      }
+
+      function showOverlap(range, second, versions, includePrerelease) {
+        if (!second?.used || range?.unreadable) return setStatus("overlap", "");
+        if (!range) return setStatus("overlap", "Type a range above to compare the two.");
+        const overlaps = findOverlaps(range, second, includePrerelease);
+        if (!overlaps.length) return setStatus("overlap", ["No overlap. There is no version that fits both.", ...(includePrerelease ? [] : hintAtPrereleases())]);
+
+        const both = versions.filter((version) => [range, second].every(({ used }) => used.some((part) => fits(version, part, includePrerelease))));
+        const lines = [
+          element("p", ["They overlap. ", code(plain(overlaps[0].lowest)), " is the lowest version that fits both."]),
+          element(
+            "ul",
+            overlaps.map(({ text }) => element("li", code(text)))
+          )
+        ];
+        if (both.length) lines.push(element("p", [`${count(both.length, "version")} of your list ${both.length === 1 ? "fits" : "fit"} both, the highest is `, code(both[0].text), "."]));
+        else if (versions.length) lines.push(element("p", "No version of your list fits both."));
+        setStatus("overlap", lines);
+      }
+
+      // <2.0.0 and >=2.0.0-beta look as if they overlap, because 2.0.0-beta lies between their borders. But <2.0.0 names no
+      // prerelease, so it takes none.
+      function hintAtPrereleases() {
+        const ranges = [byId("range").value, byId("second").value].map((text) => readRange(text, true));
+        const [overlap] = ranges.every(({ used }) => used) ? findOverlaps(...ranges, true) : [];
+        return overlap ? [" With prereleases included, ", code(plain(overlap.lowest)), " does."] : [];
+      }
+
+      function showVersions(range, versions, includePrerelease) {
+        const isReadable = Boolean(range?.used);
+        const isLowestFirst = byId("order").value === "low";
+        const rows = versions.map((version) => (isReadable ? { version, ...judge(version, range, includePrerelease) } : { version }));
+        const fitting = rows.filter((row) => row.fits);
+        const listed = isReadable && byId("only").checked ? fitting : rows;
+        const items = isReadable ? arrange(listed, range) : listed;
+        if (isLowestFirst) items.reverse();
+
+        shown = items.filter((item) => item.version).map((item) => item.version.text);
+        byId("rows").replaceChildren(...items.map((item) => (item.border ? borderRow(item, isLowestFirst) : versionRow(item, item === fitting[0]))));
+        byId("list").hidden = !shown.length;
+        byId("list").classList.toggle("only-sorted", !isReadable);
+        byId("bar").hidden = !versions.length;
+        byId("copy").disabled = !shown.length;
+        setStatus("summary", summarize(range, rows, fitting));
+        // npm-pick-manifest decides this. It never includes prereleases.
+        const canChoose = fitting.length > 1 && !includePrerelease;
+        byId("install").textContent = canChoose ? "npm usually installs that one, but prefers the version tagged latest if it fits, and avoids deprecated ones." : "";
+      }
+
+      function summarize(range, rows, fitting) {
+        if (!rows.length) return "Paste some versions to see which ones fit.";
+        const total = count(rows.length, "version");
+        const highest = (fitting[0] ?? rows[0]).version.text;
+        if (!range) return [`${total}, the highest is `, code(highest), "."];
+        if (!range.used) return `${total}, but the range is not valid.`;
+        const fit = `${fitting.length} of ${total} ${fitting.length === 1 || rows.length === 1 ? "fits" : "fit"}`;
+        return fitting.length ? [`${fit}, the highest is `, code(highest), "."] : `${fit}.`;
+      }
+
+      function versionRow({ version, fits, inside, why }, isHighest) {
+        const name = element("th", code(version.text), "version");
+        name.scope = "row";
+        if (isHighest) name.append(element("span", "highest", "highest"));
+        if (!why) return element("tr", name);
+        const answer = fits ? "yes" : "no";
+        const row = element("tr", [element("td", "", "rule"), name, element("td", answer, "answer"), element("td", why, "why")], answer);
+        row.classList.toggle("inside", inside);
+        return row;
+      }
+
+      // The reasons say the same, so screen readers can skip these rows.
+      function borderRow({ border, above, below }, isLowestFirst) {
+        const label = element("td", code(border.text));
+        label.colSpan = 3;
+        const row = element("tr", [element("td", element("span"), "rule"), label], "border");
+        row.classList.toggle("above", isLowestFirst ? below : above);
+        row.classList.toggle("below", isLowestFirst ? above : below);
+        row.classList.toggle("included", border.operator.endsWith("="));
+        row.setAttribute("aria-hidden", "true");
+        return row;
+      }
+
+      function showUnreadable(words) {
+        const items = words.slice(0, SHOWN_WORDS).map((word) => element("li", ["Not a version: ", code(shorten(word)), ". ", explain(word)]));
+        if (words.length > SHOWN_WORDS) items.push(element("li", `And ${words.length - SHOWN_WORDS} more that are not versions.`));
+        byId("unreadable").replaceChildren(...items);
+      }
+
+      /* Buttons and typing */
+
+      async function copyList() {
+        const text = shown.join("\n");
+        let isCopied = true;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          // Some browsers do not offer the clipboard to a page that was opened from disk.
+          const field = element("textarea", text);
+          document.body.append(field);
+          field.select();
+          isCopied = document.execCommand("copy");
+          field.remove();
+          byId("copy").focus();
+        }
+        byId("copy").textContent = isCopied ? "Copied" : "Not copied";
+        setTimeout(() => (byId("copy").textContent = "Copy list"), 1500);
+      }
+
+      function replaceAll(values, question) {
+        const hasText = fields.some((field) => field.value.trim());
+        if (hasText && !isExample && !window.confirm(question)) return false;
+        fields.forEach((field, i) => (field.value = values[i]));
+        byId("include").checked = false;
+        byId("only").checked = false;
+        render();
+        return true;
+      }
+
+      let timer = 0;
+      for (const field of fields) {
+        field.addEventListener("input", () => {
+          isExample = false;
+          clearTimeout(timer);
+          timer = setTimeout(render, 100);
+        });
+      }
+      for (const id of ["include", "order", "only"]) byId(id).addEventListener("change", render);
+      byId("copy").addEventListener("click", copyList);
+      byId("clear").addEventListener("click", () => {
+        if (replaceAll(["", "", ""], "Clear the ranges and the versions?")) byId("range").focus();
+      });
+      byId("example").addEventListener("click", () => {
+        if (replaceAll([EXAMPLE_RANGE, EXAMPLE_SECOND, EXAMPLE_VERSIONS], "Replace your ranges and versions with the example?")) isExample = true;
+      });
+
+      const EXAMPLE_RANGE = "^0.9.3 || ^1.4.0-beta.2";
+      const EXAMPLE_SECOND = ">=1.9";
+      const EXAMPLE_VERSIONS = `["0.10.0", "0.9.10", "0.9.2", "0.9.3",
+ "1.10.0", "1.11.0-rc.1", "1.3.2", "1.4.0",
+ "1.4.0-beta.1", "1.4.0-beta.2", "1.9.0+build.7",
+ "2.0.0", "2.0.0-rc.1"]`;
+
+      render();
+    </script>
+  </body>
+</html>
