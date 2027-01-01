@@ -285,7 +285,7 @@ Jane,25,LA"
 
       function updateCsvStats() {
         var lines = csvInput.value.trim().split("\n");
-        jsonStats.textContent = "Rows: " + (lines.length - 1) + " data rows";
+        csvStats.textContent = "Rows: " + (lines.length - 1) + " data rows";
       }
 
       function jsonToCsv() {
@@ -302,23 +302,34 @@ Jane,25,LA"
             return;
           }
 
-          var headers = Object.keys(data[0]);
-          var csv = headers.join(del) + "\n";
+          // Collect headers from every object, in first-seen order.
+          var headers = Array.from(
+            new Set(
+              data.flatMap(function (item) {
+                return Object.keys(item);
+              })
+            )
+          );
 
-          for (var i = 0; i < data.length; i++) {
-            var row = headers.map(function (h) {
-              var val = data[i][h];
-              if (val === null || val === undefined) return "";
-              val = String(val);
-              if (val.includes(del) || val.includes('"') || val.includes("\n")) {
-                return '"' + val.replace(/"/g, '""') + '"';
-              }
-              return val;
-            });
-            csv += row.join(del) + "\n";
+          // Quote a header or value when it would otherwise break the CSV.
+          function escapeCell(val) {
+            if (val === null || val === undefined) return "";
+            val = typeof val === "object" ? JSON.stringify(val) : String(val);
+            if (val.includes(del) || val.includes('"') || val.includes("\n") || val.includes("\r")) {
+              return '"' + val.replace(/"/g, '""') + '"';
+            }
+            return val;
           }
 
-          csvInput.value = csv.trim();
+          var rows = data.map(function (item) {
+            return headers
+              .map(function (h) {
+                return escapeCell(Object.prototype.hasOwnProperty.call(item, h) ? item[h] : "");
+              })
+              .join(del);
+          });
+
+          csvInput.value = [headers.map(escapeCell).join(del)].concat(rows).join("\n");
           jsonInput.classList.add("success");
           csvInput.classList.add("success");
           setTimeout(function () {

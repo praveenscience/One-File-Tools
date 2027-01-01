@@ -427,7 +427,8 @@
         let result = "",
           i = 0;
         while (i < sel.length) {
-          const idx = sel.indexOf(":where(", i);
+          const matchIndex = sel.slice(i).search(/:where\(/i);
+          const idx = matchIndex === -1 ? -1 : i + matchIndex;
           if (idx === -1) {
             result += sel.slice(i);
             break;
@@ -451,7 +452,7 @@
 
       function countSimple(s) {
         const counts = { id: 0, cls: 0, elem: 0 };
-        const tokenRegex = /(#[\w-]+)|(\.[\w-]+)|(\[[^\]]*\])|(::[\w-]+)|(:[\w-]+)|([a-zA-Z][\w-]*)|(\*)/g;
+        const tokenRegex = /(#[\w-]+)|(\.[\w-]+)|(\[[^\]]*\])|(::[\w-]+|:(?:before|after|first-line|first-letter)(?![\w(\\\u0080-\uFFFF-]))|(:[\w-]+)|([a-zA-Z][\w-]*)|(\*)/gi;
         let m;
         while ((m = tokenRegex.exec(s))) {
           if (m[1]) counts.id++;
@@ -462,16 +463,17 @@
       }
 
       function resolveFunctional(sel, counts) {
-        const names = [":is(", ":not(", ":has(", ":matches("];
+        const names = [":is(", ":not(", ":has(", ":matches(", ":nth-child(", ":nth-last-child(", ":nth-of-type(", ":nth-last-of-type(", ":lang(", ":dir("];
         let result = "",
           i = 0;
         while (i < sel.length) {
           let foundIdx = -1,
             nameLen = 0;
           for (const name of names) {
-            const idx = sel.indexOf(name, i);
-            if (idx !== -1 && (foundIdx === -1 || idx < foundIdx)) {
-              foundIdx = idx;
+            const idx = sel.slice(i).search(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+            const matchIdx = idx === -1 ? -1 : i + idx;
+            if (matchIdx !== -1 && (foundIdx === -1 || matchIdx < foundIdx)) {
+              foundIdx = matchIdx;
               nameLen = name.length;
             }
           }
@@ -486,6 +488,33 @@
             break;
           }
           const inner = sel.slice(foundIdx + nameLen, closeParen);
+          const matchedName = sel.slice(foundIdx, foundIdx + nameLen).toLowerCase();
+          if (matchedName === ":nth-child(" || matchedName === ":nth-last-child(") {
+            counts.cls++;
+            const ofMatch = inner.match(/^\s*(?:odd|even|[+-]?(?:\d+)?n(?:\s*[+-]\s*\d+)?|[+-]?\d+)\s+of\s+(.+)$/i);
+            if (ofMatch) {
+              const args = splitTopLevel(ofMatch[1], ",")
+                .map((arg) => arg.trim())
+                .filter(Boolean);
+              let best = { id: -1, cls: 0, elem: 0 };
+              args.forEach((arg) => {
+                const tuple = specTuple(arg);
+                if (compareTuples(tuple, best) > 0) best = tuple;
+              });
+              if (best.id !== -1) {
+                counts.id += best.id;
+                counts.cls += best.cls;
+                counts.elem += best.elem;
+              }
+            }
+            i = closeParen + 1;
+            continue;
+          }
+          if (matchedName === ":nth-of-type(" || matchedName === ":nth-last-of-type(" || matchedName === ":lang(" || matchedName === ":dir(") {
+            counts.cls++;
+            i = closeParen + 1;
+            continue;
+          }
           const args = splitTopLevel(inner, ",")
             .map((a) => a.trim())
             .filter(Boolean);
@@ -515,7 +544,7 @@
       }
 
       function highlightSelector(raw) {
-        const tokenRegex = /(#[\w-]+)|(\.[\w-]+)|(\[[^\]]*\])|(::[\w-]+)|(:[\w-]+)|([a-zA-Z][\w-]*)|(\*)|([>+~])|(\s+)/g;
+        const tokenRegex = /(#[\w-]+)|(\.[\w-]+)|(\[[^\]]*\])|(::[\w-]+|:(?:before|after|first-line|first-letter)(?![\w(\\\u0080-\uFFFF-]))|(:[\w-]+)|([a-zA-Z][\w-]*)|(\*)|([>+~])|(\s+)/gi;
         let html = "",
           lastIndex = 0,
           m;
@@ -536,16 +565,72 @@
         const clean = text.replace(/\/\*[\s\S]*?\*\//g, "");
         const rules = [];
         if (/\{/.test(clean)) {
-          const regex = /([^{}]+)\{([^{}]*)\}/g;
-          let m;
-          while ((m = regex.exec(clean))) {
-            const selectorPart = m[1].trim();
-            if (!selectorPart || selectorPart.startsWith("@")) continue;
-            const important = /!important/i.test(m[2]);
-            splitTopLevel(selectorPart, ",").forEach((s) => {
-              const trimmed = s.trim();
-              if (trimmed) rules.push({ raw: trimmed, important });
-            });
+          const stack = [];
+          let i = 0;
+          while (i < clean.length) {
+            if (clean[i] === "{") {
+              const separator = Math.max(clean.lastIndexOf("{", i - 1), clean.lastIndexOf("}", i - 1), clean.lastIndexOf(";", i - 1));
+              const selectorPart = clean.slice(separator + 1, i).trim();
+              const parentBlock = stack.length ? stack[stack.length - 1] : null;
+              const parentSelectors = parentBlock ? parentBlock.selectors : [];
+              const parentSpecificity = parentBlock ? parentBlock.specificity : null;
+              const selectors = [];
+              const blockRules = [];
+              let specificity = parentSpecificity || { id: 0, cls: 0, elem: 0 };
+
+              if (selectorPart.startsWith("@")) {
+                selectors.push(...parentSelectors);
+              } else if (selectorPart) {
+                splitTopLevel(selectorPart, ",").forEach((selector) => {
+                  const trimmed = selector.trim();
+                  if (!trimmed) return;
+                  if (parentSelectors.length) {
+                    const parentWeight = parentSpecificity || getMostSpecific(parentSelectors);
+                    const nestingCount = (trimmed.match(/&/g) || []).length || 1;
+                    const ownSelector = specTuple(trimmed.replace(/&/g, " "));
+                    const nestedSpecificity = {
+                      id: parentWeight.id * nestingCount + ownSelector.id,
+                      cls: parentWeight.cls * nestingCount + ownSelector.cls,
+                      elem: parentWeight.elem * nestingCount + ownSelector.elem
+                    };
+                    parentSelectors.forEach((parent) => {
+                      selectors.push(trimmed.includes("&") ? trimmed.replace(/&/g, parent).trim() : `${parent} ${trimmed}`);
+                      const rule = { raw: selectors[selectors.length - 1], important: false, specificity: nestedSpecificity };
+                      rules.push(rule);
+                      blockRules.push(rule);
+                    });
+                  } else {
+                    selectors.push(trimmed);
+                    const rule = { raw: trimmed, important: false, specificity: specTuple(trimmed) };
+                    rules.push(rule);
+                    blockRules.push(rule);
+                  }
+                });
+                specificity = getMostSpecific(blockRules.map((rule) => rule.specificity));
+              }
+              stack.push({ start: i + 1, selectors, specificity, rules: blockRules });
+            } else if (clean[i] === "}") {
+              const block = stack.pop();
+              if (block) {
+                const body = clean.slice(block.start, i);
+                const ownDeclarations = [];
+                let nestedDepth = 0;
+                for (const character of body) {
+                  if (character === "{") {
+                    nestedDepth++;
+                  } else if (character === "}") {
+                    nestedDepth--;
+                  } else if (nestedDepth === 0) {
+                    ownDeclarations.push(character);
+                  }
+                }
+                const important = /!important/i.test(ownDeclarations.join(""));
+                block.rules.forEach((rule) => {
+                  rule.important = important;
+                });
+              }
+            }
+            i++;
           }
         } else {
           clean.split("\n").forEach((line) => {
@@ -564,9 +649,19 @@
         return rules;
       }
 
+      function getMostSpecific(selectors) {
+        return selectors.reduce(
+          (best, selector) => {
+            const specificity = typeof selector === "string" ? specTuple(selector) : selector;
+            return compareTuples(specificity, best) > 0 ? specificity : best;
+          },
+          { id: 0, cls: 0, elem: 0 }
+        );
+      }
+
       function computeRows(text) {
         return extractRules(text).map((r) => {
-          const t = specTuple(r.raw);
+          const t = r.specificity || specTuple(r.raw);
           return { raw: r.raw, important: r.important, id: t.id, cls: t.cls, elem: t.elem };
         });
       }
