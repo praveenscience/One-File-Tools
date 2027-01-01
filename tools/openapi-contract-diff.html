@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Compare OpenAPI contracts locally and review potential compatibility changes." />
+    <title>OpenAPI Contract Diff — One File Tools</title>
+    <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f6fa;
+        --panel: #fff;
+        --text: #192334;
+        --muted: #596779;
+        --border: #d7deea;
+        --accent: #3158c9;
+        --accent-soft: #eaf0ff;
+        --breaking: #b42318;
+        --breaking-bg: #fff0ef;
+        --safe: #176b43;
+        --safe-bg: #e9f8ef;
+        --review: #8a4c00;
+        --review-bg: #fff5df;
+        --unchecked: #5e4b85;
+        --unchecked-bg: #f2edfc;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0d1117;
+          --panel: #161b22;
+          --text: #e6edf3;
+          --muted: #9aa7b5;
+          --border: #303b49;
+          --accent: #9db4ff;
+          --accent-soft: #202b45;
+          --breaking: #ff8a80;
+          --breaking-bg: #3a201f;
+          --safe: #65d69a;
+          --safe-bg: #153426;
+          --review: #ffc66d;
+          --review-bg: #3a2c15;
+          --unchecked: #c4a8ff;
+          --unchecked-bg: #29213a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      main,
+      footer {
+        width: min(1240px, calc(100% - 32px));
+        margin: auto;
+      }
+      header {
+        padding: 24px 0 15px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: clamp(1.45rem, 3vw, 2rem);
+      }
+      h2 {
+        margin: 0 0 9px;
+        font-size: 1.05rem;
+      }
+      h3 {
+        margin: 14px 0 7px;
+        font-size: 0.96rem;
+      }
+      p {
+        margin: 5px 0;
+        color: var(--muted);
+      }
+      .inputs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .panel {
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--panel);
+      }
+      label {
+        display: block;
+        margin: 10px 0 4px;
+        font-weight: 650;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 270px;
+        resize: vertical;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: 11.5px/1.5 var(--mono);
+        tab-size: 2;
+      }
+      button,
+      select {
+        min-height: 38px;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 650;
+      }
+      button.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--accent) 38%, transparent);
+        outline-offset: 2px;
+      }
+      .toolbar,
+      .filters,
+      .summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .toolbar {
+        margin: 9px 0;
+      }
+      .filters {
+        justify-content: space-between;
+        margin: 12px 0;
+      }
+      select {
+        min-width: 185px;
+      }
+      .notice {
+        margin: 10px 0;
+        padding: 10px 12px;
+        border-left: 3px solid var(--accent);
+        border-radius: 5px;
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+      .status {
+        min-height: 22px;
+        margin: 7px 0;
+        font-weight: 650;
+      }
+      .status.error {
+        color: var(--breaking);
+      }
+      .summary {
+        margin: 12px 0;
+      }
+      .pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+      }
+      .results {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 0.7fr);
+        gap: 14px;
+      }
+      .change-list {
+        display: grid;
+        gap: 8px;
+        max-height: 570px;
+        overflow: auto;
+        padding: 1px 5px 1px 1px;
+      }
+      .change {
+        padding: 11px 12px;
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--muted);
+        border-radius: 8px;
+        background: var(--panel);
+      }
+      .change.breaking {
+        border-left-color: var(--breaking);
+      }
+      .change.non-breaking {
+        border-left-color: var(--safe);
+      }
+      .change.needs-review {
+        border-left-color: var(--review);
+      }
+      .change.not-checked {
+        border-left-color: var(--unchecked);
+      }
+      .change-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px;
+      }
+      .change strong {
+        overflow-wrap: anywhere;
+      }
+      .badge {
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+      }
+      .badge.breaking {
+        background: var(--breaking-bg);
+        color: var(--breaking);
+      }
+      .badge.non-breaking {
+        background: var(--safe-bg);
+        color: var(--safe);
+      }
+      .badge.needs-review {
+        background: var(--review-bg);
+        color: var(--review);
+      }
+      .badge.not-checked {
+        background: var(--unchecked-bg);
+        color: var(--unchecked);
+      }
+      .change p {
+        margin-top: 5px;
+      }
+      .not-checked-list {
+        max-height: 570px;
+        overflow: auto;
+        margin: 0;
+        padding-left: 20px;
+      }
+      .not-checked-list li {
+        margin: 6px 0;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      .empty {
+        color: var(--muted);
+        padding: 18px;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+      }
+      .rule-list {
+        padding-left: 19px;
+      }
+      .rule-list li {
+        margin: 5px 0;
+      }
+      footer {
+        padding: 18px 0 24px;
+        color: var(--muted);
+      }
+      a {
+        color: var(--accent);
+      }
+      @media (max-width: 850px) {
+        .results {
+          grid-template-columns: 1fr;
+        }
+        .change-list,
+        .not-checked-list {
+          max-height: 390px;
+        }
+      }
+      @media (max-width: 650px) {
+        .inputs {
+          grid-template-columns: 1fr;
+        }
+        header,
+        main,
+        footer {
+          width: min(100% - 20px, 1240px);
+        }
+        textarea {
+          min-height: 230px;
+        }
+        select {
+          width: 100%;
+        }
+        .filters {
+          display: grid;
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>OpenAPI Contract Diff</h1>
+      <p>Review how two OpenAPI 3.x contracts differ. Specs stay in this browser; remote references are never fetched.</p>
+    </header>
+    <main>
+      <div class="inputs">
+        <section class="panel" aria-labelledby="old-title">
+          <h2 id="old-title">Earlier contract</h2>
+          <label for="old-spec">OpenAPI JSON or YAML</label>
+          <textarea id="old-spec" spellcheck="false"></textarea>
+        </section>
+        <section class="panel" aria-labelledby="new-title">
+          <h2 id="new-title">Updated contract</h2>
+          <label for="new-spec">OpenAPI JSON or YAML</label>
+          <textarea id="new-spec" spellcheck="false"></textarea>
+        </section>
+      </div>
+      <div class="toolbar">
+        <button id="compare" class="primary" type="button">Compare contracts</button>
+        <button id="example" type="button">Load example pair</button>
+        <button id="clear" type="button">Clear</button>
+        <button id="export-md" type="button" disabled>Export Markdown</button>
+        <button id="export-json" type="button" disabled>Export JSON</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <section class="panel" aria-labelledby="rules-title">
+        <h2 id="rules-title">Compatibility rules and limits</h2>
+        <ul class="rule-list">
+          <li>For requests, a newly required parameter or body field can break existing clients. For responses, removing a field the server used to return can break clients; adding an optional field is usually safe.</li>
+          <li>Component schemas have no known request/response direction here, so changes are marked not checked rather than compatible.</li>
+          <li>Local <code>$ref</code> references are resolved in-memory. Circular, invalid, and remote references are reported as not checked; nothing is fetched.</li>
+          <li>OpenAPI 3.0 <code>nullable: true</code> and OpenAPI 3.1 <code>type: [..., "null"]</code> are treated equivalently.</li>
+          <li>Schema composition and unsupported constraints are listed as not checked. This is a review aid, not proof of compatibility.</li>
+        </ul>
+      </section>
+      <section class="panel" aria-labelledby="changes-title">
+        <div class="filters">
+          <h2 id="changes-title">Contract changes</h2>
+          <label for="filter"
+            >Show
+            <select id="filter">
+              <option value="all">All results</option>
+              <option value="breaking">Potentially breaking</option>
+              <option value="needs-review">Needs review</option>
+              <option value="non-breaking">Non-breaking</option>
+              <option value="not-checked">Not checked</option>
+            </select></label
+          >
+        </div>
+        <div id="summary" class="summary"></div>
+        <div class="results">
+          <div id="change-list" class="change-list"><div class="empty">Compare two contracts to see changes.</div></div>
+          <aside>
+            <h3>Not checked</h3>
+            <ul id="not-checked" class="not-checked-list">
+              <li>Nothing analyzed yet.</li>
+            </ul>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <footer>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a>.</footer>
+    <script>
+      "use strict";
+      const oldExample = `openapi: 3.0.3
+info:
+  title: Accounts API
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: A page of users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string, nullable: true }
+`;
+      const newExample = `openapi: 3.1.0
+info:
+  title: Accounts API
+  version: 1.1.0
+paths:
+  /users:
+    get:
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: tenant
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: A page of users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, region]
+              properties:
+                email: { type: string }
+                region: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+  /health:
+    get:
+      responses:
+        "200": { description: OK }
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: [string, "null"] }
+        nickname: { type: string }
+`;
+      const oldInput = document.querySelector("#old-spec");
+      const newInput = document.querySelector("#new-spec");
+      const statusNode = document.querySelector("#status");
+      const changesRoot = document.querySelector("#change-list");
+      const uncheckedRoot = document.querySelector("#not-checked");
+      const summaryRoot = document.querySelector("#summary");
+      const filterSelect = document.querySelector("#filter");
+      const exportMarkdown = document.querySelector("#export-md");
+      const exportJson = document.querySelector("#export-json");
+      let report = null;
+      const methods = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
+      const ignoredSchemaAnnotations = new Set(["$schema", "$id", "title", "description", "examples", "example", "default", "deprecated", "readOnly", "writeOnly", "externalDocs"]);
+      const uncheckedSchemaKeys = new Set(["allOf", "anyOf", "oneOf", "not", "discriminator", "format", "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems", "uniqueItems", "contains", "propertyNames", "prefixItems"]);
+
+      function isRecord(value) {
+        return value !== null && typeof value === "object" && !Array.isArray(value);
+      }
+      function parseSpec(source, label) {
+        if (!window.jsyaml) throw new Error("The YAML parser could not be loaded. Check your connection and try again.");
+        let doc;
+        try {
+          doc = source.trimStart().startsWith("{") ? JSON.parse(source) : window.jsyaml.load(source, { schema: window.jsyaml.JSON_SCHEMA });
+        } catch (error) {
+          throw new Error(`${label}: ${error.message}`);
+        }
+        if (!isRecord(doc)) throw new Error(`${label}: the document must be an object.`);
+        if (typeof doc.openapi !== "string" || !/^3\.(0|1)\./.test(doc.openapi)) throw new Error(`${label}: expected an OpenAPI 3.0 or 3.1 document.`);
+        return doc;
+      }
+      function pointerTarget(doc, ref) {
+        if (typeof ref !== "string" || !ref.startsWith("#/")) return { issue: "Remote or non-local $ref is not fetched." };
+        let target = doc;
+        for (const token of ref.slice(2).split("/")) {
+          const key = token.replace(/~1/g, "/").replace(/~0/g, "~");
+          if (!isRecord(target) && !Array.isArray(target)) return { issue: `Unresolvable local $ref: ${ref}` };
+          target = target[key];
+          if (target === undefined) return { issue: `Unresolvable local $ref: ${ref}` };
+        }
+        return { value: target };
+      }
+      function resolveSchema(schema, doc) {
+        let current = schema;
+        const refs = [];
+        const seen = new Set();
+        while (isRecord(current) && typeof current.$ref === "string") {
+          const ref = current.$ref;
+          refs.push(ref);
+          if (seen.has(ref)) return { issue: `Circular $ref chain: ${[...refs].join(" → ")}` };
+          seen.add(ref);
+          const target = pointerTarget(doc, ref);
+          if (target.issue) return target;
+          current = target.value;
+        }
+        if (!isRecord(current)) return { issue: "Referenced schema is not an object." };
+        return { value: current, refs };
+      }
+      function typeSet(schema) {
+        if (!schema.type) return null;
+        const values = new Set(Array.isArray(schema.type) ? schema.type : [schema.type]);
+        if (schema.nullable === true) values.add("null");
+        return [...values].sort();
+      }
+      function sameSet(left, right) {
+        return left.length === right.length && left.every((value) => right.includes(value));
+      }
+      function addChange(changes, path, title, severity, detail) {
+        changes.push({ path, title, severity, detail });
+      }
+      function addUnchecked(report, message) {
+        if (!report.unchecked.includes(message)) report.unchecked.push(message);
+      }
+      function compareSchema(oldSchema, newSchema, path, direction, oldDoc, newDoc, report, stack = new Set()) {
+        if (!isRecord(oldSchema) || !isRecord(newSchema)) {
+          addUnchecked(report, `${path}: schema is missing or is not an object; compatibility was not checked.`);
+          return;
+        }
+        for (const [label, schema] of [
+          ["earlier", oldSchema],
+          ["updated", newSchema]
+        ]) {
+          if (typeof schema.$ref === "string" && Object.keys(schema).some((key) => key !== "$ref")) addUnchecked(report, `${path}: ${label} $ref siblings were not evaluated.`);
+        }
+        const before = resolveSchema(oldSchema, oldDoc);
+        const after = resolveSchema(newSchema, newDoc);
+        if (before.issue) {
+          addUnchecked(report, `${path}: earlier schema: ${before.issue}`);
+          return;
+        }
+        if (after.issue) {
+          addUnchecked(report, `${path}: updated schema: ${after.issue}`);
+          return;
+        }
+        const pair = `${before.refs?.at(-1) ?? path} → ${after.refs?.at(-1) ?? path}`;
+        if (stack.has(pair)) {
+          addUnchecked(report, `${path}: recursive schema reference; this branch was not checked.`);
+          return;
+        }
+        const nextStack = new Set(stack);
+        if (before.refs?.length || after.refs?.length) nextStack.add(pair);
+        const left = before.value;
+        const right = after.value;
+        const unsupported = [...new Set([...Object.keys(left), ...Object.keys(right)])].filter((key) => uncheckedSchemaKeys.has(key));
+        if (unsupported.length) addUnchecked(report, `${path}: schema keywords not evaluated: ${unsupported.join(", ")}.`);
+        const leftTypes = typeSet(left);
+        const rightTypes = typeSet(right);
+        if (leftTypes && rightTypes && !sameSet(leftTypes, rightTypes)) {
+          let severity = "needs-review";
+          if (direction === "unknown") severity = "not-checked";
+          else if (direction === "request" && rightTypes.every((type) => leftTypes.includes(type))) severity = "breaking";
+          else if (direction === "request" && leftTypes.every((type) => rightTypes.includes(type))) severity = "non-breaking";
+          addChange(report.changes, path, "Schema types changed", severity, `Earlier: ${leftTypes.join(" | ")}; updated: ${rightTypes.join(" | ")}. Review direction: ${direction}.`);
+        } else if (!leftTypes || !rightTypes) {
+          if (leftTypes !== rightTypes) addUnchecked(report, `${path}: one schema omits an explicit type, so type compatibility was not checked.`);
+        }
+        if (Array.isArray(left.enum) || Array.isArray(right.enum)) {
+          if (!Array.isArray(left.enum) || !Array.isArray(right.enum)) addUnchecked(report, `${path}: enum was added or removed; value compatibility was not checked.`);
+          else {
+            const oldValues = left.enum.map((value) => JSON.stringify(value));
+            const newValues = right.enum.map((value) => JSON.stringify(value));
+            if (!sameSet(oldValues, newValues)) {
+              const narrowed = oldValues.some((value) => !newValues.includes(value));
+              const severity = direction === "unknown" ? "not-checked" : direction === "request" && narrowed ? "breaking" : "needs-review";
+              addChange(report.changes, path, "Allowed enum values changed", severity, `Earlier values: ${left.enum.join(", ")}; updated values: ${right.enum.join(", ")}.`);
+            }
+          }
+        }
+        const leftProperties = isRecord(left.properties) ? left.properties : {};
+        const rightProperties = isRecord(right.properties) ? right.properties : {};
+        const leftRequired = new Set(Array.isArray(left.required) ? left.required : []);
+        const rightRequired = new Set(Array.isArray(right.required) ? right.required : []);
+        for (const name of new Set([...Object.keys(leftProperties), ...Object.keys(rightProperties)])) {
+          const propertyPath = `${path}.${name}`;
+          if (!(name in leftProperties)) {
+            const required = rightRequired.has(name);
+            const severity = direction === "unknown" ? "not-checked" : direction === "request" ? (required ? "breaking" : "non-breaking") : "non-breaking";
+            const title = direction === "request" ? (required ? "Required request field added" : "Optional request field added") : direction === "response" ? "Response field added" : "Component schema field added";
+            addChange(report.changes, propertyPath, title, severity, direction === "request" && required ? "Existing clients must now send this field." : direction === "response" ? "Adding a response field is usually safe for clients that ignore unknown fields." : direction === "unknown" ? "The schema direction is unknown, so compatibility was not asserted." : "The new request field is optional.");
+          } else if (!(name in rightProperties)) {
+            const severity = direction === "unknown" ? "not-checked" : "breaking";
+            addChange(report.changes, propertyPath, "Schema field removed", severity, direction === "response" ? "The server no longer guarantees this response field." : direction === "request" ? "The updated contract no longer accepts this request field." : "The schema direction is unknown.");
+          } else {
+            compareSchema(leftProperties[name], rightProperties[name], propertyPath, direction, oldDoc, newDoc, report, nextStack);
+          }
+          if (name in leftProperties && name in rightProperties && leftRequired.has(name) !== rightRequired.has(name)) {
+            let severity = "needs-review";
+            let detail = "Requiredness changed.";
+            if (direction === "unknown") severity = "not-checked";
+            else if (direction === "request") {
+              severity = rightRequired.has(name) ? "breaking" : "non-breaking";
+              detail = rightRequired.has(name) ? "Existing clients must now send this field." : "Clients may omit a field that was previously required.";
+            } else {
+              severity = leftRequired.has(name) ? "breaking" : "non-breaking";
+              detail = leftRequired.has(name) ? "The response no longer guarantees this field." : "The response now guarantees this field.";
+            }
+            addChange(report.changes, propertyPath, "Field requiredness changed", severity, detail);
+          }
+        }
+        if (left.items || right.items) {
+          if (left.items && right.items) compareSchema(left.items, right.items, `${path}[]`, direction, oldDoc, newDoc, report, nextStack);
+          else addUnchecked(report, `${path}: array item schema was added or removed and was not checked.`);
+        }
+        if (left.additionalProperties !== undefined || right.additionalProperties !== undefined) {
+          if (typeof left.additionalProperties === "boolean" && typeof right.additionalProperties === "boolean" && left.additionalProperties !== right.additionalProperties) {
+            addChange(report.changes, path, "additionalProperties policy changed", direction === "unknown" ? "not-checked" : "needs-review", "The accepted or returned object shape may have changed.");
+          } else if (JSON.stringify(left.additionalProperties) !== JSON.stringify(right.additionalProperties)) {
+            addUnchecked(report, `${path}: additionalProperties schema changed and was not evaluated.`);
+          }
+        }
+        for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+          if (ignoredSchemaAnnotations.has(key) || uncheckedSchemaKeys.has(key) || ["type", "nullable", "enum", "required", "properties", "items", "additionalProperties", "$ref"].includes(key)) continue;
+          if (JSON.stringify(left[key]) !== JSON.stringify(right[key])) addUnchecked(report, `${path}: changed schema keyword "${key}" was not evaluated.`);
+        }
+      }
+      function parameterKey(parameter) {
+        return `${parameter.in ?? "?"}:${parameter.name ?? "?"}`;
+      }
+      function mergedParameters(pathItem, operation) {
+        const result = new Map();
+        for (const parameter of [...(Array.isArray(pathItem.parameters) ? pathItem.parameters : []), ...(Array.isArray(operation.parameters) ? operation.parameters : [])]) {
+          if (isRecord(parameter) && typeof parameter.$ref !== "string") result.set(parameterKey(parameter), parameter);
+        }
+        return result;
+      }
+      function compareParameters(oldPath, newPath, oldOp, newOp, path, oldDoc, newDoc, report) {
+        const earlier = mergedParameters(oldPath, oldOp);
+        const updated = mergedParameters(newPath, newOp);
+        for (const key of new Set([...earlier.keys(), ...updated.keys()])) {
+          const before = earlier.get(key);
+          const after = updated.get(key);
+          const location = `${path} parameter ${key}`;
+          if (!before) {
+            addChange(report.changes, location, after.required ? "Required request parameter added" : "Optional request parameter added", after.required ? "breaking" : "non-breaking", after.required ? "Existing clients must now supply this parameter." : "The new parameter is optional.");
+          } else if (!after) {
+            addChange(report.changes, location, "Request parameter removed", "breaking", "The updated operation no longer documents this accepted input.");
+          } else {
+            if (Boolean(before.required) !== Boolean(after.required)) {
+              addChange(report.changes, location, "Parameter requiredness changed", after.required ? "breaking" : "non-breaking", after.required ? "Existing clients must now provide this parameter." : "Clients may omit this parameter.");
+            }
+            if (before.schema && after.schema) compareSchema(before.schema, after.schema, location, "request", oldDoc, newDoc, report);
+            else if (JSON.stringify(before.schema) !== JSON.stringify(after.schema)) addUnchecked(report, `${location}: parameter content/schema change was not evaluated.`);
+            for (const key of ["style", "explode", "allowReserved", "content"]) {
+              if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) addUnchecked(report, `${location}: parameter "${key}" change was not evaluated.`);
+            }
+            for (const key of ["description", "deprecated", "example", "examples", "allowEmptyValue"]) {
+              if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) addUnchecked(report, `${location}: parameter "${key}" change was not evaluated.`);
+            }
+          }
+        }
+        if ((oldPath.parameters ?? []).some((parameter) => parameter?.$ref) || (newPath.parameters ?? []).some((parameter) => parameter?.$ref) || (oldOp.parameters ?? []).some((parameter) => parameter?.$ref) || (newOp.parameters ?? []).some((parameter) => parameter?.$ref)) {
+          addUnchecked(report, `${path}: referenced parameters were not resolved.`);
+        }
+      }
+      function bodySchema(body, mediaType) {
+        return body?.content?.[mediaType]?.schema;
+      }
+      function compareRequestBody(oldBody, newBody, path, oldDoc, newDoc, report) {
+        if (!oldBody && !newBody) return;
+        if (oldBody?.$ref || newBody?.$ref) {
+          addUnchecked(report, `${path}: requestBody $ref was not resolved.`);
+          return;
+        }
+        if (!oldBody) {
+          addChange(report.changes, path, "Request body added", newBody.required ? "breaking" : "non-breaking", newBody.required ? "Existing clients must now send a request body." : "An optional request body was added.");
+          return;
+        }
+        if (!newBody) {
+          addChange(report.changes, path, "Request body removed", "breaking", "The updated operation no longer documents this request input.");
+          return;
+        }
+        if (Boolean(oldBody.required) !== Boolean(newBody.required)) {
+          addChange(report.changes, path, "Request body requiredness changed", newBody.required ? "breaking" : "non-breaking", newBody.required ? "Existing clients must now send a request body." : "Clients may omit the body.");
+        }
+        const oldMedia = isRecord(oldBody.content) ? oldBody.content : {};
+        const newMedia = isRecord(newBody.content) ? newBody.content : {};
+        for (const media of new Set([...Object.keys(oldMedia), ...Object.keys(newMedia)])) {
+          if (!oldMedia[media] || !newMedia[media]) {
+            addChange(report.changes, `${path} request content ${media}`, oldMedia[media] ? "Request media type removed" : "Request media type added", oldMedia[media] ? "breaking" : "needs-review", "The content type availability changed.");
+            continue;
+          }
+          const before = bodySchema(oldBody, media);
+          const after = bodySchema(newBody, media);
+          if (before && after) compareSchema(before, after, `${path} request body ${media}`, "request", oldDoc, newDoc, report);
+          else if (JSON.stringify(before) !== JSON.stringify(after)) addUnchecked(report, `${path}: request body schema for ${media} was added or removed and was not checked.`);
+          if (JSON.stringify(oldMedia[media]?.encoding) !== JSON.stringify(newMedia[media]?.encoding)) addUnchecked(report, `${path}: request content encoding for ${media} was not evaluated.`);
+          for (const key of ["example", "examples", "xml"]) {
+            if (JSON.stringify(oldMedia[media]?.[key]) !== JSON.stringify(newMedia[media]?.[key])) addUnchecked(report, `${path}: request content "${key}" for ${media} was not evaluated.`);
+          }
+        }
+        if (oldBody.description !== newBody.description) addUnchecked(report, `${path}: request body description changed and was not evaluated.`);
+      }
+      function compareResponses(oldResponses, newResponses, path, oldDoc, newDoc, report) {
+        const earlier = isRecord(oldResponses) ? oldResponses : {};
+        const updated = isRecord(newResponses) ? newResponses : {};
+        for (const code of new Set([...Object.keys(earlier), ...Object.keys(updated)])) {
+          const before = earlier[code];
+          const after = updated[code];
+          const responsePath = `${path} response ${code}`;
+          if (!before) {
+            addChange(report.changes, responsePath, "Response status added", "needs-review", "Clients may need to handle this newly documented response.");
+            continue;
+          }
+          if (!after) {
+            addChange(report.changes, responsePath, "Response status removed", "breaking", "The updated contract no longer documents this possible response.");
+            continue;
+          }
+          if (before.$ref || after.$ref) {
+            addUnchecked(report, `${responsePath}: response $ref was not resolved.`);
+            continue;
+          }
+          if (before.description !== after.description) addUnchecked(report, `${responsePath}: response description changed and was not evaluated.`);
+          const oldMedia = isRecord(before.content) ? before.content : {};
+          const newMedia = isRecord(after.content) ? after.content : {};
+          for (const media of new Set([...Object.keys(oldMedia), ...Object.keys(newMedia)])) {
+            if (!oldMedia[media] || !newMedia[media]) {
+              addChange(report.changes, `${responsePath} ${media}`, oldMedia[media] ? "Response media type removed" : "Response media type added", oldMedia[media] ? "breaking" : "needs-review", "The response content type availability changed.");
+              continue;
+            }
+            const beforeSchema = oldMedia[media]?.schema;
+            const afterSchema = newMedia[media]?.schema;
+            if (beforeSchema && afterSchema) compareSchema(beforeSchema, afterSchema, `${responsePath} ${media}`, "response", oldDoc, newDoc, report);
+            else if (JSON.stringify(beforeSchema) !== JSON.stringify(afterSchema)) addUnchecked(report, `${responsePath}: response schema for ${media} was added or removed and was not checked.`);
+            if (JSON.stringify(oldMedia[media]?.encoding) !== JSON.stringify(newMedia[media]?.encoding)) addUnchecked(report, `${responsePath}: response content encoding for ${media} was not evaluated.`);
+            for (const key of ["example", "examples", "xml"]) {
+              if (JSON.stringify(oldMedia[media]?.[key]) !== JSON.stringify(newMedia[media]?.[key])) addUnchecked(report, `${responsePath}: response content "${key}" for ${media} was not evaluated.`);
+            }
+          }
+          for (const key of ["headers", "links"]) {
+            if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) addUnchecked(report, `${responsePath}: response "${key}" change was not evaluated.`);
+          }
+        }
+      }
+      function compareContracts(oldDoc, newDoc) {
+        const result = { changes: [], unchecked: [] };
+        const oldPaths = isRecord(oldDoc.paths) ? oldDoc.paths : {};
+        const newPaths = isRecord(newDoc.paths) ? newDoc.paths : {};
+        for (const path of new Set([...Object.keys(oldPaths), ...Object.keys(newPaths)])) {
+          const before = oldPaths[path];
+          const after = newPaths[path];
+          if (!before) {
+            addChange(result.changes, path, "API path added", "non-breaking", "A new path was documented.");
+            continue;
+          }
+          if (!after) {
+            addChange(result.changes, path, "API path removed", "breaking", "The updated contract no longer provides this path.");
+            continue;
+          }
+          if (before.$ref || after.$ref) {
+            addUnchecked(result, `${path}: path-item $ref was not resolved.`);
+            continue;
+          }
+          for (const key of ["summary", "description", "servers"]) {
+            if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) addUnchecked(result, `${path}: path-item "${key}" changes were not evaluated.`);
+          }
+          for (const method of methods) {
+            const oldOp = before[method];
+            const newOp = after[method];
+            if (!oldOp && !newOp) continue;
+            const opPath = `${method.toUpperCase()} ${path}`;
+            if (!oldOp) {
+              addChange(result.changes, opPath, "Operation added", "non-breaking", "A new operation was documented.");
+              continue;
+            }
+            if (!newOp) {
+              addChange(result.changes, opPath, "Operation removed", "breaking", "The updated contract no longer provides this operation.");
+              continue;
+            }
+            compareParameters(before, after, oldOp, newOp, opPath, oldDoc, newDoc, result);
+            compareRequestBody(oldOp.requestBody, newOp.requestBody, opPath, oldDoc, newDoc, result);
+            compareResponses(oldOp.responses, newOp.responses, opPath, oldDoc, newDoc, result);
+            for (const key of ["security", "servers", "callbacks"]) {
+              if (JSON.stringify(oldOp[key]) !== JSON.stringify(newOp[key])) addUnchecked(result, `${opPath}: operation "${key}" changes were not evaluated.`);
+            }
+            for (const key of ["operationId", "tags", "summary", "description", "deprecated", "externalDocs"]) {
+              if (JSON.stringify(oldOp[key]) !== JSON.stringify(newOp[key])) addUnchecked(result, `${opPath}: operation "${key}" changes were not evaluated.`);
+            }
+          }
+        }
+        const oldSchemas = oldDoc.components?.schemas ?? {};
+        const newSchemas = newDoc.components?.schemas ?? {};
+        if (isRecord(oldSchemas) && isRecord(newSchemas)) {
+          for (const name of new Set([...Object.keys(oldSchemas), ...Object.keys(newSchemas)])) {
+            if (!(name in oldSchemas) || !(name in newSchemas)) {
+              addUnchecked(result, `Component schema "${name}" was added or removed. Its request/response direction is unknown.`);
+            } else compareSchema(oldSchemas[name], newSchemas[name], `components.schemas.${name}`, "unknown", oldDoc, newDoc, result);
+          }
+        } else if (JSON.stringify(oldSchemas) !== JSON.stringify(newSchemas)) {
+          addUnchecked(result, "Component schemas were changed but could not be compared.");
+        }
+        for (const key of ["webhooks", "security", "servers"]) {
+          if (JSON.stringify(oldDoc[key]) !== JSON.stringify(newDoc[key])) addUnchecked(result, `Top-level "${key}" changes were not evaluated.`);
+        }
+        if (JSON.stringify(oldDoc.components?.parameters) !== JSON.stringify(newDoc.components?.parameters)) addUnchecked(result, "Component parameters were changed but not evaluated.");
+        for (const key of ["requestBodies", "responses", "headers", "examples", "links", "callbacks", "securitySchemes", "pathItems"]) {
+          if (JSON.stringify(oldDoc.components?.[key]) !== JSON.stringify(newDoc.components?.[key])) addUnchecked(result, `Component "${key}" changes were not evaluated.`);
+        }
+        if (JSON.stringify(oldDoc.info) !== JSON.stringify(newDoc.info)) addUnchecked(result, "Top-level info metadata changes were not evaluated.");
+        if (JSON.stringify(oldDoc.tags) !== JSON.stringify(newDoc.tags)) addUnchecked(result, "Top-level tag metadata changes were not evaluated.");
+        if (oldDoc.openapi !== newDoc.openapi) addUnchecked(result, `OpenAPI version changed from ${oldDoc.openapi} to ${newDoc.openapi}; only documented nullable equivalence is normalized.`);
+        return result;
+      }
+      function addText(parent, tag, text, className) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        node.textContent = text;
+        parent.append(node);
+        return node;
+      }
+      function render() {
+        changesRoot.replaceChildren();
+        uncheckedRoot.replaceChildren();
+        const filter = filterSelect.value;
+        const visible = report.changes.filter((change) => filter === "all" || change.severity === filter);
+        const counts = Object.fromEntries(["breaking", "needs-review", "non-breaking", "not-checked"].map((key) => [key, report.changes.filter((item) => item.severity === key).length]));
+        summaryRoot.replaceChildren();
+        for (const [key, label] of [
+          ["breaking", "Potentially breaking"],
+          ["needs-review", "Needs review"],
+          ["non-breaking", "Non-breaking"],
+          ["not-checked", "Not checked"]
+        ])
+          addText(summaryRoot, "span", `${label}: ${counts[key]}`, "pill");
+        if (visible.length) {
+          for (const change of visible) {
+            const card = document.createElement("article");
+            card.className = `change ${change.severity}`;
+            const head = document.createElement("div");
+            head.className = "change-head";
+            addText(head, "strong", change.title);
+            addText(head, "span", change.severity.replaceAll("-", " "), `badge ${change.severity}`);
+            card.append(head);
+            addText(card, "code", change.path);
+            addText(card, "p", change.detail);
+            changesRoot.append(card);
+          }
+        } else addText(changesRoot, "div", filter === "all" ? "No compared changes were found. Review the not-checked list before drawing conclusions." : "No results match this filter.", "empty");
+        if (report.unchecked.length) report.unchecked.forEach((item) => addText(uncheckedRoot, "li", item));
+        else addText(uncheckedRoot, "li", "No unsupported changes were detected. This does not prove full compatibility.");
+      }
+      function compare() {
+        report = null;
+        changesRoot.replaceChildren();
+        uncheckedRoot.replaceChildren();
+        summaryRoot.replaceChildren();
+        exportMarkdown.disabled = exportJson.disabled = true;
+        statusNode.className = "status";
+        try {
+          const earlier = parseSpec(oldInput.value, "Earlier contract");
+          const updated = parseSpec(newInput.value, "Updated contract");
+          report = compareContracts(earlier, updated);
+          render();
+          statusNode.textContent = `Comparison complete: ${report.changes.length} reported change${report.changes.length === 1 ? "" : "s"} and ${report.unchecked.length} not-checked note${report.unchecked.length === 1 ? "" : "s"}.`;
+          exportMarkdown.disabled = exportJson.disabled = false;
+        } catch (error) {
+          changesRoot.replaceChildren();
+          uncheckedRoot.replaceChildren();
+          statusNode.className = "status error";
+          statusNode.textContent = `Could not compare contracts: ${error.message}`;
+        }
+      }
+      function download(filename, content, type) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([content], { type }));
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+      function reportMarkdown() {
+        const lines = ["# OpenAPI contract diff", "", `Reported changes: ${report.changes.length}`, "", "## Changes", ""];
+        for (const item of report.changes) lines.push(`- **${item.severity} — ${item.title}** \`${item.path}\`: ${item.detail}`);
+        lines.push("", "## Not checked", "");
+        for (const item of report.unchecked) lines.push(`- ${item}`);
+        lines.push("", "This static report is not proof of full compatibility.");
+        return lines.join("\n");
+      }
+      document.querySelector("#compare").addEventListener("click", compare);
+      document.querySelector("#example").addEventListener("click", () => {
+        oldInput.value = oldExample;
+        newInput.value = newExample;
+        compare();
+      });
+      document.querySelector("#clear").addEventListener("click", () => {
+        oldInput.value = "";
+        newInput.value = "";
+        report = null;
+        statusNode.textContent = "";
+        summaryRoot.replaceChildren();
+        changesRoot.replaceChildren();
+        uncheckedRoot.replaceChildren();
+        addText(changesRoot, "div", "Compare two contracts to see changes.", "empty");
+        addText(uncheckedRoot, "li", "Nothing analyzed yet.");
+        exportMarkdown.disabled = exportJson.disabled = true;
+      });
+      filterSelect.addEventListener("change", () => {
+        if (report) render();
+      });
+      exportMarkdown.addEventListener("click", () => {
+        if (report) download("openapi-contract-diff.md", reportMarkdown(), "text/markdown");
+      });
+      exportJson.addEventListener("click", () => {
+        if (report) download("openapi-contract-diff.json", JSON.stringify(report, null, 2), "application/json");
+      });
+      oldInput.value = oldExample;
+      newInput.value = newExample;
+      compare();
+    </script>
+  </body>
+</html>
