@@ -416,6 +416,7 @@
           <section class="card">
             <h2 style="font-size: 1.1rem; font-weight: 800; margin: 0">Words to Find</h2>
             <div id="wordListContainer" class="word-list"></div>
+            <p id="skippedMessage" role="status" style="margin: 0"></p>
           </section>
 
           <section class="card">
@@ -439,11 +440,14 @@
         countries: ["JAPAN", "CANADA", "BRAZIL", "GERMANY", "FRANCE", "NORWAY", "AUSTRALIA", "MEXICO"]
       };
 
+      const MAX_ATTEMPTS = 50;
+
       const $ = (id) => document.getElementById(id);
 
       let grid = [];
       let size = 12;
       let words = [...PRESETS.prog];
+      let puzzleWords = [];
       let foundWords = new Set();
       let wordLocations = {};
       let isSelecting = false;
@@ -492,10 +496,6 @@
 
       function generatePuzzle() {
         foundWords.clear();
-        wordLocations = {};
-        grid = Array(size)
-          .fill(null)
-          .map(() => Array(size).fill(""));
 
         const directions = [
           [0, 1],
@@ -504,28 +504,29 @@
           [-1, 1]
         ];
 
-        words.forEach((word) => {
-          let placed = false;
-          let attempts = 0;
-          while (!placed && attempts < 100) {
-            attempts++;
-            const dir = directions[Math.floor(Math.random() * directions.length)];
-            const row = Math.floor(Math.random() * size);
-            const col = Math.floor(Math.random() * size);
+        const unique = [...new Set(words)];
+        const fits = unique.filter((w) => w.length <= size);
+        const sorted = [...fits].sort((a, b) => b.length - a.length);
 
-            if (canPlace(word, row, col, dir)) {
-              const coords = [];
-              for (let i = 0; i < word.length; i++) {
-                const r = row + dir[0] * i;
-                const c = col + dir[1] * i;
-                grid[r][c] = word[i];
-                coords.push({ r, c });
-              }
-              wordLocations[word] = coords;
-              placed = true;
+        for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+          wordLocations = {};
+          grid = Array(size)
+            .fill(null)
+            .map(() => Array(size).fill(""));
+
+          sorted.forEach((word) => {
+            const spots = findSpots(word, directions);
+            if (spots.length > 0) {
+              const spot = spots[Math.floor(Math.random() * spots.length)];
+              placeWord(word, spot);
             }
-          }
-        });
+          });
+
+          if (Object.keys(wordLocations).length === sorted.length) break;
+        }
+
+        puzzleWords = unique.filter((w) => wordLocations[w]);
+        showSkipped(unique.filter((w) => !wordLocations[w]));
 
         const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         for (let r = 0; r < size; r++) {
@@ -538,6 +539,33 @@
 
         renderGrid();
         renderWordList();
+      }
+
+      function findSpots(word, directions) {
+        const spots = [];
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            for (const dir of directions) {
+              if (canPlace(word, r, c, dir)) spots.push({ r, c, dir });
+            }
+          }
+        }
+        return spots;
+      }
+
+      function placeWord(word, { r, c, dir }) {
+        const coords = [];
+        for (let i = 0; i < word.length; i++) {
+          const nr = r + dir[0] * i;
+          const nc = c + dir[1] * i;
+          grid[nr][nc] = word[i];
+          coords.push({ r: nr, c: nc });
+        }
+        wordLocations[word] = coords;
+      }
+
+      function showSkipped(skipped) {
+        $("skippedMessage").textContent = skipped.length > 0 ? `Could not fit in a ${size} x ${size} grid: ${skipped.join(", ")}` : "";
       }
 
       function canPlace(word, r, c, dir) {
@@ -618,9 +646,9 @@
         const word = selection.map(({ r, c }) => grid[r][c]).join("");
         const rev = word.split("").reverse().join("");
 
-        if (words.includes(word) && !foundWords.has(word)) {
+        if (puzzleWords.includes(word) && !foundWords.has(word)) {
           markFound(word);
-        } else if (words.includes(rev) && !foundWords.has(rev)) {
+        } else if (puzzleWords.includes(rev) && !foundWords.has(rev)) {
           markFound(rev);
         } else {
           highlightSelection();
@@ -643,7 +671,7 @@
 
       function renderWordList() {
         const container = $("wordListContainer");
-        container.innerHTML = words
+        container.innerHTML = puzzleWords
           .map(
             (w) => `
           <div class="word-pill ${foundWords.has(w) ? "found" : ""}">
@@ -653,8 +681,8 @@
           )
           .join("");
 
-        const pct = Math.round((foundWords.size / words.length) * 100);
-        $("progressText").textContent = `${foundWords.size} / ${words.length} FOUND (${pct}%)`;
+        const pct = puzzleWords.length ? Math.round((foundWords.size / puzzleWords.length) * 100) : 0;
+        $("progressText").textContent = `${foundWords.size} / ${puzzleWords.length} FOUND (${pct}%)`;
         $("progressBarFill").style.width = pct + "%";
       }
 

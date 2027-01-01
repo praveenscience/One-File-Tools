@@ -126,9 +126,9 @@
         gap: 26px;
         align-items: start;
       }
-      @media (max-width: 900px) {
+      @media (max-width: 1023px) {
         .studio {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
 
@@ -524,9 +524,9 @@
         gap: 20px;
         margin-top: 8px;
       }
-      @media (max-width: 640px) {
+      @media (max-width: 720px) {
         .tracks-grid {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
       .track-group-title {
@@ -588,9 +588,27 @@
         grid-template-columns: 1.1fr 0.9fr;
         gap: 22px;
       }
-      @media (max-width: 900px) {
+      @media (max-width: 1023px) {
         .output-grid {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
+        }
+        /* A wide canvas or preview keeps its size and scrolls in its own box. */
+        .grid-canvas-frame {
+          justify-content: flex-start;
+          overflow-x: auto;
+          padding-inline: 1px;
+        }
+        .grid-canvas {
+          flex-shrink: 0;
+          margin: 0 auto;
+        }
+        .arch-preview {
+          overflow-x: auto;
+          padding: 1px;
+        }
+        .arch-preview .live-grid {
+          width: max-content;
+          min-width: 100%;
         }
       }
 
@@ -982,7 +1000,10 @@
 
       /* ---------- RENDER ---------- */
       function el(html) {
+        const left = document.querySelector(".grid-canvas-frame")?.scrollLeft;
         document.getElementById("app").innerHTML = html;
+        // Every painted cell renders the page again, without this a scrolled canvas jumps back to its first column.
+        if (left) document.querySelector(".grid-canvas-frame").scrollLeft = left;
       }
 
       function render() {
@@ -1076,7 +1097,7 @@
             </span>
           </div>
 
-          <div class="grid-canvas-frame">
+          <div class="grid-canvas-frame" tabindex="0" role="region" aria-label="Paint canvas">
             <div class="grid-canvas" id="grid-canvas"
               style="grid-template-columns:repeat(${state.cols}, 1fr); grid-template-rows:repeat(${state.rows}, 1fr);">
               ${renderCells(validity.invalidCells)}
@@ -1138,7 +1159,7 @@
 
           <div class="preview-card">
             <div class="preview-card-title">Live Preview</div>
-            <div class="arch-preview">
+            <div class="arch-preview" tabindex="0" role="region" aria-label="Live preview">
               <div id="live-preview-wrapper">
                 <style>${state.areas.length ? formatRulesScoped(rules, ".arch-preview") : ""}</style>
                 <div class="live-grid grid-container">
@@ -1167,7 +1188,8 @@
             html += `<div class="gcell ${val ? "filled" : ""} ${isInvalid ? "invalid-cell" : ""}" style="${bg}"
         data-r="${r}" data-c="${c}"
         onpointerdown="onCellDown(event, ${r}, ${c})"
-        onpointerenter="onCellEnter(${r}, ${c})">${val ? esc(val) : ""}</div>`;
+        onpointerenter="onCellEnter(${r}, ${c})"
+        onclick="paintCell(${r}, ${c})">${val ? esc(val) : ""}</div>`;
           }
         }
         return html;
@@ -1180,6 +1202,8 @@
       });
 
       function onCellDown(e, r, c) {
+        // With a finger a swipe scrolls the canvas and a tap paints, see onclick.
+        if (e.pointerType === "touch") return;
         isPainting = true;
         paintCell(r, c);
       }

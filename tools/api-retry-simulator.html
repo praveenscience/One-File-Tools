@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Retry &amp; Backoff Simulator — One File Tools</title>
+    <meta name="description" content="Compare fixed, linear and exponential retry delays with reproducible simulated failures and jitter." />
+    <style>
+      /* Theme and layout */
+      :root {
+        color-scheme: light;
+        --bg: #f5f6fa;
+        --panel: #fff;
+        --text: #19243a;
+        --muted: #526178;
+        --line: #d9e0eb;
+        --accent: #234fc2;
+        --soft: #e9efff;
+        --good: #08764d;
+        --bad: #b53a32;
+        --track: #e2e8f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #101522;
+          --panel: #192132;
+          --text: #edf2ff;
+          --muted: #b1bdd2;
+          --line: #394358;
+          --accent: #a9bfff;
+          --soft: #29385a;
+          --good: #75e0af;
+          --bad: #ffaaa5;
+          --track: #354158;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      main,
+      footer {
+        max-width: 1220px;
+        margin: auto;
+        padding: 14px 24px;
+      }
+      header {
+        padding-bottom: 0;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: clamp(24px, 3vw, 33px);
+        line-height: 1.2;
+        letter-spacing: -0.035em;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0 0 12px;
+      }
+      p {
+        margin: 0 0 10px;
+      }
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        min-width: 0;
+      }
+      .results {
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .fields label {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      input,
+      select,
+      button,
+      textarea {
+        font: inherit;
+      }
+      input,
+      select {
+        width: 100%;
+        min-width: 0;
+        margin-top: 4px;
+        padding: 8px;
+        color: var(--text);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 7px;
+        padding: 8px 12px;
+        font-weight: 600;
+      }
+      .primary {
+        background: var(--accent);
+        color: var(--bg);
+        border-color: var(--accent);
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      .formula {
+        font-size: 12px;
+        margin-top: 10px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      .summary {
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--soft);
+        font-size: 13px;
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+        text-align: left;
+        font-size: 13px;
+      }
+      th,
+      td {
+        padding: 8px 8px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .timeline-row {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr);
+        gap: 8px;
+        align-items: center;
+        margin: 10px 0;
+      }
+      .track {
+        height: 25px;
+        position: relative;
+        border-bottom: 2px solid var(--line);
+        margin: 0 12px;
+      }
+      .dot {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--panel);
+        border-radius: 50%;
+        top: 10px;
+        transform: translateX(-50%);
+        background: var(--bad);
+      }
+      .dot.ok {
+        background: var(--good);
+      }
+      .attempts {
+        grid-column: 2;
+        font-size: 12px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      .section-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .section-head h2 {
+        margin-bottom: 0;
+      }
+      .section-head label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .section-head select,
+      .section-head input {
+        width: auto;
+        margin: 0;
+      }
+      .section-head input {
+        width: 90px;
+      }
+      .legend {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .success {
+        color: var(--good);
+      }
+      .failure {
+        color: var(--bad);
+      }
+      .error {
+        color: var(--bad);
+        font-size: 13px;
+        margin: 8px 0 0;
+      }
+      textarea {
+        width: 100%;
+        height: 170px;
+        resize: vertical;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        font:
+          12px/1.5 ui-monospace,
+          monospace;
+        margin-top: 12px;
+      }
+      footer {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      a {
+        color: var(--accent);
+      }
+      @media (max-width: 850px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 450px) {
+        header,
+        main,
+        footer {
+          padding: 14px;
+        }
+        .panel {
+          padding: 12px;
+        }
+        .timeline-row {
+          grid-template-columns: 70px minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>API Retry &amp; Backoff Simulator</h1>
+      <p class="muted">Compare retry policies under identical, reproducible failures. No real requests are sent.</p>
+    </header>
+    <main class="layout">
+      <section class="panel" aria-labelledby="settings-title">
+        <h2 id="settings-title">Simulation settings</h2>
+        <form id="settings">
+          <div class="fields">
+            <label>Failure probability (%)<input id="failure" type="number" min="0" max="100" step="1" value="65" required /></label>
+            <label>Maximum retries<input id="retries" type="number" min="0" max="20" step="1" value="5" required /></label>
+            <label>Base delay (ms)<input id="base" type="number" min="0" max="60000" step="1" value="500" required /></label>
+            <label>Maximum delay (ms)<input id="cap" type="number" min="0" max="300000" step="1" value="8000" required /></label>
+            <label class="wide"
+              >Jitter<select id="jitter">
+                <option value="none">None</option>
+                <option value="full">Full jitter</option>
+                <option value="equal">Equal jitter</option>
+              </select></label
+            >
+            <label>Requests per strategy<input id="runs" type="number" min="1" max="10000" step="1" value="1000" required /></label>
+            <label>Random seed<input id="seed" type="number" min="0" max="4294967295" step="1" value="42" required /></label>
+          </div>
+          <div class="formula">
+            <strong>Delay formulas</strong> (retry n starts at 1)<br />
+            Fixed: base · Linear: base × n<br />
+            Exponential: base × 2ⁿ⁻¹<br />
+            Apply cap first, then jitter:<br />
+            None: d · Full: U(0, d)<br />
+            Equal: d/2 + U(0, d/2)
+          </div>
+          <div class="actions"><button class="primary" type="submit">Run simulation</button><button type="reset">Reset</button></div>
+          <p id="error" class="error" role="alert"></p>
+        </form>
+      </section>
+      <div class="results">
+        <section class="panel" aria-labelledby="comparison-title">
+          <h2 id="comparison-title">Strategy comparison</h2>
+          <p id="summary" class="summary" role="status"></p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Strategy</th>
+                  <th scope="col">Success</th>
+                  <th scope="col">Avg. attempts</th>
+                  <th scope="col">Avg. wait</th>
+                  <th scope="col">Total wait</th>
+                </tr>
+              </thead>
+              <tbody id="metrics"></tbody>
+            </table>
+          </div>
+          <p class="legend">Wait excludes request execution time and includes exhausted requests. Independent failure probability does not change with elapsed time, so success rates match across strategies.</p>
+        </section>
+        <section class="panel" aria-labelledby="timeline-title">
+          <div class="section-head">
+            <h2 id="timeline-title">Request timeline</h2>
+            <label>Request <input type="number" id="sample" min="1" max="1000" value="1" step="1" /></label>
+          </div>
+          <p class="legend"><span class="failure">● Failed</span> · <span class="success">● Successful</span> · dots share a common time scale; exact attempt times appear below each row.</p>
+          <div id="timeline"></div>
+          <p id="scale" class="legend"></p>
+        </section>
+        <section class="panel" aria-labelledby="export-title">
+          <div class="section-head">
+            <h2 id="export-title">Export simulation example</h2>
+            <label
+              >Language
+              <select id="language">
+                <option value="js">JavaScript</option>
+                <option value="py">Python</option>
+              </select></label
+            ><button id="download" type="button">Download</button>
+          </div>
+          <p class="legend">Runnable offline examples use the last applied settings and reproduce the same seeded comparison.</p>
+          <label for="code" class="muted">Generated code</label><textarea id="code" readonly spellcheck="false"></textarea>
+        </section>
+        <section class="panel">
+          <h2>Retry safely</h2>
+          <p>Automatically retry only safe or idempotent operations, and only transient failures. Respect a server's Retry-After minimum; if it exceeds your retry budget, stop or defer rather than retrying early. This model uses independent failures, not real HTTP responses or changing server capacity.</p>
+        </section>
+      </div>
+    </main>
+    <footer>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a></footer>
+    <script>
+      const strategies = ["fixed", "linear", "exponential"];
+      const $ = (id) => document.getElementById(id);
+      const title = (s) => s[0].toUpperCase() + s.slice(1);
+
+      // Separate deterministic streams keep failure outcomes independent of jitter.
+      function rng(seed) {
+        let state = seed >>> 0;
+        return () => {
+          state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+          return state / 4294967296;
+        };
+      }
+
+      function delay(strategy, n, c, u) {
+        const factor = strategy === "fixed" ? 1 : strategy === "linear" ? n : 2 ** (n - 1);
+        const d = Math.min(c.cap, c.base * factor);
+        return c.jitter === "full" ? d * u : c.jitter === "equal" ? d / 2 + (d / 2) * u : d;
+      }
+
+      function simulate(c) {
+        const failures = rng(c.seed);
+        const jitter = rng(c.seed ^ 0x9e3779b9);
+        const results = strategies.map((strategy) => ({ strategy, successes: 0, attempts: 0, wait: 0, samples: [] }));
+        for (let i = 0; i < c.runs; i++) {
+          const outcomes = [],
+            noise = [];
+          // Pre-generate every possible attempt, even after success.
+          for (let k = 0; k <= c.retries; k++) {
+            outcomes.push(failures() >= c.failure / 100);
+            noise.push(jitter());
+          }
+          for (const result of results) {
+            let wait = 0;
+            const events = [];
+            for (let k = 0; k <= c.retries; k++) {
+              if (k) wait += delay(result.strategy, k, c, noise[k]);
+              events.push({ time: wait, success: outcomes[k] });
+              if (outcomes[k]) {
+                result.successes++;
+                break;
+              }
+            }
+            result.attempts += events.length;
+            result.wait += wait;
+            result.samples.push(events);
+          }
+        }
+        return results;
+      }
+
+      let config, results;
+      const numberIds = ["failure", "retries", "base", "cap", "runs", "seed"];
+      const format = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      function readConfig() {
+        const c = {};
+        for (const id of numberIds) {
+          const field = $(id);
+          const n = field.valueAsNumber;
+          if (!field.validity.valid || !Number.isInteger(n)) throw new Error("Enter whole numbers within the allowed ranges.");
+          c[id] = n;
+        }
+        c.jitter = $("jitter").value;
+        return c;
+      }
+
+      function renderTimeline() {
+        const requested = $("sample").valueAsNumber;
+        const index = Number.isInteger(requested) && requested >= 1 && requested <= config.runs ? requested - 1 : 0;
+        const rows = results.map((r) => r.samples[index]);
+        const maximum = Math.max(...rows.map((events) => events[events.length - 1].time));
+        $("timeline").replaceChildren();
+        rows.forEach((events, i) => {
+          const row = document.createElement("div");
+          row.className = "timeline-row";
+          const name = document.createElement("strong");
+          name.textContent = title(strategies[i]);
+          const track = document.createElement("div");
+          track.className = "track";
+          track.setAttribute("aria-hidden", "true");
+          for (const event of events) {
+            const dot = document.createElement("span");
+            dot.className = "dot" + (event.success ? " ok" : "");
+            dot.style.left = (maximum ? (event.time / maximum) * 100 : 0) + "%";
+            track.append(dot);
+          }
+          const text = document.createElement("div");
+          text.className = "attempts";
+          text.textContent = events.map((e, k) => `#${k + 1}: ${format(e.time)} ms (${e.success ? "OK" : "fail"})`).join(" · ");
+          row.append(name, track, text);
+          $("timeline").append(row);
+        });
+        $("scale").textContent = `Request ${index + 1} of ${config.runs} · time range: 0–${format(maximum)} ms`;
+      }
+
+      function renderCode() {
+        const c = JSON.stringify(config);
+        if ($("language").value === "js") {
+          $("code").value = ["// Offline simulation; no HTTP requests.", "const config = " + c + ";", strategiesDeclaration(), rng.toString(), delay.toString(), simulate.toString(), "for (const r of simulate(config)) {\n  console.log(JSON.stringify({ strategy: r.strategy, successes: r.successes, attempts: r.attempts, wait: r.wait }));\n}"].join("\n\n");
+        } else {
+          $("code").value = `# Offline simulation; no HTTP requests.
+import json
+
+config = json.loads('${c}')
+strategies = ["fixed", "linear", "exponential"]
+
+def rng(seed):
+    state = seed & 0xffffffff
+    def next_value():
+        nonlocal state
+        state = (state * 1664525 + 1013904223) & 0xffffffff
+        return state / 4294967296
+    return next_value
+
+def delay(strategy, n, c, u):
+    factor = 1 if strategy == "fixed" else n if strategy == "linear" else 2 ** (n - 1)
+    d = min(c["cap"], c["base"] * factor)
+    if c["jitter"] == "full":
+        return d * u
+    if c["jitter"] == "equal":
+        return d / 2 + d / 2 * u
+    return d
+
+def simulate(c):
+    failures = rng(c["seed"])
+    jitter = rng(c["seed"] ^ 0x9e3779b9)
+    results = [dict(strategy=s, successes=0, attempts=0, wait=0) for s in strategies]
+    for _ in range(c["runs"]):
+        outcomes, noise = [], []
+        for k in range(c["retries"] + 1):
+            outcomes.append(failures() >= c["failure"] / 100)
+            noise.append(jitter())
+        for result in results:
+            wait = 0
+            for k, success in enumerate(outcomes):
+                if k:
+                    wait += delay(result["strategy"], k, c, noise[k])
+                result["attempts"] += 1
+                if success:
+                    result["successes"] += 1
+                    break
+            result["wait"] += wait
+    return results
+
+for result in simulate(config):
+    print(json.dumps(result))
+`;
+        }
+      }
+      function strategiesDeclaration() {
+        return "const strategies = " + JSON.stringify(strategies) + ";";
+      }
+
+      function run() {
+        try {
+          config = readConfig();
+        } catch (error) {
+          $("error").textContent = error.message;
+          return;
+        }
+        $("error").textContent = "";
+        $("download").disabled = false;
+        $("language").disabled = false;
+        results = simulate(config);
+        $("summary").textContent = `${format(config.runs)} requests per strategy · seed ${config.seed} · ${config.jitter} jitter · ${config.retries} maximum retries`;
+        $("metrics").replaceChildren();
+        for (const r of results) {
+          const tr = document.createElement("tr");
+          const values = [title(r.strategy), format((r.successes / config.runs) * 100) + "%", format(r.attempts / config.runs), format(r.wait / config.runs) + " ms", format(r.wait) + " ms"];
+          values.forEach((value, i) => {
+            const cell = document.createElement(i === 0 ? "th" : "td");
+            if (i === 0) cell.scope = "row";
+            cell.textContent = value;
+            tr.append(cell);
+          });
+          $("metrics").append(tr);
+        }
+        $("sample").max = config.runs;
+        $("sample").value = 1;
+        renderTimeline();
+        renderCode();
+      }
+
+      $("settings").addEventListener("submit", (event) => {
+        event.preventDefault();
+        run();
+      });
+      $("settings").addEventListener("reset", () => setTimeout(run, 0));
+      $("settings").addEventListener("input", () => {
+        $("error").textContent = "Settings changed. Run simulation to apply them to results and exports.";
+        $("download").disabled = true;
+        $("language").disabled = true;
+        $("code").value = "";
+      });
+      $("sample").addEventListener("change", () => {
+        if (!$("sample").validity.valid || !Number.isInteger($("sample").valueAsNumber)) $("sample").value = 1;
+        renderTimeline();
+      });
+      $("language").addEventListener("change", renderCode);
+      $("download").addEventListener("click", () => {
+        const url = URL.createObjectURL(new Blob([$("code").value], { type: "text/plain" }));
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "retry-simulation." + $("language").value;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      run();
+    </script>
+  </body>
+</html>

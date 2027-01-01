@@ -1,0 +1,1450 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Parse, unescape, and inspect Java, Python, and JavaScript stack traces offline with library-frame filtering and path redaction." />
+    <title>Stack Trace Formatter &amp; Frame Inspector — One File Tools</title>
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("stack-trace-formatter-theme");
+          document.documentElement.dataset.theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        } catch {
+          document.documentElement.dataset.theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+      })();
+    </script>
+    <style>
+      /* ========================================
+         Reset & Theme Variables
+         ======================================== */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        color-scheme: light;
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-alt: #f1f5f9;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #cbd5e1;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --accent-soft: #eff6ff;
+        --error: #dc2626;
+        --error-soft: #fef2f2;
+        --error-border: #fecaca;
+        --app-bg: #f0fdf4;
+        --app-border: #bbf7d0;
+        --app-badge: #15803d;
+        --lib-text: #64748b;
+        --success: #059669;
+        --radius: 10px;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      }
+
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-alt: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-soft: #172554;
+        --error: #f87171;
+        --error-soft: #2d1215;
+        --error-border: #7f1d1d;
+        --app-bg: #052e16;
+        --app-border: #14532d;
+        --app-badge: #4ade80;
+        --lib-text: #94a3b8;
+        --success: #34d399;
+      }
+
+      body {
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      button,
+      select,
+      textarea,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* ========================================
+         Layout
+         ======================================== */
+      .container {
+        width: 100%;
+        max-width: 1360px;
+        margin: 0 auto;
+        padding: 1.25rem 1.25rem 2rem;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .title-group h1 {
+        font-size: 1.45rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .title-group p {
+        font-size: 0.92rem;
+        color: var(--muted);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      /* ========================================
+         Toolbar & Controls
+         ======================================== */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+      }
+
+      .control-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .btn:hover {
+        border-color: var(--accent);
+      }
+
+      .btn:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+
+      .btn-sm {
+        padding: 0.32rem 0.65rem;
+        font-size: 0.8rem;
+      }
+
+      select {
+        padding: 0.42rem 0.65rem;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        font-size: 0.875rem;
+        cursor: pointer;
+      }
+
+      .toggle-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.875rem;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .toggle-label input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      /* ========================================
+         Main Workspace
+         ======================================== */
+      main.workspace {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+        flex: 1;
+      }
+
+      @media (min-width: 960px) {
+        main.workspace {
+          grid-template-columns: 5fr 7fr;
+          align-items: stretch;
+        }
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        min-height: 440px;
+      }
+
+      .panel-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.65rem 1rem;
+        background: var(--surface-alt);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .panel-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 0.12rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .badge-muted {
+        background: var(--surface);
+        color: var(--muted);
+        border: 1px solid var(--border);
+      }
+
+      .input-area {
+        flex: 1;
+        width: 100%;
+        min-height: 360px;
+        padding: 0.9rem 1rem;
+        border: none;
+        resize: vertical;
+        background: var(--surface);
+        font-family: var(--mono);
+        font-size: 0.85rem;
+        line-height: 1.55;
+      }
+
+      .panel-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.55rem 1rem;
+        border-top: 1px solid var(--border);
+        background: var(--surface-alt);
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      /* ========================================
+         Parsed Output & Frames
+         ======================================== */
+      .output-body {
+        flex: 1;
+        padding: 1rem;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .empty-state {
+        margin: auto;
+        text-align: center;
+        color: var(--muted);
+        max-width: 340px;
+        padding: 2rem 1rem;
+      }
+
+      .empty-state p {
+        margin-top: 0.35rem;
+        font-size: 0.88rem;
+      }
+
+      .trace-block {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .trace-header {
+        padding: 0.75rem 0.9rem;
+        background: var(--error-soft);
+        border-bottom: 1px solid var(--error-border);
+      }
+
+      .trace-chain-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--error);
+        margin-bottom: 0.2rem;
+      }
+
+      .trace-error-type {
+        font-family: var(--mono);
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--error);
+        word-break: break-word;
+      }
+
+      .trace-error-msg {
+        font-family: var(--mono);
+        font-size: 0.85rem;
+        margin-top: 0.2rem;
+        word-break: break-word;
+      }
+
+      .frame-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .frame-item {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.55rem 0.9rem;
+        border-bottom: 1px solid var(--border);
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        transition: background-color 0.12s ease;
+      }
+
+      .frame-item:last-child {
+        border-bottom: none;
+      }
+
+      .frame-item.is-app {
+        background: var(--app-bg);
+      }
+
+      .frame-item.is-library {
+        opacity: 0.6;
+        color: var(--lib-text);
+      }
+
+      .frame-item.is-library-normal {
+        background: var(--surface);
+      }
+
+      .warning-banner {
+        padding: 0.7rem 0.9rem;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      .frame-item.is-clickable {
+        cursor: pointer;
+      }
+
+      .frame-item.is-clickable:hover {
+        background: var(--accent-soft);
+        opacity: 1;
+      }
+
+      .frame-main {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .frame-fn {
+        font-weight: 600;
+        word-break: break-word;
+      }
+
+      .frame-loc {
+        font-size: 0.78rem;
+        color: var(--muted);
+        word-break: break-all;
+        margin-top: 0.15rem;
+      }
+
+      .frame-code {
+        margin-top: 0.25rem;
+        padding: 0.2rem 0.45rem;
+        background: var(--surface-alt);
+        border-radius: 4px;
+        font-size: 0.78rem;
+        word-break: break-all;
+      }
+
+      .frame-tag {
+        flex-shrink: 0;
+        font-family: var(--sans);
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 0.12rem 0.45rem;
+        border-radius: 4px;
+        text-transform: uppercase;
+      }
+
+      .frame-tag.app {
+        background: var(--app-border);
+        color: var(--app-badge);
+      }
+
+      .frame-tag.lib {
+        background: var(--surface-alt);
+        color: var(--muted);
+        border: 1px solid var(--border);
+      }
+
+      .frame-note {
+        padding: 0.45rem 0.9rem;
+        font-family: var(--mono);
+        font-size: 0.78rem;
+        color: var(--muted);
+        background: var(--surface-alt);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .frame-note:last-child {
+        border-bottom: none;
+      }
+
+      .status-toast {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--success);
+        min-height: 1.2em;
+      }
+
+      /* ========================================
+         Footer
+         ======================================== */
+      footer {
+        text-align: center;
+        padding: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      footer a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="title-group">
+          <h1>Stack Trace Formatter &amp; Frame Inspector</h1>
+          <p>Unescape, parse, filter library noise, and redact local paths for Java, Python, and JS traces — 100% offline.</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-sm" id="themeToggle" aria-label="Toggle dark or light theme">Toggle Theme</button>
+        </div>
+      </header>
+
+      <section class="toolbar" aria-label="Formatter controls">
+        <div class="control-group">
+          <label for="runtimeSelect" class="sr-only">Runtime</label>
+          <select id="runtimeSelect" aria-label="Select stack trace runtime">
+            <option value="auto">Runtime: Auto-detect</option>
+            <option value="java">Java</option>
+            <option value="python">Python</option>
+            <option value="javascript">JavaScript / Node.js</option>
+          </select>
+
+          <label class="toggle-label">
+            <input type="checkbox" id="unescapeToggle" checked />
+            <span>Unescape \n / \r / \t</span>
+          </label>
+
+          <label for="libModeSelect" class="sr-only">Library frame visibility</label>
+          <select id="libModeSelect" aria-label="Library frame visibility">
+            <option value="dim">Library frames: Dim</option>
+            <option value="show">Library frames: Show all</option>
+            <option value="hide">Library frames: Hide</option>
+          </select>
+
+          <label class="toggle-label">
+            <input type="checkbox" id="redactToggle" />
+            <span>Redact home paths</span>
+          </label>
+        </div>
+
+        <div class="control-group">
+          <button type="button" class="btn btn-sm" id="sampleJavaBtn">Java Sample</button>
+          <button type="button" class="btn btn-sm" id="samplePythonBtn">Python Sample</button>
+          <button type="button" class="btn btn-sm" id="sampleJsBtn">JS Sample</button>
+          <button type="button" class="btn btn-primary btn-sm" id="formatBtn">Format (Ctrl+Enter)</button>
+        </div>
+      </section>
+
+      <main class="workspace">
+        <section class="panel" aria-labelledby="inputHeading">
+          <div class="panel-header">
+            <h2 class="panel-title" id="inputHeading">Raw Stack Trace</h2>
+            <button type="button" class="btn btn-sm" id="clearBtn">Clear</button>
+          </div>
+          <label for="traceInput" class="sr-only">Paste raw stack trace</label>
+          <textarea id="traceInput" class="input-area" placeholder="Paste a Java, Python, or JavaScript stack trace here (including escaped \n and \t from JSON logs)..."></textarea>
+          <div class="panel-footer">
+            <span>Tip: Click any formatted frame on the right to copy its file:line.</span>
+            <span id="lineCount">0 lines</span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="outputHeading">
+          <div class="panel-header">
+            <div class="panel-title">
+              <h2 id="outputHeading" style="font-size: 0.9rem; font-weight: 600">Parsed Frames</h2>
+              <span class="badge" id="detectedBadge">Waiting</span>
+              <span class="badge badge-muted" id="statsBadge">0 frames</span>
+            </div>
+            <div class="control-group">
+              <button type="button" class="btn btn-sm" id="copyTextBtn">Copy Text</button>
+              <button type="button" class="btn btn-sm" id="copyMarkdownBtn">Copy Markdown</button>
+            </div>
+          </div>
+
+          <div class="output-body" id="outputContainer">
+            <div class="empty-state">
+              <strong>No stack trace parsed yet</strong>
+              <p>Paste a stack trace on the left or load one of the sample traces above.</p>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <span class="status-toast" id="statusToast" aria-live="polite"></span>
+            <span>Rendered safely with textContent</span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <p>
+        Part of
+        <a href="https://github.com/praveenscience/One-File-Tools" target="_blank" rel="noopener noreferrer">One File Tools</a>
+      </p>
+    </footer>
+
+    <script>
+      (() => {
+        "use strict";
+
+        // ========================================
+        // Sample Traces
+        // ========================================
+        const SAMPLES = {
+          java: "java.lang.IllegalStateException: Failed to process checkout for user <script>alert(1)</scr" + 'ipt>\\n\\tat com.shop.service.CheckoutService.submitOrder(CheckoutService.java:84)\\n\\tat com.shop.controller.OrderController.create(OrderController.java:41)\\n\\tat org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:255)\\n\\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\\nCaused by: java.lang.NullPointerException: Cannot invoke "Address.getZip()" because "shipping" is null\\n\\tat com.shop.domain.OrderValidator.validateAddress(OrderValidator.java:29)\\n\\tat com.shop.service.CheckoutService.submitOrder(CheckoutService.java:79)',
+          python: `Traceback (most recent call last):
+  File "/Users/alex/projects/api/app/routes/orders.py", line 47, in create_order
+    total = calculate_discount(payload["coupon"])
+  File "/Users/alex/projects/api/app/services/pricing.py", line 19, in calculate_discount
+    return coupon.percent / 100
+  File "/home/alex/.venv/lib/python3.11/site-packages/pydantic/main.py", line 759, in __getattr__
+    raise AttributeError(f"'{type(self).__name__}' object has no attribute '{item}'")
+AttributeError: 'NoneType' object has no attribute 'percent'`,
+          javascript: `TypeError: Cannot read properties of undefined (reading 'email')
+    at formatUser (C:\\Users\\gokul\\dev\\app\\src\\utils\\user.js:24:19)
+    at processRequest (C:\\Users\\gokul\\dev\\app\\src\\routes\\auth.js:58:12)
+    at Layer.handle [as handle_request] (C:\\Users\\gokul\\dev\\app\\node_modules\\express\\lib\\router\\layer.js:95:5)
+    at node:internal/process/task_queues:95:5`
+        };
+
+        // ========================================
+        // Library / Framework Classifiers
+        // ========================================
+        const JAVA_LIB_PREFIXES = ["java.", "javax.", "jdk.", "sun.", "com.sun.", "org.springframework.", "org.hibernate.", "org.apache.", "io.netty.", "reactor.", "kotlin.", "kotlinx.", "org.junit.", "org.mockito.", "com.fasterxml.jackson.", "org.gradle.", "org.eclipse."];
+
+        const PYTHON_LIB_MARKERS = ["site-packages", "dist-packages", "/usr/lib/python", "/usr/local/lib/python", "/library/frameworks/python.framework", "\\python\\python", "\\lib\\python", "<frozen ", "/importlib/", "\\importlib\\"];
+
+        const JS_LIB_MARKERS = ["node_modules", "node:", "webpack-internal://", "chrome-extension://", "moz-extension://", "safari-extension://"];
+
+        // ========================================
+        // DOM Elements
+        // ========================================
+        const traceInput = document.getElementById("traceInput");
+        const runtimeSelect = document.getElementById("runtimeSelect");
+        const unescapeToggle = document.getElementById("unescapeToggle");
+        const libModeSelect = document.getElementById("libModeSelect");
+        const redactToggle = document.getElementById("redactToggle");
+        const outputContainer = document.getElementById("outputContainer");
+        const detectedBadge = document.getElementById("detectedBadge");
+        const statsBadge = document.getElementById("statsBadge");
+        const lineCountEl = document.getElementById("lineCount");
+        const statusToast = document.getElementById("statusToast");
+        const themeToggle = document.getElementById("themeToggle");
+
+        let lastParsed = null;
+        let toastTimer = null;
+
+        // ========================================
+        // Helpers: Normalization & Redaction
+        // ========================================
+        function showToast(message) {
+          statusToast.textContent = message;
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            statusToast.textContent = "";
+          }, 2400);
+        }
+
+        function isEscapedTrace(raw) {
+          const trimmed = raw.trim();
+          const hasRealNewlines = raw.includes("\n");
+          const isQuoted = (trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"));
+          if (isQuoted) return true;
+          if (!hasRealNewlines && /\\r\\n|\\n|\\r/.test(raw)) return true;
+          // Multi-line input that still contains escaped stack delimiters
+          return /\\r\\n|\\n(?:\\t|\s*at\s+|\s*File\s+"|Caused by:|Traceback\s*\()/.test(raw);
+        }
+
+        function normalizeInput(raw, shouldUnescape) {
+          let text = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+          if (shouldUnescape && isEscapedTrace(raw)) {
+            const trimmed = text.trim();
+            if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+              text = trimmed.slice(1, -1);
+            }
+            // Single-pass unescape preserves escaped backslashes (\\test, \\new) in Windows paths
+            text = text.replace(/\\\\|\\r\\n|\\n|\\r|\\t|\\"/g, (seq) => {
+              if (seq === "\\\\") return "\\";
+              if (seq === "\\r\\n" || seq === "\\n" || seq === "\\r") return "\n";
+              if (seq === "\\t") return "\t";
+              if (seq === '\\"') return '"';
+              return seq;
+            });
+          }
+          return text;
+        }
+
+        function redactPaths(value) {
+          if (!value) return value;
+          // Match complete home-directory prefixes in a single pass so Windows drive prefixes
+          // are consumed first and usernames with spaces or apostrophes are matched up to the next separator.
+          return value.replace(/[A-Za-z]:\\\\Users\\\\[^\\\r\n:"<>|*?)]+\\\\|[A-Za-z]:\\Users\\[^\\\r\n:"<>|*?)]+\\|[A-Za-z]:\/Users\/[^/\r\n:"<>|*?)]+\/|\/(?:Users|home)\/[^/\s:)"']+\//g, (match) => {
+            if (match.includes("\\\\")) return "~\\\\";
+            if (match.includes("\\")) return "~\\";
+            return "~/";
+          });
+        }
+
+        function applyRedaction(text) {
+          return redactToggle.checked ? redactPaths(text) : text;
+        }
+
+        // ========================================
+        // Runtime Detection
+        // ========================================
+        function detectRuntime(text) {
+          if (/Traceback \(most recent call last\):/m.test(text) || /^\s*File\s+"[^"]+",\s+line\s+\d+/m.test(text)) {
+            return "python";
+          }
+          if (/^\s*at\s+(?:[\w.$<>]+\/)?[\w.$<>]+\((?:[^)]*\.java:\d+|Unknown Source|Native Method)\)(?:\s+~?\[[^\]]+\])?/m.test(text) || /^\s*(?:Caused by|Suppressed):\s+[\w.$]+/m.test(text) || /^\s*\.\.\.\s+\d+\s+more/m.test(text)) {
+            return "java";
+          }
+          if (/^\s*at\s+.+\((?:.+:\d+:\d+|node:[^)]+)\)(?:\s*\{)?/m.test(text) || /^\s*at\s+(?:file:\/\/|https?:\/\/|\/|[A-Za-z]:\\|node:).+:\d+:\d+(?:\s*\{)?/m.test(text) || /^\s*[\w$.<>[\] ]*@(?:https?:\/\/|file:\/\/|\/|[A-Za-z]:\\).+:\d+(?::\d+)?\s*$/m.test(text)) {
+            return "javascript";
+          }
+          return "unknown";
+        }
+
+        // ========================================
+        // Parsers: Java, Python, JavaScript
+        // ========================================
+        function isJavaLib(fnName) {
+          const clean = fnName.replace(/^[\w.]+\//, ""); // Strip module prefix like java.base/
+          return JAVA_LIB_PREFIXES.some((prefix) => clean.startsWith(prefix));
+        }
+
+        function splitExceptionHeader(line) {
+          const colonIdx = line.indexOf(":");
+          return {
+            errorType: colonIdx >= 0 ? line.slice(0, colonIdx).trim() : line.trim(),
+            errorMsg: colonIdx >= 0 ? line.slice(colonIdx + 1).trim() : ""
+          };
+        }
+
+        function buildRootBlockFromPreLines(preLines, headerRegex, defaultLabel, fallbackType) {
+          let headerIdx = -1;
+          for (let i = preLines.length - 1; i >= 0; i--) {
+            if (headerRegex.test(preLines[i].trim())) {
+              headerIdx = i;
+              break;
+            }
+          }
+
+          if (headerIdx === -1) {
+            if (preLines.length === 0) {
+              return { chainLabel: defaultLabel, contextNotes: [], errorType: fallbackType, errorMsg: "", frames: [] };
+            }
+            const first = splitExceptionHeader(preLines[0]);
+            return {
+              chainLabel: defaultLabel,
+              contextNotes: [],
+              errorType: first.errorType,
+              errorMsg: [first.errorMsg, ...preLines.slice(1)].filter(Boolean).join("\n"),
+              frames: []
+            };
+          }
+
+          const rawHeader = preLines[headerIdx].trim();
+          const threadMatch = rawHeader.match(/^(Exception in thread "[^"]+")\s+(.+)$/);
+          const header = splitExceptionHeader(threadMatch ? threadMatch[2] : rawHeader);
+          const contextNotes = preLines.slice(0, headerIdx).map((l) => l.trimEnd());
+          if (threadMatch) {
+            contextNotes.push(threadMatch[1]);
+          }
+          const extraMsg = preLines.slice(headerIdx + 1).map((l) => l.trimEnd());
+          return {
+            chainLabel: defaultLabel,
+            contextNotes,
+            errorType: header.errorType,
+            errorMsg: [header.errorMsg, ...extraMsg].filter(Boolean).join("\n"),
+            frames: []
+          };
+        }
+
+        function parseJava(lines) {
+          const JAVA_HEADER_RE = /^(?:Exception in thread "[^"]+"\s+)?(?:(?:[a-zA-Z_][\w$]*\.)+[a-zA-Z_][\w$]*(?::.*)?|[A-Z][\w$]*(?:Exception|Error|Throwable)(?::.*)?)$/;
+          const blocks = [];
+          const preLines = [];
+          let current = null;
+
+          for (const rawLine of lines) {
+            const line = rawLine.trimEnd();
+            if (!line.trim()) continue;
+
+            const causedMatch = line.match(/^\s*(Caused by|Suppressed):\s*(.+)$/);
+            if (causedMatch) {
+              if (!current && preLines.length > 0) {
+                blocks.push(buildRootBlockFromPreLines(preLines, JAVA_HEADER_RE, "Top-Level Exception", "Java Stack Trace"));
+                preLines.length = 0;
+              }
+              const [, kind, rest] = causedMatch;
+              const header = splitExceptionHeader(rest);
+              current = {
+                chainLabel: kind,
+                contextNotes: [],
+                errorType: header.errorType,
+                errorMsg: header.errorMsg,
+                frames: []
+              };
+              blocks.push(current);
+              continue;
+            }
+
+            const frameMatch = line.match(/^\s*at\s+([^\s(]+)\(([^)]*)\)(?:\s+(~?\[[^\]]+\]))?\s*$/);
+            if (frameMatch) {
+              if (!current) {
+                current = buildRootBlockFromPreLines(preLines, JAVA_HEADER_RE, "Top-Level Exception", "Java Stack Trace");
+                preLines.length = 0;
+                blocks.push(current);
+              }
+              const fn = frameMatch[1];
+              const loc = frameMatch[2];
+              const jarMeta = frameMatch[3] || "";
+              const lineMatch = loc.match(/^(.+):(\d+)$/);
+              const file = lineMatch ? lineMatch[1] : loc;
+              const lineNum = lineMatch ? lineMatch[2] : "";
+              const isSyntheticLoc = /^(Unknown Source|Native Method)$/i.test(loc.trim()) || !loc.trim();
+              current.frames.push({
+                raw: line.trim(),
+                fn,
+                file: file || "(unknown)",
+                line: lineNum,
+                jarMeta,
+                copyTarget: isSyntheticLoc ? "" : lineNum ? `${file}:${lineNum}` : file,
+                isLibrary: isJavaLib(fn) || isSyntheticLoc
+              });
+              continue;
+            }
+
+            const moreMatch = line.match(/^\s*(\.\.\.\s+\d+\s+more)\s*$/);
+            if (moreMatch && current) {
+              current.frames.push({ isNote: true, raw: moreMatch[1] });
+              continue;
+            }
+
+            if (!current) {
+              preLines.push(line);
+            } else if (current.frames.length === 0) {
+              current.errorMsg = current.errorMsg ? `${current.errorMsg}\n${line}` : line;
+            } else {
+              current.frames.push({ isNote: true, raw: line.trim() });
+            }
+          }
+
+          if (!current && preLines.length > 0) {
+            blocks.push(buildRootBlockFromPreLines(preLines, JAVA_HEADER_RE, "Root Exception", "Java Stack Trace"));
+          }
+
+          if (blocks.length === 1) {
+            blocks[0].chainLabel = "Root Exception";
+          } else if (blocks.length > 1) {
+            for (let i = blocks.length - 1; i >= 0; i--) {
+              if (blocks[i].chainLabel === "Caused by") {
+                blocks[i].chainLabel = "Caused by (Root Cause)";
+                break;
+              }
+            }
+          }
+
+          return blocks;
+        }
+
+        function isPythonLib(filePath) {
+          const lower = filePath.toLowerCase();
+          return PYTHON_LIB_MARKERS.some((marker) => lower.includes(marker));
+        }
+
+        function parsePython(lines) {
+          const blocks = [];
+          let current = null;
+          let pendingRelation = null;
+
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trimEnd();
+            if (!line.trim()) continue;
+
+            if (/^Traceback \(most recent call last\):/.test(line.trim())) {
+              const label = pendingRelation === "direct" ? "Explicitly Chained Exception (raise ... from ...)" : pendingRelation === "handling" ? "Raised During Exception Handling" : blocks.length === 0 ? "Original Exception (Root Cause)" : "Chained Traceback";
+              current = {
+                chainLabel: label,
+                exportHeader: "Traceback (most recent call last):",
+                relationNote: pendingRelation === "direct" ? "The above exception was the direct cause of the following exception:" : pendingRelation === "handling" ? "During handling of the above exception, another exception occurred:" : "",
+                errorType: "Python Exception",
+                errorMsg: "",
+                frames: []
+              };
+              pendingRelation = null;
+              blocks.push(current);
+              continue;
+            }
+
+            if (/^The above exception was the direct cause of the following exception:/.test(line.trim())) {
+              pendingRelation = "direct";
+              continue;
+            }
+
+            if (/^During handling of the above exception, another exception occurred:/.test(line.trim())) {
+              pendingRelation = "handling";
+              continue;
+            }
+
+            const fileMatch = line.match(/^\s*File\s+"([^"]+)",\s+line\s+(\d+)(?:,\s+in\s+(.+))?$/);
+            if (fileMatch) {
+              if (!current) {
+                current = { chainLabel: "Traceback", exportHeader: "Traceback (most recent call last):", relationNote: "", errorType: "Python Exception", errorMsg: "", frames: [] };
+                blocks.push(current);
+              }
+              const [, file, lineNum, fn = "<module>"] = fileMatch;
+              let codeLine = "";
+              if (i + 1 < lines.length && /^\s{4,}\S/.test(lines[i + 1]) && !/^\s*File\s+"/.test(lines[i + 1])) {
+                codeLine = lines[i + 1].trim();
+                i++;
+                // Capture Python 3.11+ caret/tilde underline if present
+                if (i + 1 < lines.length && /^\s{4,}[~^]+\s*$/.test(lines[i + 1])) {
+                  codeLine = `${codeLine}\n${lines[i + 1].trim()}`;
+                  i++;
+                }
+              }
+              current.frames.push({
+                raw: line.trim(),
+                fn,
+                file,
+                line: lineNum,
+                code: codeLine,
+                copyTarget: `${file}:${lineNum}`,
+                isLibrary: isPythonLib(file)
+              });
+              continue;
+            }
+
+            if (!current) {
+              current = { chainLabel: "Traceback", exportHeader: "Traceback (most recent call last):", relationNote: "", errorType: "Python Exception", errorMsg: "", frames: [] };
+              blocks.push(current);
+            }
+
+            const errWithMsg = line.match(/^([A-Za-z_][\w.]*):\s*(.*)$/);
+            const bareErr = !errWithMsg && !line.startsWith(" ") ? line.match(/^([A-Za-z_][\w.]*(?:Error|Exception|Warning|Exit|Interrupt)|StopIteration|StopAsyncIteration)$/) || (current.frames.length > 0 && !line.startsWith(" ") ? line.match(/^([A-Za-z_][\w.]*)$/) : null) : null;
+
+            if (errWithMsg && !line.startsWith(" ")) {
+              current.errorType = errWithMsg[1];
+              current.errorMsg = errWithMsg[2];
+            } else if (bareErr) {
+              current.errorType = bareErr[1];
+              current.errorMsg = "";
+            } else if (current.frames.length === 0 && !current.errorMsg) {
+              current.errorMsg = line.trim();
+            } else {
+              current.frames.push({ isNote: true, raw: line.trim() });
+            }
+          }
+
+          if (blocks.length === 1 && blocks[0].chainLabel.startsWith("Original Exception")) {
+            blocks[0].chainLabel = "Traceback";
+          }
+
+          return blocks;
+        }
+
+        function isJsLib(filePath) {
+          const lower = filePath.toLowerCase();
+          return JS_LIB_MARKERS.some((marker) => lower.includes(marker));
+        }
+
+        function parseJavaScript(lines) {
+          const JS_HEADER_RE = /^(?:[A-Za-z_$][\w$.]*(?:Error|Exception)|Error)(?:\s+\[[A-Za-z0-9_.-]+\])?(?::\s*.*)?$|^[A-Za-z_$][\w$.]*\s+\[[A-Za-z0-9_.-]+\](?::\s*.*)?$/;
+          const blocks = [];
+          const preLines = [];
+          let current = null;
+
+          for (const rawLine of lines) {
+            const line = rawLine.trimEnd();
+            if (!line.trim()) continue;
+
+            // Ignore standalone closing brace from Node.js util.inspect error formatting
+            if (line.trim() === "}" && current) continue;
+
+            const causedMatch = line.match(/^\s*(?:Caused by:|(\[cause\]:))\s*(.+)$/);
+            if (causedMatch) {
+              if (!current && preLines.length > 0) {
+                blocks.push(buildRootBlockFromPreLines(preLines, JS_HEADER_RE, "Root Error", "JavaScript Error"));
+                preLines.length = 0;
+              }
+              const isNodeCause = Boolean(causedMatch[1]);
+              const header = splitExceptionHeader(causedMatch[2]);
+              current = {
+                chainLabel: isNodeCause ? "[cause]" : "Caused by",
+                contextNotes: [],
+                errorType: header.errorType,
+                errorMsg: header.errorMsg,
+                frames: []
+              };
+              blocks.push(current);
+              continue;
+            }
+
+            // Match V8/Node ("at fn (file:line:col) {" or "at file:line:col {") and Firefox/Safari ("fn@url:line:col")
+            let fn = "(anonymous)";
+            let loc = "";
+            let isFrame = false;
+            const withParen = line.match(/^\s*at\s+(.+?)\s+\((.+?)\)(?:\s*\{)?\s*$/);
+            const noParen = !withParen ? line.match(/^\s*at\s+(.+?)(?:\s*\{)?\s*$/) : null;
+            const firefoxMatch = !withParen && !noParen ? line.match(/^\s*([^@\s]*)@(.+)\s*$/) : null;
+
+            if (withParen) {
+              fn = withParen[1];
+              loc = withParen[2];
+              isFrame = true;
+            } else if (noParen) {
+              loc = noParen[1].replace(/\s*\{$/, "").trim();
+              isFrame = true;
+            } else if (firefoxMatch) {
+              fn = firefoxMatch[1] || "(anonymous)";
+              loc = firefoxMatch[2];
+              isFrame = true;
+            }
+
+            if (isFrame) {
+              if (!current) {
+                current = buildRootBlockFromPreLines(preLines, JS_HEADER_RE, "Root Error", "JavaScript Error");
+                preLines.length = 0;
+                blocks.push(current);
+              }
+              const locParts = loc.match(/^(.*):(\d+):(\d+)$/) || loc.match(/^(.*):(\d+)$/);
+              const file = locParts ? locParts[1] : loc;
+              const lineNum = locParts ? locParts[2] : "";
+              const colNum = locParts && locParts[3] ? `:${locParts[3]}` : "";
+              const isMissingLoc = !file || /^(<anonymous>|unknown)$/i.test(file.trim());
+              current.frames.push({
+                raw: line.trim(),
+                fn,
+                file: file || "(unknown)",
+                line: lineNum ? `${lineNum}${colNum}` : "",
+                copyTarget: isMissingLoc ? "" : lineNum ? `${file}:${lineNum}` : file,
+                isLibrary: isJsLib(file) || isMissingLoc
+              });
+              continue;
+            }
+
+            if (!current) {
+              preLines.push(line);
+            } else if (current.frames.length === 0) {
+              current.errorMsg = current.errorMsg ? `${current.errorMsg}\n${line}` : line;
+            } else {
+              current.frames.push({ isNote: true, raw: line.trim() });
+            }
+          }
+
+          if (!current && preLines.length > 0) {
+            blocks.push(buildRootBlockFromPreLines(preLines, JS_HEADER_RE, "Root Error", "JavaScript Error"));
+          }
+
+          return blocks;
+        }
+
+        // ========================================
+        // Safe DOM Rendering (textContent only)
+        // ========================================
+        function renderOutput(parsed) {
+          outputContainer.textContent = "";
+
+          if (!parsed || parsed.blocks.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty-state";
+            const strong = document.createElement("strong");
+            strong.textContent = "No stack trace parsed yet";
+            const p = document.createElement("p");
+            p.textContent = "Paste a stack trace on the left or load one of the sample traces above.";
+            empty.append(strong, p);
+            outputContainer.appendChild(empty);
+            detectedBadge.textContent = "Waiting";
+            statsBadge.textContent = "0 frames";
+            return;
+          }
+
+          const labels = {
+            java: "Java",
+            python: "Python",
+            javascript: "JavaScript",
+            unknown: "Generic"
+          };
+          detectedBadge.textContent = labels[parsed.runtime] || "Generic";
+
+          let appCount = 0;
+          let libCount = 0;
+          const libMode = libModeSelect.value; // "dim" | "show" | "hide"
+          const hideLib = libMode === "hide";
+          const totalFrames = parsed.blocks.reduce((sum, b) => sum + b.frames.filter((f) => !f.isNote).length, 0);
+
+          if (parsed.runtime === "unknown" && totalFrames === 0) {
+            const warn = document.createElement("div");
+            warn.className = "warning-banner";
+            warn.textContent = "Could not detect a Java, Python, or JavaScript stack trace. Select a runtime manually or paste a trace with stack frames.";
+            outputContainer.appendChild(warn);
+          }
+
+          for (const block of parsed.blocks) {
+            const blockEl = document.createElement("article");
+            blockEl.className = "trace-block";
+
+            const headerEl = document.createElement("div");
+            headerEl.className = "trace-header";
+
+            const chainEl = document.createElement("div");
+            chainEl.className = "trace-chain-label";
+            chainEl.textContent = block.chainLabel;
+
+            const typeEl = document.createElement("div");
+            typeEl.className = "trace-error-type";
+            typeEl.textContent = applyRedaction(block.errorType);
+
+            headerEl.append(chainEl, typeEl);
+
+            if (block.errorMsg) {
+              const msgEl = document.createElement("div");
+              msgEl.className = "trace-error-msg";
+              msgEl.textContent = applyRedaction(block.errorMsg);
+              headerEl.appendChild(msgEl);
+            }
+
+            blockEl.appendChild(headerEl);
+
+            const listEl = document.createElement("ul");
+            listEl.className = "frame-list";
+
+            if (block.contextNotes && block.contextNotes.length > 0) {
+              for (const ctxLine of block.contextNotes) {
+                const ctxLi = document.createElement("li");
+                ctxLi.className = "frame-note";
+                ctxLi.textContent = applyRedaction(ctxLine);
+                listEl.appendChild(ctxLi);
+              }
+            }
+
+            let visibleInBlock = 0;
+            for (const frame of block.frames) {
+              if (frame.isNote) {
+                const noteLi = document.createElement("li");
+                noteLi.className = "frame-note";
+                noteLi.textContent = applyRedaction(frame.raw);
+                listEl.appendChild(noteLi);
+                continue;
+              }
+
+              if (frame.isLibrary) {
+                libCount++;
+                if (hideLib) continue;
+              } else {
+                appCount++;
+              }
+
+              visibleInBlock++;
+              const li = document.createElement("li");
+              const libClass = frame.isLibrary ? (libMode === "dim" ? "is-library" : "is-library-normal") : "is-app";
+              const canCopy = Boolean(frame.copyTarget);
+              li.className = `frame-item ${libClass}${canCopy ? " is-clickable" : ""}`;
+
+              const redactedCopy = applyRedaction(frame.copyTarget);
+              if (canCopy) {
+                li.tabIndex = 0;
+                li.setAttribute("role", "button");
+                li.setAttribute("aria-label", `Copy ${redactedCopy}`);
+              }
+
+              const mainDiv = document.createElement("div");
+              mainDiv.className = "frame-main";
+
+              const fnDiv = document.createElement("div");
+              fnDiv.className = "frame-fn";
+              fnDiv.textContent = applyRedaction(frame.fn);
+
+              const locDiv = document.createElement("div");
+              locDiv.className = "frame-loc";
+              const locBase = frame.line ? `${frame.file}:${frame.line}` : frame.file;
+              locDiv.textContent = applyRedaction(frame.jarMeta ? `${locBase} ${frame.jarMeta}` : locBase);
+
+              mainDiv.append(fnDiv, locDiv);
+
+              if (frame.code) {
+                const codeDiv = document.createElement("div");
+                codeDiv.className = "frame-code";
+                codeDiv.textContent = applyRedaction(frame.code);
+                mainDiv.appendChild(codeDiv);
+              }
+
+              const tagSpan = document.createElement("span");
+              tagSpan.className = `frame-tag ${frame.isLibrary ? "lib" : "app"}`;
+              tagSpan.textContent = frame.isLibrary ? "lib" : "app";
+
+              li.append(mainDiv, tagSpan);
+
+              if (canCopy) {
+                const copyFrame = () => {
+                  copyToClipboard(redactedCopy, `Copied ${redactedCopy}`);
+                };
+                li.addEventListener("click", copyFrame);
+                li.addEventListener("keydown", (event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    copyFrame();
+                  }
+                });
+              }
+
+              listEl.appendChild(li);
+            }
+
+            if (visibleInBlock === 0 && block.frames.length > 0 && hideLib) {
+              const hiddenNote = document.createElement("li");
+              hiddenNote.className = "frame-note";
+              hiddenNote.textContent = "All frames in this block are library/runtime frames (hidden).";
+              listEl.appendChild(hiddenNote);
+            }
+
+            blockEl.appendChild(listEl);
+            outputContainer.appendChild(blockEl);
+          }
+
+          statsBadge.textContent = `${appCount} app · ${libCount} lib`;
+        }
+
+        // ========================================
+        // Parse & Export
+        // ========================================
+        function parseAndRender() {
+          const raw = traceInput.value;
+          if (!raw.trim()) {
+            lastParsed = null;
+            lineCountEl.textContent = "0 lines";
+            renderOutput(null);
+            return;
+          }
+
+          const normalized = normalizeInput(raw, unescapeToggle.checked);
+          const lines = normalized.split("\n");
+          lineCountEl.textContent = `${lines.length} line${lines.length === 1 ? "" : "s"}`;
+
+          const selected = runtimeSelect.value;
+          const runtime = selected === "auto" ? detectRuntime(normalized) : selected;
+
+          let blocks = [];
+          if (runtime === "python") {
+            blocks = parsePython(lines);
+          } else if (runtime === "javascript") {
+            blocks = parseJavaScript(lines);
+          } else {
+            blocks = parseJava(lines);
+          }
+
+          lastParsed = { runtime, blocks };
+          renderOutput(lastParsed);
+        }
+
+        function buildExportText() {
+          if (!lastParsed || lastParsed.blocks.length === 0) return "";
+          const hideLib = libModeSelect.value === "hide";
+          const outLines = [];
+
+          if (lastParsed.runtime === "python") {
+            for (const block of lastParsed.blocks) {
+              if (block.relationNote) {
+                outLines.push("");
+                outLines.push(block.relationNote);
+                outLines.push("");
+              }
+              outLines.push(block.exportHeader || "Traceback (most recent call last):");
+              for (const frame of block.frames) {
+                if (frame.isNote) {
+                  outLines.push(`  ${applyRedaction(frame.raw)}`);
+                  continue;
+                }
+                if (hideLib && frame.isLibrary) continue;
+                outLines.push(`  File "${applyRedaction(frame.file)}", line ${frame.line}, in ${applyRedaction(frame.fn)}`);
+                if (frame.code) {
+                  for (const codeLine of frame.code.split("\n")) {
+                    outLines.push(`    ${applyRedaction(codeLine)}`);
+                  }
+                }
+              }
+              const msgPart = block.errorMsg ? `: ${applyRedaction(block.errorMsg)}` : "";
+              outLines.push(`${applyRedaction(block.errorType)}${msgPart}`);
+            }
+            return outLines.join("\n").trimEnd();
+          }
+
+          for (const block of lastParsed.blocks) {
+            if (block.contextNotes && block.contextNotes.length > 0) {
+              for (const ctxLine of block.contextNotes) {
+                outLines.push(applyRedaction(ctxLine));
+              }
+            }
+            const isSuppressed = block.chainLabel === "Suppressed";
+            const isCaused = block.chainLabel.startsWith("Caused by");
+            const isNodeCause = block.chainLabel === "[cause]";
+            const prefix = isSuppressed ? "\tSuppressed: " : isCaused ? "Caused by: " : isNodeCause ? "[cause]: " : "";
+            const frameIndent = isSuppressed ? "\t\t" : "  ";
+            const msgPart = block.errorMsg ? `: ${applyRedaction(block.errorMsg)}` : "";
+            outLines.push(`${prefix}${applyRedaction(block.errorType)}${msgPart}`);
+
+            for (const frame of block.frames) {
+              if (frame.isNote) {
+                outLines.push(`${frameIndent}${applyRedaction(frame.raw)}`);
+                continue;
+              }
+              if (hideLib && frame.isLibrary) continue;
+              const loc = frame.line ? `${frame.file}:${frame.line}` : frame.file;
+              const jarSuffix = frame.jarMeta ? ` ${frame.jarMeta}` : "";
+              outLines.push(`${frameIndent}at ${applyRedaction(frame.fn)} (${applyRedaction(loc)})${jarSuffix}`);
+            }
+            outLines.push("");
+          }
+
+          return outLines.join("\n").trimEnd();
+        }
+
+        function fallbackCopy(text) {
+          const temp = document.createElement("textarea");
+          temp.value = text;
+          temp.setAttribute("readonly", "");
+          temp.style.position = "fixed";
+          temp.style.left = "-9999px";
+          document.body.appendChild(temp);
+          temp.select();
+          let ok = false;
+          try {
+            ok = document.execCommand("copy");
+          } catch {
+            ok = false;
+          }
+          document.body.removeChild(temp);
+          return ok;
+        }
+
+        async function copyToClipboard(text, successMsg) {
+          if (!text) {
+            showToast("Nothing to copy yet.");
+            return;
+          }
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              showToast(successMsg);
+              return;
+            }
+          } catch {
+            // Fall through to execCommand fallback (common on file://)
+          }
+          if (fallbackCopy(text)) {
+            showToast(successMsg);
+          } else {
+            showToast("Copy failed — please copy manually.");
+          }
+        }
+
+        // ========================================
+        // Event Listeners
+        // ========================================
+        document.getElementById("formatBtn").addEventListener("click", parseAndRender);
+
+        document.getElementById("clearBtn").addEventListener("click", () => {
+          traceInput.value = "";
+          parseAndRender();
+          traceInput.focus();
+        });
+
+        document.getElementById("sampleJavaBtn").addEventListener("click", () => {
+          traceInput.value = SAMPLES.java;
+          runtimeSelect.value = "auto";
+          parseAndRender();
+        });
+
+        document.getElementById("samplePythonBtn").addEventListener("click", () => {
+          traceInput.value = SAMPLES.python;
+          runtimeSelect.value = "auto";
+          parseAndRender();
+        });
+
+        document.getElementById("sampleJsBtn").addEventListener("click", () => {
+          traceInput.value = SAMPLES.javascript;
+          runtimeSelect.value = "auto";
+          parseAndRender();
+        });
+
+        document.getElementById("copyTextBtn").addEventListener("click", () => {
+          copyToClipboard(buildExportText(), "Copied formatted text!");
+        });
+
+        document.getElementById("copyMarkdownBtn").addEventListener("click", () => {
+          const text = buildExportText();
+          if (!text) {
+            showToast("Nothing to copy yet.");
+            return;
+          }
+          const langMap = { java: "java", python: "python", javascript: "text", unknown: "text" };
+          const lang = langMap[lastParsed?.runtime] || "text";
+          copyToClipboard(`\`\`\`${lang}\n${text}\n\`\`\``, "Copied Markdown block!");
+        });
+
+        traceInput.addEventListener("input", parseAndRender);
+        traceInput.addEventListener("keydown", (event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+            event.preventDefault();
+            parseAndRender();
+          }
+        });
+
+        runtimeSelect.addEventListener("change", parseAndRender);
+        unescapeToggle.addEventListener("change", parseAndRender);
+        libModeSelect.addEventListener("change", () => renderOutput(lastParsed));
+        redactToggle.addEventListener("change", () => renderOutput(lastParsed));
+
+        themeToggle.addEventListener("click", () => {
+          const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+          document.documentElement.dataset.theme = next;
+          try {
+            localStorage.setItem("stack-trace-formatter-theme", next);
+          } catch {
+            // Ignore storage restrictions
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

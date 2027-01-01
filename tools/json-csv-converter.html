@@ -267,7 +267,10 @@ Jane,25,LA"
       toCsvBtn.onclick = jsonToCsv;
       toJsonBtn.onclick = csvToJson;
       delimiter.onchange = function () {
-        if (csvInput.value) csvToJson();
+        if (csvInput.value) {
+          updateCsvStats();
+          csvToJson();
+        }
       };
 
       jsonInput.oninput = updateJsonStats;
@@ -284,8 +287,14 @@ Jane,25,LA"
       }
 
       function updateCsvStats() {
-        var lines = csvInput.value.trim().split("\n");
-        jsonStats.textContent = "Rows: " + (lines.length - 1) + " data rows";
+        try {
+          var rows = parseCSV(csvInput.value, delimiter.value);
+          var count = Math.max(0, rows.length - 1);
+
+          csvStats.textContent = "Rows: " + count + " data rows";
+        } catch (e) {
+          csvStats.textContent = "";
+        }
       }
 
       function jsonToCsv() {
@@ -302,23 +311,34 @@ Jane,25,LA"
             return;
           }
 
-          var headers = Object.keys(data[0]);
-          var csv = headers.join(del) + "\n";
+          // Collect headers from every object, in first-seen order.
+          var headers = Array.from(
+            new Set(
+              data.flatMap(function (item) {
+                return Object.keys(item);
+              })
+            )
+          );
 
-          for (var i = 0; i < data.length; i++) {
-            var row = headers.map(function (h) {
-              var val = data[i][h];
-              if (val === null || val === undefined) return "";
-              val = String(val);
-              if (val.includes(del) || val.includes('"') || val.includes("\n")) {
-                return '"' + val.replace(/"/g, '""') + '"';
-              }
-              return val;
-            });
-            csv += row.join(del) + "\n";
+          // Quote a header or value when it would otherwise break the CSV.
+          function escapeCell(val) {
+            if (val === null || val === undefined) return "";
+            val = typeof val === "object" ? JSON.stringify(val) : String(val);
+            if (val.includes(del) || val.includes('"') || val.includes("\n") || val.includes("\r")) {
+              return '"' + val.replace(/"/g, '""') + '"';
+            }
+            return val;
           }
 
-          csvInput.value = csv.trim();
+          var rows = data.map(function (item) {
+            return headers
+              .map(function (h) {
+                return escapeCell(Object.prototype.hasOwnProperty.call(item, h) ? item[h] : "");
+              })
+              .join(del);
+          });
+
+          csvInput.value = [headers.map(escapeCell).join(del)].concat(rows).join("\n");
           jsonInput.classList.add("success");
           csvInput.classList.add("success");
           setTimeout(function () {
@@ -341,72 +361,123 @@ Jane,25,LA"
         var del = delimiter.value;
 
         try {
-          var lines = csvInput.value.trim().split("\n");
-          if (lines.length < 2) {
+          var rows = parseCSV(csvInput.value, del);
+
+          if (rows.length < 2) {
             csvError.textContent = "CSV needs header and at least 1 data row";
             csvError.classList.add("show");
             return;
           }
 
-          var headers = lines[0].split(del).map(function (h) {
-            return h.trim().replace(/^["']|["']$/g, "");
-          });
+          // Use the same parser for headers and data rows.
+          var headers = rows[0];
+
           var data = [];
 
-          for (var i = 1; i < lines.length; i++) {
-            if (!lines[i].trim()) continue;
-            var values = parseCSVLine(lines[i], del);
+          for (var i = 1; i < rows.length; i++) {
+            var values = rows[i];
             var obj = {};
+
             for (var j = 0; j < headers.length; j++) {
-              var val = values[j] || "";
-              val = val.trim().replace(/^["']|["']$/g, "");
-              if (val === "" || val === "null") obj[headers[j]] = null;
-              else if (val === "undefined") obj[headers[j]] = undefined;
-              else if (!isNaN(val) && val !== "") obj[headers[j]] = Number(val);
-              else obj[headers[j]] = val;
+              var val = values[j] === undefined ? "" : values[j];
+              var normalized = val.trim();
+
+              if (normalized === "" || normalized === "null") {
+                obj[headers[j]] = null;
+              } else if (normalized === "undefined") {
+                obj[headers[j]] = undefined;
+              } else if (!isNaN(normalized)) {
+                obj[headers[j]] = Number(normalized);
+              } else {
+                obj[headers[j]] = val;
+              }
             }
+
             data.push(obj);
           }
 
           jsonInput.value = JSON.stringify(data, null, 2);
+
           csvInput.classList.add("success");
           jsonInput.classList.add("success");
+
           setTimeout(function () {
             csvInput.classList.remove("success");
             jsonInput.classList.remove("success");
           }, 1500);
+
           updateJsonStats();
         } catch (e) {
           csvError.textContent = "Invalid CSV: " + e.message;
           csvError.classList.add("show");
           csvInput.classList.add("error");
+
           setTimeout(function () {
             csvInput.classList.remove("error");
           }, 2000);
         }
       }
 
-      function parseCSVLine(line, del) {
-        var result = [];
+      // Split CSV text into rows of cells. Delimiters and line breaks inside quotes stay in their cell.
+      function parseCSV(text, del) {
+        var rows = [];
+        var row = [];
         var current = "";
         var inQuotes = false;
+        var wasQuoted = false;
+        var afterQuote = "";
+        // Trim plain cells, but keep the spaces inside quoted ones.
+        function endCell() {
+          row.push(wasQuoted ? current + afterQuote.trimEnd() : current.trim());
+          current = "";
+          afterQuote = "";
+          wasQuoted = false;
+        }
 
-        for (var i = 0; i < line.length; i++) {
-          var char = line[i];
-          if (char === '"') {
-            if (inQuotes && line[i + 1] === '"') {
+        // Ignore completely empty lines.
+        function endRow() {
+          endCell();
+          if (row.length > 1 || row[0] !== "") rows.push(row);
+          row = [];
+        }
+
+        for (var i = 0; i < text.length; i++) {
+          var char = text[i];
+
+          if (inQuotes) {
+            if (char !== '"') {
+              current += char;
+            } else if (text[i + 1] === '"') {
+              // Two quotes inside a quoted cell mean one quote.
               current += '"';
               i++;
-            } else inQuotes = !inQuotes;
-          } else if (char === del && !inQuotes) {
-            result.push(current);
+            } else {
+              inQuotes = false;
+            }
+          } else if (char === '"' && !wasQuoted && current.trim() === "") {
+            // A quote opens a quoted cell only at its start, so 5" stays as it is.
             current = "";
+            inQuotes = true;
+            wasQuoted = true;
+          } else if (char === del) {
+            endCell();
+          } else if (char === "\n" || char === "\r") {
+            endRow();
+          } else if (wasQuoted) {
+            // Keep any text after the closing quote, such as "Asha" (HR).
+            afterQuote += char;
           } else {
             current += char;
           }
         }
-        result.push(current);
-        return result;
+
+        if (inQuotes) {
+          throw new Error("Unclosed quoted field");
+        }
+
+        // Save the final record.
+        endRow();
+        return rows;
       }
     </script>
   </body>
