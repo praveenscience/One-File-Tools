@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Build and split database connection strings for MySQL, PostgreSQL and MongoDB. Nothing leaves your browser." />
+    <title>Connection String Builder — One File Tools</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("csb-theme");
+          document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        } catch {
+          document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+      })();
+    </script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      :root {
+        color-scheme: light;
+        --bg: #faf7f2;
+        --surface: #ffffff;
+        --surface-2: #f4efe6;
+        --text: #292524;
+        --muted: #78716c;
+        --border: #e7e5e4;
+        --border-strong: #d6d3d1;
+        --accent: #0f766e;
+        --accent-hover: #115e59;
+        --accent-soft: #ccfbf1;
+        --accent-contrast: #ffffff;
+        --warn: #b45309;
+        --warn-border: #f59e0b;
+        --warn-soft: #fef3c7;
+        --radius: 16px;
+        --radius-sm: 10px;
+        --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #1c1917;
+        --surface: #292524;
+        --surface-2: #383533;
+        --text: #f5f5f4;
+        --muted: #a8a29e;
+        --border: #44403c;
+        --border-strong: #57534e;
+        --accent: #2dd4bf;
+        --accent-hover: #5eead4;
+        --accent-soft: #134e4a;
+        --accent-contrast: #042f2e;
+        --warn: #fbbf24;
+        --warn-border: #92400e;
+        --warn-soft: #3f2d0d;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        display: flex;
+        flex-direction: column;
+      }
+
+      a {
+        color: var(--accent);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+
+      header {
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        padding: 1rem 1.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        position: sticky;
+        top: 0;
+        z-index: 40;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+      }
+
+      .brand-icon {
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-radius: var(--radius-sm);
+        display: grid;
+        place-items: center;
+      }
+
+      .brand-icon svg {
+        width: 22px;
+        height: 22px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.05rem, 4vw, 1.3rem);
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+      }
+
+      button,
+      .link-button {
+        text-decoration: none;
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+        padding: 0.6rem 1rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease,
+          transform 0.1s ease;
+      }
+
+      button:hover,
+      .link-button:hover {
+        background: var(--surface-2);
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      button.icon-button {
+        padding: 0.6rem;
+        width: 2.5rem;
+      }
+
+      button.primary {
+        background: var(--accent);
+        color: var(--accent-contrast);
+        border-color: var(--accent);
+      }
+
+      button.primary:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+
+      button.small {
+        font-size: 0.8rem;
+        padding: 0.4rem 0.75rem;
+      }
+
+      .app-container {
+        flex: 1;
+        max-width: 1240px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem 2.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      .subtitle {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.4rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.1rem;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+        min-width: 0;
+      }
+
+      .card h2 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 800;
+      }
+
+      .paste-row {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+
+      .main-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+
+      @media (min-width: 860px) {
+        .main-grid {
+          grid-template-columns: 1fr 1fr;
+          align-items: start;
+        }
+      }
+
+      @media (min-width: 1240px) {
+        .main-grid {
+          grid-template-columns: minmax(0, 1fr) 518px;
+        }
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        min-width: 0;
+      }
+
+      label {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      input[type="text"],
+      input[type="password"],
+      select {
+        font-family: inherit;
+        font-size: 0.9rem;
+        font-weight: 500;
+        padding: 0.6rem 0.75rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+        width: 100%;
+        min-width: 0;
+      }
+
+      input::placeholder {
+        color: var(--muted);
+        opacity: 0.8;
+      }
+
+      .password-row {
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .password-row input {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .password-row button {
+        flex-shrink: 0;
+      }
+
+      .field-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      @media (min-width: 420px) {
+        .field-grid.two-up {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      #extraHosts {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      #extraHosts:empty {
+        display: none;
+      }
+
+      .port-row {
+        position: relative;
+      }
+
+      .port-row input {
+        padding-right: 2.75rem;
+      }
+
+      .port-row button {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        bottom: 4px;
+        width: 2rem;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+      }
+
+      .port-row button:hover {
+        background: var(--surface-2);
+        color: var(--text);
+        transform: none;
+      }
+
+      .port-row svg {
+        width: 1rem;
+        height: 1rem;
+      }
+
+      .card-footer-row {
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      #warnings {
+        font-size: 0.85rem;
+        color: var(--warn);
+        background: var(--warn-soft);
+        border: 1px solid var(--warn-border);
+        border-radius: var(--radius-sm);
+        padding: 0.65rem 0.85rem;
+      }
+
+      #warnings:empty {
+        display: none;
+      }
+
+      .output-block {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-width: 0;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .output-block-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .output-block-header h3 {
+        margin: 0;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .code-box {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 0.75rem 0.9rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        color: var(--text);
+        max-width: 100%;
+      }
+
+      #statusMessage {
+        font-size: 0.85rem;
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      #splitMessage {
+        margin: 0;
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+      }
+
+      #splitMessage:empty,
+      #statusMessage:empty {
+        display: none;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 1.25rem;
+        text-align: center;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      footer a {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"></path>
+          </svg>
+        </div>
+        <h1>Connection String Builder</h1>
+      </div>
+      <div class="header-actions">
+        <button id="themeToggle" class="icon-button" type="button" aria-label="Toggle dark and light theme">
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+        </button>
+        <a class="link-button" href="https://github.com/praveenscience/One-File-Tools" target="_blank" rel="noopener"> GitHub </a>
+      </div>
+    </header>
+
+    <main class="app-container">
+      <p class="subtitle">Build or split MySQL, PostgreSQL and MongoDB connection strings. Everything runs locally — nothing leaves your browser.</p>
+
+      <section class="card">
+        <h2>Paste a connection string</h2>
+        <div class="paste-row">
+          <div class="field" style="flex: 1 1 260px">
+            <label for="pasteInput">Connection string</label>
+            <input type="text" id="pasteInput" placeholder="mysql://user:password@localhost:3306/mydb" autocomplete="off" spellcheck="false" />
+          </div>
+          <button id="splitButton" class="primary" type="button" style="align-self: end">Split</button>
+        </div>
+        <p id="splitMessage" role="status"></p>
+      </section>
+
+      <div class="main-grid">
+        <section class="card" aria-labelledby="detailsHeading">
+          <h2 id="detailsHeading">Details</h2>
+
+          <div class="field">
+            <label for="dbType">Database type</label>
+            <select id="dbType">
+              <option value="mysql">MySQL</option>
+              <option value="postgresql">PostgreSQL</option>
+              <option value="mongodb">MongoDB</option>
+              <option value="mongodb+srv">MongoDB Atlas (mongodb+srv)</option>
+            </select>
+          </div>
+
+          <div class="field-grid two-up">
+            <div class="field">
+              <label for="host">Host</label>
+              <input type="text" id="host" placeholder="localhost" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="field" id="portField">
+              <label for="port">Port</label>
+              <input type="text" id="port" placeholder="3306" inputmode="numeric" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+
+          <div id="extraHosts"></div>
+          <template id="trashIcon">
+            <svg width="1rem" height="1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18"></path>
+              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"></path>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <line x1="10" y1="11" x2="10" y2="17"></line>
+              <line x1="14" y1="11" x2="14" y2="17"></line>
+            </svg>
+          </template>
+          <button id="addHost" class="small" type="button" style="align-self: start" hidden>Add host</button>
+
+          <div class="field-grid two-up">
+            <div class="field">
+              <label for="username">Username</label>
+              <input type="text" id="username" placeholder="root" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="password-row">
+                <input type="password" id="password" autocomplete="off" spellcheck="false" />
+                <button id="togglePassword" class="small" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="dbName">Database name</label>
+            <input type="text" id="dbName" placeholder="mydb" autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="field">
+            <label for="options">Options (after the ?)</label>
+            <input type="text" id="options" placeholder="authSource=admin" autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="card-footer-row">
+            <button id="clearButton" class="small" type="button">Clear</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="resultHeading">
+          <h2 id="resultHeading">Result</h2>
+
+          <p id="warnings" role="status"></p>
+
+          <div class="output-block">
+            <div class="output-block-header">
+              <h3>URL</h3>
+              <button id="copyUrl" class="small" type="button" aria-label="Copy connection URL">Copy</button>
+            </div>
+            <pre class="code-box" id="urlOutput">mysql://root:password@localhost:3306/mydb</pre>
+          </div>
+
+          <div class="output-block" id="jdbcBlock">
+            <div class="output-block-header">
+              <h3>JDBC</h3>
+              <button id="copyJdbc" class="small" type="button" aria-label="Copy JDBC URL">Copy</button>
+            </div>
+            <pre class="code-box" id="jdbcOutput">jdbc:mysql://localhost:3306/mydb?user=root&amp;password=password</pre>
+          </div>
+
+          <div class="output-block">
+            <div class="output-block-header">
+              <h3>.env</h3>
+              <div class="header-actions"><button id="downloadEnv" class="small" type="button" aria-label="Download .env file">Download</button><button id="copyEnv" class="small" type="button" aria-label="Copy .env block">Copy</button></div>
+            </div>
+            <pre class="code-box" id="envOutput">
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=password
+DB_NAME=mydb</pre>
+          </div>
+
+          <p id="statusMessage" role="status"></p>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      Part of
+      <a href="https://github.com/praveenscience/One-File-Tools" target="_blank" rel="noopener">One File Tools</a>
+    </footer>
+
+    <script>
+      const themeToggle = document.getElementById("themeToggle");
+      const themeIcon = document.getElementById("themeIcon");
+      const passwordInput = document.getElementById("password");
+      const togglePassword = document.getElementById("togglePassword");
+      const pasteInput = document.getElementById("pasteInput");
+      const splitButton = document.getElementById("splitButton");
+      const splitMessage = document.getElementById("splitMessage");
+      const statusMessage = document.getElementById("statusMessage");
+      const extraHosts = document.getElementById("extraHosts");
+      const addHostButton = document.getElementById("addHost");
+
+      const DEFAULTS = {
+        mysql: { name: "MySQL", host: "localhost", port: "3306" },
+        postgresql: { name: "PostgreSQL", host: "localhost", port: "5432" },
+        mongodb: { name: "MongoDB", host: "localhost", port: "27017" },
+        "mongodb+srv": { name: "MongoDB Atlas", host: "cluster0.example.mongodb.net", port: "" }
+      };
+
+      // A MongoDB replica set can have at most 50 members
+      const MAX_HOSTS = 50;
+
+      const fieldIds = ["dbType", "host", "port", "username", "password", "dbName", "options"];
+
+      // ---------- Extra host rows (MongoDB only) ----------
+      function makeInput(className, label, placeholder) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = className;
+        input.placeholder = placeholder;
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.setAttribute("aria-label", label);
+        input.addEventListener("input", updateResult);
+        return input;
+      }
+
+      function addHostRow(host, port) {
+        const hostInput = makeInput("extra-host", "Another host", "host");
+        const portInput = makeInput("extra-port", "Port of this host", DEFAULTS.mongodb.port);
+        hostInput.value = host;
+        portInput.value = port;
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "icon-button";
+        removeButton.append(document.getElementById("trashIcon").content.cloneNode(true));
+        removeButton.setAttribute("aria-label", "Remove this host");
+
+        const portRow = document.createElement("div");
+        portRow.className = "port-row";
+        portRow.append(portInput, removeButton);
+
+        const row = document.createElement("div");
+        row.className = "host-row field-grid two-up";
+        row.append(hostInput, portRow);
+        extraHosts.append(row);
+
+        removeButton.addEventListener("click", () => {
+          row.remove();
+          updateResult();
+          addHostButton.focus();
+        });
+        return hostInput;
+      }
+
+      addHostButton.addEventListener("click", () => {
+        const hostInput = addHostRow("", "");
+        updateResult();
+        hostInput.focus();
+      });
+
+      // ---------- Read the form ----------
+      function readDetails() {
+        const valueOf = (id) => document.getElementById(id).value;
+        const details = {
+          type: valueOf("dbType"),
+          hosts: [{ host: valueOf("host").trim(), port: valueOf("port").trim() }],
+          username: valueOf("username").trim(),
+          password: valueOf("password"),
+          dbName: valueOf("dbName").trim(),
+          options: valueOf("options").trim().replace(/^\?/, "")
+        };
+
+        if (details.type === "mongodb") {
+          for (const row of extraHosts.children) {
+            const host = row.querySelector(".extra-host").value.trim();
+            const port = row.querySelector(".extra-port").value.trim();
+            if (host || port) details.hosts.push({ host, port });
+          }
+        }
+        if (details.type === "mongodb+srv") details.hosts[0].port = "";
+        return details;
+      }
+
+      // ---------- Build the outputs ----------
+      // An IPv6 address has colons in it, so it needs [ ] before the port
+      function wrapHost(host) {
+        const isIPv6 = host.split(":").length > 2;
+        return isIPv6 && !host.startsWith("[") ? "[" + host + "]" : host;
+      }
+
+      function buildAddress(details) {
+        const defaults = DEFAULTS[details.type];
+        const parts = details.hosts.map((item) => {
+          const host = wrapHost(item.host || defaults.host);
+          const port = item.port || defaults.port;
+          return port ? host + ":" + port : host;
+        });
+        return parts.join(",");
+      }
+
+      function buildUrl(details) {
+        let url = details.type + "://";
+
+        if (details.username) {
+          url += encodeURIComponent(details.username);
+          if (details.password) url += ":" + encodeURIComponent(details.password);
+          url += "@";
+        }
+
+        url += buildAddress(details);
+        if (details.dbName || details.options) url += "/" + encodeURIComponent(details.dbName);
+        if (details.options) url += "?" + details.options;
+        return url;
+      }
+
+      function buildJdbc(details) {
+        const settings = [];
+        if (details.username) settings.push("user=" + encodeURIComponent(details.username));
+        if (details.password) settings.push("password=" + encodeURIComponent(details.password));
+        if (details.options) settings.push(details.options);
+
+        let url = "jdbc:" + details.type + "://" + buildAddress(details) + "/" + encodeURIComponent(details.dbName);
+        if (settings.length > 0) url += "?" + settings.join("&");
+        return url;
+      }
+
+      // A space, #, $ or quote can change a .env value, so wrap it in quotes
+      function envValue(value) {
+        if (!/[\s#$'"`]/.test(value)) return value;
+        return value.includes("'") ? '"' + value + '"' : "'" + value + "'";
+      }
+
+      function buildEnv(details) {
+        const defaults = DEFAULTS[details.type];
+        const first = details.hosts[0];
+        const lines = [];
+
+        if (details.hosts.length > 1) {
+          lines.push("DB_HOSTS=" + envValue(buildAddress(details)));
+        } else {
+          lines.push("DB_HOST=" + envValue(first.host || defaults.host));
+          if (details.type !== "mongodb+srv") lines.push("DB_PORT=" + envValue(first.port || defaults.port));
+        }
+
+        lines.push("DB_USER=" + envValue(details.username));
+        lines.push("DB_PASSWORD=" + envValue(details.password));
+        lines.push("DB_NAME=" + envValue(details.dbName));
+        if (details.options) lines.push("DB_OPTIONS=" + envValue(details.options));
+        return lines.join("\n");
+      }
+
+      // ---------- Warnings ----------
+      function findHostWarnings(item, defaults) {
+        const warnings = [];
+        const port = Number(item.port);
+
+        if (item.host.split(":").length === 2) {
+          warnings.push("Put the port in the Port box, not in the host.");
+        } else if (/[\s,\/@?#]/.test(item.host)) {
+          warnings.push("The host has a character that is not allowed.");
+        }
+
+        if (item.port) {
+          if (!/^\d+$/.test(item.port) || port < 1 || port > 65535) {
+            warnings.push("Port must be a number from 1 to 65535.");
+          } else if (item.port !== defaults.port) {
+            warnings.push(defaults.name + " usually uses port " + defaults.port + ".");
+          }
+        }
+        return warnings;
+      }
+
+      function findWarnings(details) {
+        const defaults = DEFAULTS[details.type];
+        const first = details.hosts[0];
+        const warnings = details.hosts.flatMap((item) => findHostWarnings(item, defaults));
+
+        if (details.hosts.length > 1 && details.hosts.some((item) => !item.host)) {
+          warnings.push("A host is empty, so localhost is used for it.");
+        }
+
+        if (details.password && !details.username) {
+          warnings.push("The URL leaves out the password because there is no username.");
+        }
+
+        if (/%[0-9a-f]{2}/i.test(details.password)) {
+          warnings.push("The password looks already encoded. Enter the original one.");
+        }
+
+        if (details.options && !details.options.split("&").every((option) => /^[^=\s?#]+=[^\s#]*$/.test(option))) {
+          warnings.push("Options should look like name=value&name=value.");
+        }
+
+        const hasInput = details.hosts.length > 1 || first.host || first.port || details.username || details.password || details.dbName || details.options;
+        if (hasInput && details.type === "mongodb+srv" && !first.host) warnings.push("Host is missing.");
+        if (hasInput && !details.dbName && !details.type.startsWith("mongodb")) warnings.push("Database name is missing.");
+
+        // A Set keeps each message only once
+        return [...new Set(warnings)];
+      }
+
+      // ---------- Show everything ----------
+      function updateResult() {
+        const details = readDetails();
+        const defaults = DEFAULTS[details.type];
+        const isMongo = details.type === "mongodb";
+        const isSrv = details.type === "mongodb+srv";
+        const hasJdbc = !isMongo && !isSrv;
+        const hidePassword = passwordInput.type === "password" && details.password;
+        const shown = hidePassword ? { ...details, password: "****" } : details;
+
+        document.getElementById("host").placeholder = defaults.host;
+        document.getElementById("port").placeholder = defaults.port;
+        document.getElementById("portField").hidden = isSrv;
+        extraHosts.hidden = !isMongo;
+        addHostButton.hidden = !isMongo;
+        addHostButton.disabled = extraHosts.children.length + 1 >= MAX_HOSTS;
+
+        document.getElementById("urlOutput").textContent = buildUrl(shown);
+        document.getElementById("jdbcBlock").hidden = !hasJdbc;
+        if (hasJdbc) document.getElementById("jdbcOutput").textContent = buildJdbc(shown);
+        document.getElementById("envOutput").textContent = buildEnv(shown);
+        document.getElementById("warnings").textContent = findWarnings(details).join(" ");
+      }
+
+      // ---------- Split a pasted string ----------
+      function decode(text) {
+        try {
+          return decodeURIComponent(text);
+        } catch {
+          return text;
+        }
+      }
+
+      // Turns host1:27017,host2:27018 into a list of { host, port }
+      function splitHosts(text, type) {
+        const hosts = text.split(",").map((part) => {
+          // An IPv6 host is inside [ ], any other host stops at the colon
+          const match = part.match(/^(?:\[([^\]]+)\]|([^:\[\]]*))(?::(\d*))?$/);
+          if (!match) throw new Error("The host or port in this link is not valid.");
+          return { host: match[1] || match[2] || "", port: match[3] || "" };
+        });
+
+        if (hosts.length > 1 && type !== "mongodb") throw new Error("Several hosts are supported only for mongodb:// links.");
+        if (hosts.length > MAX_HOSTS) throw new Error("Only up to " + MAX_HOSTS + " hosts are supported.");
+        if (type === "mongodb+srv" && hosts[0].port) throw new Error("A mongodb+srv link cannot have a port.");
+        return hosts;
+      }
+
+      function splitConnection(text) {
+        const match = text.trim().match(/^(?:jdbc:)?([a-z0-9+]+):\/\/(.*)$/i);
+        if (!match) throw new Error("This does not look like a connection string. Example: mysql://user:password@localhost:3306/mydb");
+
+        let type = match[1].toLowerCase();
+        if (type === "postgres") type = "postgresql";
+        if (!Object.hasOwn(DEFAULTS, type)) throw new Error("Only MySQL, PostgreSQL and MongoDB are supported.");
+
+        // 1. Cut off the options after ?
+        let rest = match[2];
+        let options = "";
+        const questionMark = rest.indexOf("?");
+        if (questionMark !== -1) {
+          options = rest.slice(questionMark + 1);
+          rest = rest.slice(0, questionMark);
+        }
+
+        // 2. Everything before the last @ is username:password
+        let username = "";
+        let password = "";
+        const at = rest.lastIndexOf("@");
+        if (at !== -1) {
+          const login = rest.slice(0, at);
+          const colon = login.indexOf(":");
+          username = decode(colon === -1 ? login : login.slice(0, colon));
+          password = colon === -1 ? "" : decode(login.slice(colon + 1));
+          rest = rest.slice(at + 1);
+        }
+
+        // 3. Everything after the first / is the database name
+        let dbName = "";
+        const slash = rest.indexOf("/");
+        if (slash !== -1) {
+          dbName = decode(rest.slice(slash + 1));
+          rest = rest.slice(0, slash);
+        }
+
+        // 4. What is left is the host and port, or several of them
+        const hosts = splitHosts(rest, type);
+
+        // 5. JDBC keeps the username and password in the options, so take them out
+        const otherOptions = [];
+        options.split("&").forEach((option) => {
+          if (option.startsWith("user=")) username = decode(option.slice(5));
+          else if (option.startsWith("password=")) password = decode(option.slice(9));
+          else if (option) otherOptions.push(option);
+        });
+
+        return { type, hosts, username, password, dbName, options: otherOptions.join("&") };
+      }
+
+      function fillForm(details) {
+        const [first, ...others] = details.hosts;
+        const values = { ...details, dbType: details.type, host: first.host, port: first.port };
+        fieldIds.forEach((id) => {
+          document.getElementById(id).value = values[id];
+        });
+        extraHosts.replaceChildren();
+        others.forEach((item) => addHostRow(item.host, item.port));
+      }
+
+      function splitPasted() {
+        try {
+          fillForm(splitConnection(pasteInput.value));
+          pasteInput.value = "";
+          splitMessage.textContent = "Filled in the details below.";
+          statusMessage.textContent = "";
+          updateResult();
+        } catch (error) {
+          splitMessage.textContent = error.message;
+        }
+      }
+
+      splitButton.addEventListener("click", splitPasted);
+      pasteInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") splitPasted();
+      });
+
+      // ---------- Copy, download and clear ----------
+      async function copyText(text, name) {
+        try {
+          await navigator.clipboard.writeText(text);
+          statusMessage.textContent = name + " copied";
+        } catch {
+          statusMessage.textContent = "Could not copy. Click Show, then select the text and copy it.";
+        }
+      }
+
+      document.getElementById("copyUrl").addEventListener("click", () => {
+        copyText(buildUrl(readDetails()), "URL");
+      });
+
+      document.getElementById("copyJdbc").addEventListener("click", () => {
+        copyText(buildJdbc(readDetails()), "JDBC URL");
+      });
+
+      document.getElementById("copyEnv").addEventListener("click", () => {
+        copyText(buildEnv(readDetails()), ".env");
+      });
+
+      document.getElementById("downloadEnv").addEventListener("click", () => {
+        const file = new Blob([buildEnv(readDetails()) + "\n"], { type: "text/plain" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(file);
+        link.download = "database.env";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 0);
+        statusMessage.textContent = "Downloaded. Rename it to .env in your project";
+      });
+
+      document.getElementById("clearButton").addEventListener("click", () => {
+        fieldIds.forEach((id) => {
+          if (id !== "dbType") document.getElementById(id).value = "";
+        });
+        extraHosts.replaceChildren();
+        pasteInput.value = "";
+        splitMessage.textContent = "";
+        statusMessage.textContent = "";
+        updateResult();
+      });
+
+      // ---------- Password and theme buttons ----------
+      togglePassword.addEventListener("click", () => {
+        const isHidden = passwordInput.type === "password";
+        passwordInput.type = isHidden ? "text" : "password";
+        togglePassword.textContent = isHidden ? "Hide" : "Show";
+        togglePassword.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+        togglePassword.setAttribute("aria-pressed", String(isHidden));
+        updateResult();
+      });
+
+      function syncThemeIcon() {
+        themeIcon.textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙";
+      }
+
+      themeToggle.addEventListener("click", () => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem("csb-theme", next);
+        } catch {}
+        syncThemeIcon();
+      });
+
+      // ---------- Start ----------
+      fieldIds.forEach((id) => {
+        document.getElementById(id).addEventListener("input", updateResult);
+      });
+      syncThemeIcon();
+      updateResult();
+    </script>
+  </body>
+</html>
