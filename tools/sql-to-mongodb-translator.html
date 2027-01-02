@@ -282,7 +282,6 @@
           this.query = query.replace(/\s+/g, " ").trim().replace(/;$/, "");
           this.pipeline = [];
         }
-
         parse() {
           try {
             const selectRegex = /SELECT\s+(.+?)\s+FROM/i;
@@ -291,14 +290,30 @@
             const groupByRegex = /GROUP BY\s+(.+?)(?=\s+ORDER BY|\s+LIMIT|$)/i;
             const orderByRegex = /ORDER BY\s+(.+?)(?=\s+LIMIT|$)/i;
             const limitRegex = /LIMIT\s+(-?\d+(?:\.\d+)?)(?=\s|;|$)/i;
-            const queryWithoutStrings = this.query.replace(/'(?:''|[^'])*'/g, "''");
 
-            const selectMatch = this.query.match(selectRegex);
-            const fromMatch = this.query.match(fromRegex);
-            const whereMatch = this.query.match(whereRegex);
-            const groupByMatch = this.query.match(groupByRegex);
-            const orderByMatch = this.query.match(orderByRegex);
+            // Mask quoted strings without changing query length
+            const queryWithoutStrings = this.query.replace(/'(?:''|[^'])*'|"(?:""|[^"])*"/g, (match) => "_".repeat(match.length));
+
+            const selectMatch = queryWithoutStrings.match(selectRegex);
+            const fromMatch = queryWithoutStrings.match(fromRegex);
+
+            const whereMatch = queryWithoutStrings.match(whereRegex);
+            const groupByMatch = queryWithoutStrings.match(groupByRegex);
+            const orderByMatch = queryWithoutStrings.match(orderByRegex);
             const limitMatch = queryWithoutStrings.match(limitRegex);
+
+            // Recover original clause values using matching positions
+            const getOriginalClause = (match) => {
+              if (!match) return null;
+
+              const start = match.index + match[0].lastIndexOf(match[1]);
+              return this.query.slice(start, start + match[1].length);
+            };
+            const originalSelect = getOriginalClause(selectMatch);
+
+            const originalWhere = getOriginalClause(whereMatch);
+            const originalGroupBy = getOriginalClause(groupByMatch);
+            const originalOrderBy = getOriginalClause(orderByMatch);
             if (/\bLIMIT\s*$/i.test(queryWithoutStrings)) {
               throw new Error("Missing value after LIMIT.");
             }
@@ -315,7 +330,7 @@
 
             // 1. $match (WHERE)
             if (whereMatch) {
-              const condition = this.parseWhereCondition(whereMatch[1]);
+              const condition = this.parseWhereCondition(originalWhere);
               if (Object.keys(condition).length > 0) {
                 this.pipeline.push({ $match: condition });
               }
@@ -324,7 +339,7 @@
             // 2. $group (GROUP BY)
             let groupFields = [];
             if (groupByMatch) {
-              groupFields = groupByMatch[1].split(",").map((f) => f.trim());
+              groupFields = originalGroupBy.split(",").map((f) => f.trim());
               const groupStage = { _id: {} };
               groupFields.forEach((f) => {
                 groupStage._id[f] = `$${f}`;
@@ -332,7 +347,7 @@
 
               // Handle aggregations in SELECT
               if (selectMatch) {
-                const selectParts = selectMatch[1].split(",").map((s) => s.trim());
+                const selectParts = originalSelect.split(",").map((s) => s.trim());
                 selectParts.forEach((part) => {
                   if (part.toLowerCase().includes("count(")) {
                     const aliasMatch = part.match(/AS\s+([^\s]+)/i);
@@ -379,7 +394,7 @@
             // 4. $sort (ORDER BY)
             if (orderByMatch) {
               const sortStage = {};
-              const sorts = orderByMatch[1].split(",").map((s) => s.trim());
+              const sorts = originalOrderBy.split(",").map((s) => s.trim());
               sorts.forEach((s) => {
                 const parts = s.split(/\s+/);
                 const field = parts[0];
@@ -414,52 +429,141 @@
           }
         }
 
+        splitOutsideQuotes(input, operator) {
+          const parts = [];
+          let start = 0;
+          let quote = null;
+
+          for (let i = 0; i < input.length; i++) {
+            const char = input[i];
+
+            // Handle quoted strings
+            if (quote) {
+              if (char === quote) {
+                // SQL escaped single quote: ''
+                if (input[i + 1] === quote) {
+                  i++;
+                  continue;
+                }
+
+                quote = null;
+              }
+              continue;
+            }
+
+            if (char === "'" || char === '"') {
+              quote = char;
+              continue;
+            }
+
+            // Split only when the operator is outside quotes
+            const operatorText = input.slice(i, i + operator.length);
+
+            if (operatorText.toUpperCase() === operator && i > 0 && i + operator.length < input.length && /\s/.test(input[i - 1]) && /\s/.test(input[i + operator.length])) {
+              parts.push(input.slice(start, i).trim());
+              start = i + operator.length;
+              i += operator.length - 1;
+            }
+          }
+
+          parts.push(input.slice(start).trim());
+          return parts;
+        }
+
         parseWhereCondition(whereStr) {
           const condition = {};
 
-          // Very basic AND splitting (nested/OR conditions require full AST)
-          const andParts = whereStr.split(/\s+AND\s+/i);
+          const parseValue = (value) => {
+            value = value.trim();
 
-          andParts.forEach((part) => {
-            part = part.trim();
-            // operators: =, !=, <>, >, <, >=, <=
-            let match;
-
-            if ((match = part.match(/(.+?)\s*(>=|<=|!=|<>|>|<|=)\s*(.+)/))) {
-              const field = match[1].trim();
-              const op = match[2].trim();
-              let val = match[3].trim();
-
-              // Remove quotes from strings
-              if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) {
-                val = val.substring(1, val.length - 1);
-              } else if (!isNaN(val)) {
-                val = Number(val); // parse numbers
-              }
-
-              switch (op) {
-                case "=":
-                  condition[field] = val;
-                  break;
-                case "!=":
-                case "<>":
-                  condition[field] = { $ne: val };
-                  break;
-                case ">":
-                  condition[field] = { $gt: val };
-                  break;
-                case ">=":
-                  condition[field] = { $gte: val };
-                  break;
-                case "<":
-                  condition[field] = { $lt: val };
-                  break;
-                case "<=":
-                  condition[field] = { $lte: val };
-                  break;
-              }
+            if ((value.startsWith("'") && value.endsWith("'")) || (value.startsWith('"') && value.endsWith('"'))) {
+              return value.slice(1, -1).replace(/''/g, "'");
             }
-          });
+
+            if (value !== "" && !isNaN(value)) {
+              return Number(value);
+            }
+
+            return value;
+          };
+
+          const andParts = this.splitOutsideQuotes(whereStr, "AND");
+
+          for (let i = 0; i < andParts.length; i++) {
+            const part = andParts[i].trim();
+
+            // Mask quoted strings without changing their length
+            const partWithoutStrings = part.replace(/'(?:''|[^'])*'|"(?:""|[^"])*"/g, (match) => "_".repeat(match.length));
+
+            // Reject NOT BETWEEN explicitly
+            if (/\bNOT\s+BETWEEN\b/i.test(partWithoutStrings)) {
+              throw new Error(`Unsupported WHERE condition: ${part}`);
+            }
+
+            // Handle BETWEEN before ordinary comparisons
+            const betweenMatch = partWithoutStrings.match(/^(.+?)\s+BETWEEN\s+(.+)$/i);
+
+            if (betweenMatch) {
+              if (i + 1 >= andParts.length) {
+                throw new Error("BETWEEN requires an upper value.");
+              }
+
+              const field = betweenMatch[1].trim();
+
+              // Recover the original lower value using matching positions
+              const lowerStart = betweenMatch.index + betweenMatch[0].lastIndexOf(betweenMatch[2]);
+
+              const lowerValue = parseValue(part.slice(lowerStart, lowerStart + betweenMatch[2].length));
+
+              const upperValue = parseValue(andParts[i + 1]);
+
+              condition[field] = {
+                $gte: lowerValue,
+                $lte: upperValue
+              };
+
+              i++;
+              continue;
+            }
+
+            // Handle ordinary comparison operators
+            const match = part.match(/^(.+?)\s*(>=|<=|!=|<>|>|<|=)\s*(.+)$/);
+
+            if (!match) {
+              throw new Error(`Unsupported WHERE condition: ${part}`);
+            }
+
+            const field = match[1].trim();
+            const op = match[2];
+            const val = parseValue(match[3]);
+
+            switch (op) {
+              case "=":
+                condition[field] = val;
+                break;
+
+              case "!=":
+              case "<>":
+                condition[field] = { $ne: val };
+                break;
+
+              case ">":
+                condition[field] = { $gt: val };
+                break;
+
+              case ">=":
+                condition[field] = { $gte: val };
+                break;
+
+              case "<":
+                condition[field] = { $lt: val };
+                break;
+
+              case "<=":
+                condition[field] = { $lte: val };
+                break;
+            }
+          }
 
           return condition;
         }
