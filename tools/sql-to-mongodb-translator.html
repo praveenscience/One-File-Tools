@@ -292,7 +292,7 @@
             const limitRegex = /LIMIT\s+(-?\d+(?:\.\d+)?)(?=\s|;|$)/i;
 
             // Mask quoted strings without changing query length
-            const queryWithoutStrings = this.query.replace(/'(?:''|[^'])*'|"(?:""|[^"])*"/g, (match) => " ".repeat(match.length));
+            const queryWithoutStrings = this.query.replace(/'(?:''|[^'])*'|"(?:""|[^"])*"/g, (match) => "_".repeat(match.length));
 
             const selectMatch = queryWithoutStrings.match(selectRegex);
             const fromMatch = queryWithoutStrings.match(fromRegex);
@@ -492,8 +492,16 @@
           for (let i = 0; i < andParts.length; i++) {
             const part = andParts[i].trim();
 
+            // Mask quoted strings without changing their length
+            const partWithoutStrings = part.replace(/'(?:''|[^'])*'|"(?:""|[^"])*"/g, (match) => "_".repeat(match.length));
+
+            // Reject NOT BETWEEN explicitly
+            if (/\bNOT\s+BETWEEN\b/i.test(partWithoutStrings)) {
+              throw new Error(`Unsupported WHERE condition: ${part}`);
+            }
+
             // Handle BETWEEN before ordinary comparisons
-            const betweenMatch = part.match(/^(.+?)\s+BETWEEN\s+(.+)$/i);
+            const betweenMatch = partWithoutStrings.match(/^(.+?)\s+BETWEEN\s+(.+)$/i);
 
             if (betweenMatch) {
               if (i + 1 >= andParts.length) {
@@ -501,7 +509,12 @@
               }
 
               const field = betweenMatch[1].trim();
-              const lowerValue = parseValue(betweenMatch[2]);
+
+              // Recover the original lower value using matching positions
+              const lowerStart = betweenMatch.index + betweenMatch[0].lastIndexOf(betweenMatch[2]);
+
+              const lowerValue = parseValue(part.slice(lowerStart, lowerStart + betweenMatch[2].length));
+
               const upperValue = parseValue(andParts[i + 1]);
 
               condition[field] = {
@@ -513,6 +526,7 @@
               continue;
             }
 
+            // Handle ordinary comparison operators
             const match = part.match(/^(.+?)\s*(>=|<=|!=|<>|>|<|=)\s*(.+)$/);
 
             if (!match) {
@@ -527,19 +541,24 @@
               case "=":
                 condition[field] = val;
                 break;
+
               case "!=":
               case "<>":
                 condition[field] = { $ne: val };
                 break;
+
               case ">":
                 condition[field] = { $gt: val };
                 break;
+
               case ">=":
                 condition[field] = { $gte: val };
                 break;
+
               case "<":
                 condition[field] = { $lt: val };
                 break;
+
               case "<=":
                 condition[field] = { $lte: val };
                 break;
