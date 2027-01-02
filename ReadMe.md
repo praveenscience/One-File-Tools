@@ -304,7 +304,7 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Text Diff Viewer~~ — ✅ [Built](tools/text-diff-viewer.html) | Medium     |
 | ~~Unicode Inspector~~ — ✅ [Built](tools/unicode-inspector.html) | Easy       |
 | ~~HTML Entity Converter~~ — ✅ [Built](tools/html-entity-converter.html) | Easy |
-| JSON to TypeScript — paste JSON, get TypeScript interfaces                   | Easy       |
+| ~~JSON to TypeScript~~ — ✅ [Built](tools/json-to-types-converter.html) | Easy       |
 | ~~Readme Template Generator~~ — ✅ [Built](tools/readme-template-generator.html) | Easy       |
 
 ### JSON & API
@@ -326,7 +326,7 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | Idea                                                         | Difficulty |
 | ------------------------------------------------------------ | ---------- |
 | ~~Timestamp Converter~~ — ✅ [Built](tools/timestamp-converter.html) | Easy       |
-| Regex Tester — test regular expressions with live matching   | Medium     |
+| ~~Regex Tester~~ — ✅ [Built](tools/regex-tester.html) | Medium     |
 | ~~Cron Expression Builder~~ — ✅ [Built](tools/cron-expression-builder.html) | Medium |
 | ~~Hash Generator~~ — ✅ [Built](tools/hash-generator.html) | Easy       |
 | ~~Password Generator~~ — ✅ [Built](tools/password-generator.html)        | Easy       |
@@ -337,9 +337,9 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Commit Message Generator~~ — ✅ [Built](tools/commit-message-generator.html) | Easy     |
 | ~~Chmod Calculator~~ — ✅ [Built](tools/chmod-calculator.html) | Easy |
 | ~~Crontab Explainer~~ — ✅ [Built](tools/crontab-explainer.html) | Easy |
-| Epoch Converter — convert between Unix timestamps and human-readable dates   | Easy       |
+| ~~Epoch Converter~~ — ✅ [Built](tools/timestamp-converter.html) | Easy       |
 | ~~JWT Builder~~ — ✅ [Built](tools/jwt-builder.html) | Medium     |
-| Diff Patch Applier — paste a unified diff and see the result applied         | Medium     |
+| ~~Diff Patch Applier~~ — ✅ [Built](tools/diff-patch-applier.html) | Medium     |
 
 ### Browser & Network
 
@@ -351,8 +351,8 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~LocalStorage Explorer~~ — ✅ [Built](tools/localstorage-explorer.html) | Easy       |
 | ~~HTTP Header Inspector~~ — ✅ [Built](tools/http-header-inspector.html) | Medium     |
 | ~~DNS Record Lookup~~ — ✅ [Built](tools/dns-record-lookup.html) | Medium |
-| WebSocket Tester — connect to a WS endpoint, send/receive messages          | Medium     |
-| CORS Debugger — explain CORS errors and suggest fixes                        | Easy       |
+| ~~WebSocket Tester~~ — ✅ [Built](tools/websocket-sse-sandbox.html) | Medium     |
+| ~~CORS Debugger~~ — ✅ [Built](tools/cors-debugger.html) | Easy       |
 | LinkedIn Timestamp Finder — extract the hidden post date from a LinkedIn URL | Easy       |
 
 ### Accessibility
@@ -375,8 +375,8 @@ Quests are playable, gamified lessons — single HTML files that teach through i
 | Flexbox Froggy — position items using flexbox properties                     | Medium     |
 | Grid Garden — water crops by writing CSS Grid rules                          | Medium     |
 | Selector Showdown — write the CSS selector that matches highlighted elements | Easy       |
-| Specificity Wars — guess which selector wins in a head-to-head              | Easy       |
-| Box Model Detective — debug padding/margin/border visual puzzles            | Easy       |
+| ~~Specificity Wars~~ — ✅ [Built](quests/specificity-wars.html) | Easy       |
+| ~~Box Model Detective~~ — ✅ [Built](quests/box-model-detective-margins-edition.html) | Easy       |
 | Transition Builder Challenge — match a target animation using CSS transitions| Medium     |
 
 #### JavaScript Quests
@@ -384,20 +384,20 @@ Quests are playable, gamified lessons — single HTML files that teach through i
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
 | Array Method Pipeline — chain `.map`, `.filter`, `.reduce` to hit the target   | Easy       |
-| Closure Escape Room — solve puzzles that require understanding closures         | Medium     |
-| Promise Pipeline — chain async operations in the correct order                 | Medium     |
-| Event Loop Predictor — predict `console.log` output order                      | Medium     |
-| Type Coercion Gauntlet — guess what `==` returns for tricky JS comparisons     | Easy       |
+| ~~Closure Escape Room~~ — ✅ [Built](quests/closure-escape-room.html) | Medium     |
+| ~~Promise Pipeline~~ — ✅ [Built](quests/promise-pipeline.html) | Medium     |
+| ~~Event Loop Predictor~~ — ✅ [Built](quests/event-loop-predictor.html) | Medium     |
+| ~~Type Coercion Gauntlet~~ — ✅ [Built](quests/type-coercion-gauntlet.html) | Easy       |
 | Scope Chain Debugger — trace variable lookups through nested scopes            | Medium     |
-| Destructuring Puzzle — extract the right values from nested objects/arrays     | Easy       |
+| ~~Destructuring Puzzle~~ — ✅ [Built](quests/destructuring-puzzle.html) | Easy       |
 
 #### Git Quests
 
 | Idea                                                                        | Difficulty |
 | --------------------------------------------------------------------------- | ---------- |
-| Branch Navigator — navigate a commit graph using git commands               | Medium     |
+| ~~Branch Navigator~~ — ✅ [Built](quests/branch-navigator.html) | Medium     |
 | Merge Conflict Arena — practice resolving realistic merge conflicts         | Medium     |
-| Git Bisect Detective — binary search to find the bug-introducing commit     | Easy       |
+| ~~Git Bisect Detective~~ — ✅ [Built](quests/git-bisect-detective.html) | Easy       |
 | Interactive Rebase Simulator — reorder, squash, and edit commits visually   | Medium     |
 | Cherry-Pick Challenge — pick the right commits to build a release           | Easy       |
 
@@ -405,14 +405,14 @@ Quests are playable, gamified lessons — single HTML files that teach through i
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| HTTP Status Code Quiz — guess the right status code for a scenario             | Easy       |
-| Regex Golf — write the shortest regex to match/reject string sets              | Medium     |
-| Terminal Speed Run — complete CLI tasks against the clock                       | Medium     |
-| Binary & Hex Trainer — convert numbers between bases under time pressure       | Easy       |
-| SQL Query Challenge — write queries to match expected output tables             | Medium     |
+| ~~HTTP Status Code Quiz~~ — ✅ [Built](quizzes/http-status-code-quiz.html) | Easy       |
+| ~~Regex Golf~~ — ✅ [Built](quests/regex-golf.html) | Medium     |
+| ~~Terminal Speed Run~~ — ✅ [Built](quests/terminal-speed-run.html) | Medium     |
+| ~~Binary & Hex Trainer~~ — ✅ [Built](quests/binary-hex-trainer.html) | Easy       |
+| ~~SQL Query Challenge~~ — ✅ [Built](quests/sql-query-challenge.html) | Medium     |
 | Keyboard Shortcut Dojo — learn VS Code / Vim shortcuts through timed drills    | Easy       |
 | API Design Review — spot the REST anti-patterns in mock API designs            | Easy       |
-| Accessibility Audit Quest — find and fix a11y issues in broken HTML snippets   | Medium     |
+| ~~Accessibility Audit Quest~~ — ✅ [Built](quests/accessibility-audit-quest.html) | Medium     |
 
 ### Design System — Premium UI Showcases
 
@@ -422,15 +422,15 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| Analytics Dashboard — charts, stats cards, and a responsive sidebar            | Medium     |
-| DevOps Monitor — real-time-style service health, uptime graphs, and alerts     | Medium     |
-| Project Management Board — Kanban columns with drag-and-drop cards             | Medium     |
+| ~~Analytics Dashboard~~ — ✅ [Built](design-system/saas-analytics-dashboard.html) | Medium     |
+| ~~DevOps Monitor~~ — ✅ [Built](design-system/devops-monitor.html) | Medium     |
+| ~~Project Management Board~~ — ✅ [Built](design-system/project-management-board.html) | Medium     |
 
 #### Landing Pages
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| SaaS Pricing Page — tiered pricing cards with toggle and feature comparison    | Easy       |
+| ~~SaaS Pricing Page~~ — ✅ [Built](design-system/saas-pricing-page.html) | Easy       |
 | Developer Tool Landing — hero, features grid, testimonials, and CTA            | Medium     |
 | Event Conference Page — schedule, speakers, venue map, and registration CTA    | Medium     |
 
@@ -439,24 +439,24 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
 | Form Components Library — inputs, selects, toggles, date pickers, validation  | Medium     |
-| Notification System — toast, banner, modal, and inline alert patterns          | Easy       |
-| Data Table — sortable, filterable, paginated table with bulk actions           | Medium     |
+| ~~Notification System~~ — ✅ [Built](design-system/notification-system.html) | Easy       |
+| ~~Data Table~~ — ✅ [Built](design-system/data-table-sorting-filters.html) | Medium     |
 
 #### E-Commerce
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| Product Page — image gallery, size picker, reviews, and add-to-cart            | Medium     |
+| ~~Product Page~~ — ✅ [Built](design-system/premium-ecommerce-product-page.html) | Medium     |
 | Shopping Cart — item list, quantity controls, promo code, and order summary    | Medium     |
-| Checkout Flow — multi-step form with progress indicator and validation         | Medium     |
+| ~~Checkout Flow~~ — ✅ [Built](design-system/checkout-flow-payment-page.html) | Medium     |
 
 #### Portfolios & Social
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| Developer Portfolio — projects grid, skills, timeline, and contact form        | Medium     |
-| Social Feed — posts, comments, likes, and infinite scroll feel                 | Medium     |
-| Chat Interface — message bubbles, typing indicator, and emoji picker           | Medium     |
+| ~~Developer Portfolio~~ — ✅ [Built](design-system/developer-portfolio-page.html) | Medium     |
+| ~~Social Feed~~ — ✅ [Built](design-system/social-media-feed.html) | Medium     |
+| ~~Chat Interface~~ — ✅ [Built](design-system/chat-interface.html) | Medium     |
 
 > **Don't see your idea?** Use the [New Tool Idea](https://github.com/praveenscience/One-File-Tools/issues/new?template=new-tool-idea.yml) issue template to propose it!
 >
