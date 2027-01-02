@@ -99,138 +99,139 @@ Every tool in this collection is a standalone `.html` file containing all the HT
 | 70 | [Favicon Generator](tools/favicon-generator.html) | Developer Utilities | Generate a complete favicon pack and integration tags from any image, offline. | [Try it](https://one-file-tools.pages.dev/tools/favicon-generator) |
 | 71 | [Flexbox Playground](tools/flexbox-playground.html) | CSS Tools | Experiment with Flexbox properties visually and copy the generated CSS. | [Try it](https://one-file-tools.pages.dev/tools/flexbox-playground) |
 | 72 | [Fluid Typography & CSS clamp() Calculator Studio](tools/fluid-typography-calculator.html) | CSS Tools | Visual calculator and simulator for generating CSS clamp() fluid typography and spacing expressions. | [Try it](https://one-file-tools.pages.dev/tools/fluid-typography-calculator) |
-| 73 | [Full Client-Side PDF Toolkit](tools/pdf-toolkit.html) | Developer Utilities | A comprehensive, 100% offline PDF utility to merge, split, rotate, watermark, and reorder pages locally using pdf-lib. | [Try it](https://one-file-tools.pages.dev/tools/pdf-toolkit) |
-| 74 | [Full Keyboard Navigation & Focus Order Auditor](tools/keyboard-focus-auditor.html) | Accessibility | An interactive accessibility tester that parses raw HTML to compute tab-order overlays, flag positive tabindex errors, and simulate keyboard navigation. | [Try it](https://one-file-tools.pages.dev/tools/keyboard-focus-auditor) |
-| 75 | [Git Command Explainer](tools/git-command-explainer.html) | Developer Utilities | Explain any Git command in plain English, with full flag-by-flag breakdowns for the most commonly used commands. | [Try it](https://one-file-tools.pages.dev/tools/git-command-explainer) |
-| 76 | [Git Ignore Generator](tools/git-ignore-generator.html) | Developer Utilities | Generate boilerplate .gitignore files for various technologies instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/git-ignore-generator) |
-| 77 | [GitHub Profile README Generator](tools/github-profile-readme-generator.html) | Developer Utilities | Generate a professional GitHub profile README with live stats and an editable preview. | [Try it](https://one-file-tools.pages.dev/tools/github-profile-readme-generator) |
-| 78 | [GitHub Token Validator (Glass)](tools/github-token-validator-glass.html) | Developer Utilities | Validate GitHub Personal Access Tokens against the GitHub API with a sleek glass-themed UI. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-glass) |
-| 79 | [GitHub Token Validator (Glassmorphism)](tools/github-token-validator-glassmorphism.html) | Developer Utilities | Glassmorphism-themed GitHub Token Validator tool that allows users to validate GitHub Personal Access Tokens directly in the browser. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-glassmorphism) |
-| 80 | [GitHub Token Validator (Modern)](tools/github-token-validator-modern.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a sleek, modern interface. Token never leaves your browser. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-modern) |
-| 81 | [GitHub Token Validator (Terminal)](tools/github-token-validator-terminal.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a terminal-style UI that displays user identity and scopes. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-terminal) |
-| 82 | [GitHub Token Validator GitHub Style](tools/github-token-validator-github.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a clean, modern, and responsive card-based interface GitHub style. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-github) |
-| 83 | [GitHub Token Validator Plain](tools/github-token-validator-plain.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a clean, straightforward interface. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-plain) |
-| 84 | [GitHub Token Validator Retro](tools/github-token-validator-retro.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a retro terminal themed interface. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-retro) |
-| 85 | [Gitignore Tester](tools/gitignore-tester.html) | Developer Utilities | Paste a .gitignore and a list of paths, see which ones git ignores and which line decides it. | [Try it](https://one-file-tools.pages.dev/tools/gitignore-tester) |
-| 86 | [Glassmorphism Generator](tools/glassmorphism-generator.html) | CSS Tools | Generate sleek, frosted-glass UI effects for your components. | [Try it](https://one-file-tools.pages.dev/tools/glassmorphism-generator) |
-| 87 | [Gradient Builder](tools/gradient-builder.html) | Color Tools | Visually build linear or radial CSS gradients with multiple color stops and copy-ready CSS. | [Try it](https://one-file-tools.pages.dev/tools/gradient-builder) |
-| 88 | [GraphQL Schema Inspector & Query Studio](tools/graphql-query-studio.html) | Developer Utilities | GraphQL SDL schema parser, interactive query builder, and mock response resolver. | [Try it](https://one-file-tools.pages.dev/tools/graphql-query-studio) |
-| 89 | [Grid Areas Architect](tools/grid-areas-architect.html) | CSS Tools | A visual designer for CSS grid-template-areas that validates rectangular constraints and generates production-ready layout code. | [Try it](https://one-file-tools.pages.dev/tools/grid-areas-architect) |
-| 90 | [HAR File Viewer](tools/har-file-viewer.html) | Browser & Network | Open a .har file, see its requests as a waterfall, and save a clean copy without cookies and tokens. | [Try it](https://one-file-tools.pages.dev/tools/har-file-viewer) |
-| 91 | [Hash Generator](tools/hash-generator.html) | Developer Utilities | Generate SHA-1, SHA-256 and SHA-512 hashes instantly in your browser. | [Try it](https://one-file-tools.pages.dev/tools/hash-generator) |
-| 92 | [Hash Generator (v2)](tools/hash-generator-new.html) | Developer Utilities | Generate and verify MD5, SHA-1, SHA-256, SHA-384, and SHA-512 hashes for text or files entirely in the browser. | [Try it](https://one-file-tools.pages.dev/tools/hash-generator-new) |
-| 93 | [Heading Structure Visualizer](tools/heading-structure-visualizer.html) | Accessibility | Visualize a page's heading hierarchy and catch skipped levels, missing or duplicate H1s. | [Try it](https://one-file-tools.pages.dev/tools/heading-structure-visualizer) |
-| 94 | [Hex Viewer](tools/hex-viewer.html) | Developer Utilities | Look at the bytes of any file of any size: what it really is, the numbers at every byte, and where a PNG, JPEG, ZIP, GIF or WAV is damaged. | [Try it](https://one-file-tools.pages.dev/tools/hex-viewer) |
-| 95 | [Hreflang Tag Generator](tools/hreflang-tag-generator.html) | Web & SEO | Generate valid hreflang link tags for multilingual and multi-regional websites. | [Try it](https://one-file-tools.pages.dev/tools/hreflang-tag-generator) |
-| 96 | [Hreflang Tag Generator (Retro)](tools/hreflang-tag-generator-retro.html) | Web & SEO | Generate valid hreflang link tags with a retro CRT terminal aesthetic. | [Try it](https://one-file-tools.pages.dev/tools/hreflang-tag-generator-retro) |
-| 97 | [HTML Entity Converter](tools/html-entity-converter.html) | Text & Content | Encode text into named, decimal, or hex HTML entities, or decode entities back into readable text. | [Try it](https://one-file-tools.pages.dev/tools/html-entity-converter) |
-| 98 | [HTTP Cache-Control Simulator](tools/http-cache-simulator.html) | Developer Utilities | An interactive playground to simulate and test HTTP headers like Cache-Control, ETag, and Last-Modified across different browser navigation states. | [Try it](https://one-file-tools.pages.dev/tools/http-cache-simulator) |
-| 99 | [HTTP Header Builder & Canonicalization Checker](tools/http-header-builder-canonical-checker.html) | Developer Utilities | Construct HTTP headers interactively while verifying correctness, format, duplicates, and casing to generate canonical header blocks. | [Try it](https://one-file-tools.pages.dev/tools/http-header-builder-canonical-checker) |
-| 100 | [HTTP Header Inspector](tools/http-header-inspector.html) | Browser & Network | Send a request to any URL and inspect its HTTP response headers, status code, and timing. | [Try it](https://one-file-tools.pages.dev/tools/http-header-inspector) |
-| 101 | [HTTP Header Inspector (v2)](tools/http-header-inspector-v2.html) | Browser & Network | Inspect HTTP response headers, understand their purpose, and analyze security, caching, CORS, and performance information. | [Try it](https://one-file-tools.pages.dev/tools/http-header-inspector-v2) |
-| 102 | [HTTP Request Header Builder](tools/http-request-header-builder.html) | JSON & API | Create, validate, organize, preview, import, and export HTTP request headers locally in your browser. | [Try it](https://one-file-tools.pages.dev/tools/http-request-header-builder) |
-| 103 | [HTTP Status Code Lookup](tools/http-status-code-lookup.html) | Browser & Network | Search HTTP status codes by number or keyword, with clear explanations and practical examples. | [Try it](https://one-file-tools.pages.dev/tools/http-status-code-lookup) |
-| 104 | [ICC-Aware Print Color Converter & Soft Proof Studio](tools/print-color-soft-proof-studio.html) | Color Tools | A professional browser-based prepress studio for ICC-accurate CMYK conversions, soft-proofing, gamut analysis, and Delta E calculations. | [Try it](https://one-file-tools.pages.dev/tools/print-color-soft-proof-studio) |
-| 105 | [Image Dimension Checker](tools/image-dimension-checker.html) | Image Tools | Inspect an image's width, height, aspect ratio, orientation, size, format, and megapixels locally. | [Try it](https://one-file-tools.pages.dev/tools/image-dimension-checker) |
-| 106 | [Image Metadata Viewer](tools/image-metadata-viewer.html) | Image Tools | Extract and view EXIF, GPS, and other hidden metadata locally without uploading your images. | [Try it](https://one-file-tools.pages.dev/tools/image-metadata-viewer) |
-| 107 | [Interactive AST Visualizer & Parser Studio](tools/ast-visualizer-studio.html) | Developer Utilities | Real-time Abstract Syntax Tree (AST) visualizer and parser studio for JavaScript and JSON code. | [Try it](https://one-file-tools.pages.dev/tools/ast-visualizer-studio) |
-| 108 | [Interactive SQL Query Builder & Formatter](tools/sql-query-builder.html) | JSON & API | Interactive visual GUI editor for constructing, formatting, and exporting SQL queries across multiple database dialects. | [Try it](https://one-file-tools.pages.dev/tools/sql-query-builder) |
-| 109 | [Interactive Word Search Generator & Solver](tools/word-search-generator.html) | Text & Content | Interactive tool to create, solve, and print custom Word Search grid puzzles with drag-highlighting. | [Try it](https://one-file-tools.pages.dev/tools/word-search-generator) |
-| 110 | [IP Subnet Calculator](tools/ip-subnet-calculator.html) | Browser & Network | Calculate IPv4 CIDR ranges, masks and usable hosts, check addresses and split networks into subnets. | [Try it](https://one-file-tools.pages.dev/tools/ip-subnet-calculator) |
-| 111 | [JSON CSV Converter](tools/json-csv-converter.html) | JSON & API | Convert between JSON and CSV formats with bidirectional conversion and custom delimiters. | [Try it](https://one-file-tools.pages.dev/tools/json-csv-converter) |
-| 112 | [JSON Diff Viewer](tools/json-diff-viewer.html) | JSON & API | Compare two JSON objects semantically with added, removed, and modified value highlighting. | [Try it](https://one-file-tools.pages.dev/tools/json-diff-viewer) |
-| 113 | [JSON Formatter](tools/json-formatter.html) | JSON & API | Format, validate, and minify JSON locally in your browser. | [Try it](https://one-file-tools.pages.dev/tools/json-formatter) |
-| 114 | [JSON Path Explorer](tools/json-path-explorer.html) | JSON & API | Paste a JSON document, build/test JSONPath expressions, and preview matching nodes/values offline. | [Try it](https://one-file-tools.pages.dev/tools/json-path-explorer) |
-| 115 | [JSON Schema Validator](tools/json-schema-validator.html) | JSON & API | Validate JSON data against a JSON Schema. | [Try it](https://one-file-tools.pages.dev/tools/json-schema-validator) |
-| 116 | [JSON Schema Validator](tools/json-schema-validator-v2.html) | JSON & API | Validate JSON data against JSON Schema with live error reporting, syntax highlighting, and detailed validation results. | [Try it](https://one-file-tools.pages.dev/tools/json-schema-validator-v2) |
-| 117 | [JSON to CSV Converter](tools/json-csv-bidirectional-converter.html) | JSON & API | Convert between JSON and CSV formats instantly. | [Try it](https://one-file-tools.pages.dev/tools/json-csv-bidirectional-converter) |
-| 118 | [JSON to Type Definitions Converter](tools/json-to-types-converter.html) | JSON & API | Convert raw JSON payloads into strongly-typed definitions for TypeScript, Go, Rust, JSON Schema, JSDoc, Python, or C#. | [Try it](https://one-file-tools.pages.dev/tools/json-to-types-converter) |
-| 119 | [JSON-LD / Schema.org Generator](tools/jsonld-schema-generator.html) | Web & SEO | Generate Schema.org JSON-LD structured data with live preview, copy, and download support. | [Try it](https://one-file-tools.pages.dev/tools/jsonld-schema-generator) |
-| 120 | [JSON-LD & Schema.org Generator](tools/json-ld-generator.html) | Web & SEO | Create, customize, and validate Schema.org structured data in JSON-LD format for rich Google search results. | [Try it](https://one-file-tools.pages.dev/tools/json-ld-generator) |
-| 121 | [JSON-LD Schema.org Generator](tools/jsonld-schema-generator-new.html) | Web & SEO | Generate Schema.org JSON-LD structured data with live preview, copy, and download support. | [Try it](https://one-file-tools.pages.dev/tools/jsonld-schema-generator-new) |
-| 122 | [JWT Builder & Signer](tools/jwt-builder.html) | JSON & API | Build and sign JSON Web Tokens with HS256/HS384/HS512 using Web Crypto API — entirely in your browser. | [Try it](https://one-file-tools.pages.dev/tools/jwt-builder) |
-| 123 | [JWT Decoder](tools/jwt-decoder.html) | JSON & API | Decode and inspect JSON Web Tokens — header, payload, claims, and expiry — entirely in your browser. | [Try it](https://one-file-tools.pages.dev/tools/jwt-decoder) |
-| 124 | [JWT Inspector & HMAC Signer](tools/jwt-inspector.html) | JSON & API | Decode, inspect claims, verify HMAC signatures, audit token security, and sign JSON Web Tokens with HS256/HS384/HS512 entirely in your browser. | [Try it](https://one-file-tools.pages.dev/tools/jwt-inspector) |
-| 125 | [LLM Tool Call Validator](tools/llm-tool-call-validator.html) | JSON & API | Validate tool-call arguments against OpenAI, Anthropic, or plain JSON Schema definitions. | [Try it](https://one-file-tools.pages.dev/tools/llm-tool-call-validator) |
-| 126 | [Local A11y Snapshot Scanner](tools/a11y-snapshot-scanner.html) | Accessibility | Paste HTML and get a prioritized offline accessibility audit (labels, headings, ARIA hints, contrast guidance). | [Try it](https://one-file-tools.pages.dev/tools/a11y-snapshot-scanner) |
-| 127 | [LocalStorage Explorer](tools/localstorage-explorer.html) | Browser & Network | Browse, search, edit, import, and export localStorage entries for the current origin. | [Try it](https://one-file-tools.pages.dev/tools/localstorage-explorer) |
-| 128 | [Lockfile Diff Viewer](tools/lockfile-diff-viewer.html) | Developer Utilities | Compare two package-lock.json, yarn.lock or pnpm-lock.yaml files: what came in, went out or changed, and what deserves a look. | [Try it](https://one-file-tools.pages.dev/tools/lockfile-diff-viewer) |
-| 129 | [Lorem Ipsum Generator](tools/lorem-ipsum-generator.html) | Text & Content | Generate placeholder lorem ipsum text for designs and mockups. | [Try it](https://one-file-tools.pages.dev/tools/lorem-ipsum-generator) |
-| 130 | [Markdown Previewer](tools/markdown-previewer.html) | Text & Content | Write and preview Markdown in real time, offline. | [Try it](https://one-file-tools.pages.dev/tools/markdown-previewer) |
-| 131 | [Markdown Table Builder & Converter](tools/markdown-table-builder.html) | Text & Content | Interactive grid editor to create, format, align, and convert Markdown tables. | [Try it](https://one-file-tools.pages.dev/tools/markdown-table-builder) |
-| 132 | [Markdown Table Generator](tools/markdown-table-generator.html) | Text & Content | Generate Markdown tables easily with this visual tool. | [Try it](https://one-file-tools.pages.dev/tools/markdown-table-generator) |
-| 133 | [Markdown Table Generator (Girly)](tools/markdown-table-generator-girly.html) | Text & Content | A cute pink-themed Markdown table generator with live preview and one-click copy. | [Try it](https://one-file-tools.pages.dev/tools/markdown-table-generator-girly) |
-| 134 | [Meta Tag Generator](tools/meta-tag-generator.html) | Web & SEO | Generate essential HTML meta tags with a live preview and copy-ready code. | [Try it](https://one-file-tools.pages.dev/tools/meta-tag-generator) |
-| 135 | [Neumorphism Generator](tools/neumorphism-generator.html) | CSS Tools | Create soft, extruded UI elements with customizable neumorphic shadows. | [Try it](https://one-file-tools.pages.dev/tools/neumorphism-generator) |
-| 136 | [OCR Text Extractor](tools/ocr-text-extractor.html) | Text & Content | Extract text from images entirely offline using client-side OCR. | [Try it](https://one-file-tools.pages.dev/tools/ocr-text-extractor) |
-| 137 | [Open Graph Checker](tools/open-graph-checker.html) | Web & SEO | Validate Open Graph tags from any public URL with social previews, health score, and JSON export. | [Try it](https://one-file-tools.pages.dev/tools/open-graph-checker) |
-| 138 | [Open Graph Debugger & Meta Diff](tools/og-meta-diff-preview.html) | Web & SEO | Compare og:* tags with expected profile schemas, audit tag limits or conflicts, and preview social sharing layout cards. | [Try it](https://one-file-tools.pages.dev/tools/og-meta-diff-preview) |
-| 139 | [Open Graph Generator](tools/open-graph-generator.html) | Web & SEO | Generate Open Graph meta tags with a live tri-platform preview (Facebook, Twitter, LinkedIn) and copy-ready HTML. | [Try it](https://one-file-tools.pages.dev/tools/open-graph-generator) |
-| 140 | [Open Graph Inspector](tools/open-graph-inspector.html) | Web & SEO | Analyze meta tags, social previews, and SEO metadata for any URL with actionable scores. | [Try it](https://one-file-tools.pages.dev/tools/open-graph-inspector) |
-| 141 | [Palette Generator](tools/palette-generator.html) | Color Tools | Generate unique, collision-free variation color schemes based on color theory metrics, offline. | [Try it](https://one-file-tools.pages.dev/tools/palette-generator) |
-| 142 | [Password Generator](tools/password-generator.html) | Developer Utilities | Generate highly secure, cryptographic random passwords instantly. 100% offline, privacy guaranteed. | [Try it](https://one-file-tools.pages.dev/tools/password-generator) |
-| 143 | [Password Strength Analyzer Uncodebar](tools/password-analyzer-uncodebar.html) | Developer Utilities | Evaluate password complexity against standard security rules with an integrated random strong password generator | [Try it](https://one-file-tools.pages.dev/tools/password-analyzer-uncodebar) |
-| 144 | [Password Strength Checker](tools/password-checker.html) | Developer Utilities | Evaluate password robustness, keyspace entropy, character composition, and attack resilience in real-time. | [Try it](https://one-file-tools.pages.dev/tools/password-checker) |
-| 145 | [Perceptually Uniform Palette Interpolator](tools/perceptual-palette-interpolator.html) | Color Tools | A professional color science studio for generating perceptually uniform color scales in OKLCH and CIELAB with live UI previews and design system exports. | [Try it](https://one-file-tools.pages.dev/tools/perceptual-palette-interpolator) |
-| 146 | [Physical → Logical CSS Properties Translator](tools/css-logical-translator.html) | CSS Tools | A refactoring tool that converts legacy physical CSS properties to direction-aware logical properties with live RTL/LTR previews. | [Try it](https://one-file-tools.pages.dev/tools/css-logical-translator) |
-| 147 | [Premium JSON/CSV Converter](tools/json-csv-converter-hassan.html) | JSON & API | Bidirectionally convert between JSON and CSV with nested flattening and live preview. | [Try it](https://one-file-tools.pages.dev/tools/json-csv-converter-hassan) |
-| 148 | [Privacy Policy Generator](tools/privacy-policy-generator.html) | Web & SEO | Generate customizable privacy policies for websites and apps with live preview, copy, and download. | [Try it](https://one-file-tools.pages.dev/tools/privacy-policy-generator) |
-| 149 | [Procedural Pixel Art Generator](tools/procedural-animator.html) | Image Tools | Generate symmetrical retro 8-bit sprites using cellular automata and random noise. | [Try it](https://one-file-tools.pages.dev/tools/procedural-animator) |
-| 150 | [QR Code Generator](tools/qr-code-generator.html) | Developer Utilities | Instantly generate customizable, high-quality QR codes offline. | [Try it](https://one-file-tools.pages.dev/tools/qr-code-generator) |
-| 151 | [Query String Builder](tools/query-string-builder.html) | JSON & API | Build and parse URL query strings visually, with support for duplicate keys and full URL assembly. | [Try it](https://one-file-tools.pages.dev/tools/query-string-builder) |
-| 152 | [Radii - Border Radius Generator](tools/border-radius-generator.html) | CSS Tools | Visually create CSS border-radius values with live preview, presets, and copy-ready CSS output. | [Try it](https://one-file-tools.pages.dev/tools/border-radius-generator) |
-| 153 | [RADIX — Base Converter](tools/binary-decimal-converter-v2.html) | Developer Utilities | A modern base converter with real-time conversion, bit manipulation, and light/dark mode. | [Try it](https://one-file-tools.pages.dev/tools/binary-decimal-converter-v2) |
-| 154 | [RAG Text Chunking Visualizer](tools/rag-chunking-visualizer.html) | Text & Content | Visualize character, sentence, or paragraph chunks, overlap, offsets, length stats, and JSON export for RAG workflows. | [Try it](https://one-file-tools.pages.dev/tools/rag-chunking-visualizer) |
-| 155 | [README Template Generator](tools/readme-template-generator.html) | Text & Content | Generate a professional GitHub README.md with customizable sections. Copy or download instantly. | [Try it](https://one-file-tools.pages.dev/tools/readme-template-generator) |
-| 156 | [Real Zip Archive Explorer & Editor](tools/zip-archive-editor.html) | Developer Utilities | A powerful in-browser archive editor to explore directory trees, preview text/images inline, modify file contents, and re-download ZIPs locally. | [Try it](https://one-file-tools.pages.dev/tools/zip-archive-editor) |
-| 157 | [Regex Pattern Debugger & Match Visualizer](tools/regex-pattern-debugger.html) | Developer Utilities | Interactive regular expression debugger, step-by-step match simulator, AST token breakdown, and visual capture group inspector. | [Try it](https://one-file-tools.pages.dev/tools/regex-pattern-debugger) |
-| 158 | [Regex Playground](tools/regex-playground.html) | Developer Utilities | Test regular expressions against custom text with live highlighting and replacement. | [Try it](https://one-file-tools.pages.dev/tools/regex-playground) |
-| 159 | [RegEx Railroad Diagram & Explainer](tools/regex-railroad-diagram.html) | Developer Utilities | Visual syntax flowchart generator and plain-English explainer for Regular Expressions. | [Try it](https://one-file-tools.pages.dev/tools/regex-railroad-diagram) |
-| 160 | [Regexa — Pattern Workbench](tools/regex-tester.html) | Developer Utilities | A polished regex testing workbench with live matching, flag toggles, and match group inspection. | [Try it](https://one-file-tools.pages.dev/tools/regex-tester) |
-| 161 | [Relational Algebra Set Operations Visualizer](tools/relational-algebra-visualizer.html) | Developer Utilities | Explore union, intersection, and set difference using editable database tables and live results. | [Try it](https://one-file-tools.pages.dev/tools/relational-algebra-visualizer) |
-| 162 | [Required Quote Checker](tools/required-quote-checker.html) | Text & Content | Check which required quotes survived a rewrite and preview a missing word in context. | [Try it](https://one-file-tools.pages.dev/tools/required-quote-checker) |
-| 163 | [Responsive Breakpoint Tester](tools/responsive-breakpoint-tester.html) | Web & SEO | Test responsive layouts instantly via URL or raw HTML sandbox with intelligent scaling. | [Try it](https://one-file-tools.pages.dev/tools/responsive-breakpoint-tester) |
-| 164 | [Responsive Image Simulator](tools/responsive-image-simulator.html) | Image Tools | Preview a srcset/sizes image at common device breakpoints and see which source the browser selects. | [Try it](https://one-file-tools.pages.dev/tools/responsive-image-simulator) |
-| 165 | [Robots.txt Generator](tools/robots-txt-generator.html) | Web & SEO | Visually build, manage, and export standard-compliant robots.txt files with live syntax highlighting. | [Try it](https://one-file-tools.pages.dev/tools/robots-txt-generator) |
-| 166 | [Screen Resolution Tester](tools/screen-resolution-tester.html) | Browser & Network | Test your website at different screen resolutions. | [Try it](https://one-file-tools.pages.dev/tools/screen-resolution-tester) |
-| 167 | [Scroll Driven Animation Timeline Builder](tools/scroll-driven-animation-builder.html) | CSS Tools | A visual editor to generate pure CSS scroll-driven animations using animation-timeline: scroll() and view(). | [Try it](https://one-file-tools.pages.dev/tools/scroll-driven-animation-builder) |
-| 168 | [Security Header Coach](tools/security-header-coach.html) | Web & SEO | Build/validate recommended security headers (especially CSP) with rule explanations and safe templates. | [Try it](https://one-file-tools.pages.dev/tools/security-header-coach) |
-| 169 | [SemVer Range Checker](tools/semver-range-checker.html) | Developer Utilities | Type an npm range, paste some versions, and see which ones fit and what says no to the others. | [Try it](https://one-file-tools.pages.dev/tools/semver-range-checker) |
-| 170 | [Sitemap Generator](tools/sitemap-generator.html) | Web & SEO | A standalone Sitemap Generator that helps users create valid XML sitemaps for websites entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator) |
-| 171 | [Sitemap Generator](tools/sitemap-generator-new.html) | Web & SEO | Generate valid XML sitemaps instantly. Offline, fast, and secure. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator-new) |
-| 172 | [Slug Generator](tools/slug-generator.html) | Web & SEO | Convert any text into a clean, SEO-friendly URL slug with customizable formatting. | [Try it](https://one-file-tools.pages.dev/tools/slug-generator) |
-| 173 | [Source Map Explorer](tools/source-map-explorer.html) | Developer Utilities | A serverless bundle size analyzer that decodes raw source maps and VLQ data to map byte weights to original source files. | [Try it](https://one-file-tools.pages.dev/tools/source-map-explorer) |
-| 174 | [Sprite Sheet Packer & CSS/SVG Symbol Generator](tools/sprite-sheet-packer.html) | Image Tools | A professional browser-based asset pipeline tool featuring genuine bin-packing algorithms, interactive previews, and multi-format CSS/SVG exports. | [Try it](https://one-file-tools.pages.dev/tools/sprite-sheet-packer) |
-| 175 | [SQL to MongoDB Translator](tools/sql-to-mongodb-translator.html) | Developer Utilities | Translate standard SQL queries instantly into MongoDB Aggregation Pipeline JSON arrays. | [Try it](https://one-file-tools.pages.dev/tools/sql-to-mongodb-translator) |
-| 176 | [SQLite File Browser & Query Runner](tools/sqlite-file-browser.html) | Developer Utilities | A serverless, WASM-powered SQLite database browser. Drag in a .sqlite file to browse tables, run real SQL queries, and export results entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sqlite-file-browser) |
-| 177 | [Stack Trace Formatter & Frame Inspector](tools/stack-trace-formatter.html) | Developer Utilities | Unescape, parse, filter library noise, and redact local paths for Java, Python, and JS stack traces offline. | [Try it](https://one-file-tools.pages.dev/tools/stack-trace-formatter) |
-| 178 | [Study Session Planner](tools/study-session-planner.html) | Developer Utilities | Plan focused coding study sessions with breaks and calendar exports. | [Try it](https://one-file-tools.pages.dev/tools/study-session-planner) |
-| 179 | [SVG Optimizer](tools/svg-optimizer.html) | Image Tools | Compress and optimize raw SVG code by removing unnecessary metadata, empty tags, and comments. | [Try it](https://one-file-tools.pages.dev/tools/svg-optimizer) |
-| 180 | [SVG Path Visualizer & Curve Editor](tools/svg-path-editor.html) | Image Tools | Interactive vector canvas editor to manipulate SVG path commands, Bezier curves, and export clean SVG code. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-editor) |
-| 181 | [SVG Path Visualizer & Optimizer](tools/svg-path-visualizer.html) | Image Tools | Production-ready SVG path optimizer and minifier to compress path strings, configure decimal precision, apply geometric transforms, and inspect Bezier geometry with live byte-savings metrics. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-visualizer) |
-| 182 | [SVG Previewer](tools/svg-previewer.html) | Image Tools | Paste raw SVG markup and preview it instantly, with validation and quick export options. | [Try it](https://one-file-tools.pages.dev/tools/svg-previewer) |
-| 183 | [Tailwind → Vanilla CSS Converter](tools/tailwind-vanilla-css-converter.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter) |
-| 184 | [Tailwind Color Finder](tools/tailwind-color-finder.html) | Color Tools | Find the closest matching Tailwind CSS color and shade for any HEX, RGB, or HSL input. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-color-finder) |
-| 185 | [Tailwind to Vanilla CSS Converter](tools/tailwind-vanilla-css-converter-new.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter-new) |
-| 186 | [Target Grade Forecaster](tools/target-grade-forecaster.html) | Developer Utilities | Calculate your current average and find out exactly what you need on the final. | [Try it](https://one-file-tools.pages.dev/tools/target-grade-forecaster) |
-| 187 | [Text Diff Viewer](tools/text-diff-viewer.html) | Text & Content | Compare two blocks of text and see line-level and word-level differences, side-by-side or unified. | [Try it](https://one-file-tools.pages.dev/tools/text-diff-viewer) |
-| 188 | [TF-IDF Search Engine](tools/tfidf-search-engine.html) | Developer Utilities | A client-side search index that ranks documents by TF-IDF relevance, with full scoring breakdown shown. | [Try it](https://one-file-tools.pages.dev/tools/tfidf-search-engine) |
-| 189 | [Timestamp Converter](tools/timestamp-converter.html) | Developer Utilities | Convert Unix timestamps to human-readable dates and back, with local time, UTC, and relative time. | [Try it](https://one-file-tools.pages.dev/tools/timestamp-converter) |
-| 190 | [Twitter / X Card Preview](tools/twitter-x-card-preview.html) | Web & SEO | Preview how Twitter/X cards appear with live updates for Summary and Summary Large Image layouts. | [Try it](https://one-file-tools.pages.dev/tools/twitter-x-card-preview) |
-| 191 | [Unicode Inspector](tools/unicode-inspector.html) | Text & Content | Inspect every character's Unicode code point, UTF-8/UTF-16 bytes, category, and escape sequences. | [Try it](https://one-file-tools.pages.dev/tools/unicode-inspector) |
-| 192 | [URL Encoder / Decoder](tools/url-encoder-decoder.html) | JSON & API | Encode and decode URLs or percent-encoded strings instantly using native browser APIs. | [Try it](https://one-file-tools.pages.dev/tools/url-encoder-decoder) |
-| 193 | [User Agent Parser](tools/user-agent-parser.html) | Browser & Network | Parse any User-Agent string into a readable breakdown of browser, engine, OS, device, and CPU architecture. | [Try it](https://one-file-tools.pages.dev/tools/user-agent-parser) |
-| 194 | [UUID Generator](tools/uuid-generator.html) | Developer Utilities | Generate v4 and sortable v7 UUIDs, unbiased NanoIDs, or inspect UUIDs offline. | [Try it](https://one-file-tools.pages.dev/tools/uuid-generator) |
-| 195 | [Viewport / Screen Info](tools/viewport-screen-info.html) | Browser & Network | Live browser, screen, and viewport details — resize or rotate to see them update in real time. | [Try it](https://one-file-tools.pages.dev/tools/viewport-screen-info) |
-| 196 | [Visual Turing Machine](tools/visual-turing-machine.html) | Developer Utilities | A compiler and visual simulator engine for Turing Machine rules (State / Read / Write / Move / Next). | [Try it](https://one-file-tools.pages.dev/tools/visual-turing-machine) |
-| 197 | [Web Vitals Jank Profiler](tools/web-vitals-jank-profiler.html) | Developer Utilities | A live performance diagnostics environment that uses PerformanceObserver to capture, visualize, and debug INP, LCP, and CLS events in real time. | [Try it](https://one-file-tools.pages.dev/tools/web-vitals-jank-profiler) |
-| 198 | [WebAssembly (Wasm) Binary Inspector & WAT Decoder Studio](tools/wasm-inspector-studio.html) | Developer Utilities | WebAssembly binary section table inspector, WAT bytecode disassembler, and live function execution sandbox. | [Try it](https://one-file-tools.pages.dev/tools/wasm-inspector-studio) |
-| 199 | [Webhook Signature Signer & Verifier](tools/webhook-signature-verifier.html) | Developer Utilities | Sign and verify HMAC webhook signatures for GitHub, Stripe, Slack, Shopify, Twilio or custom schemes. | [Try it](https://one-file-tools.pages.dev/tools/webhook-signature-verifier) |
-| 200 | [WebRTC P2P Signal & Data Channel Testing Studio](tools/webrtc-testing-studio.html) | Browser & Network | Interactive WebRTC playground to test peer connections, SDP offers/answers, ICE candidates, and DataChannel messaging. | [Try it](https://one-file-tools.pages.dev/tools/webrtc-testing-studio) |
-| 201 | [WebSocket & SSE Sandbox Client](tools/websocket-sse-sandbox.html) | Browser & Network | A developer client to connect to, inspect, send messages to, and debug WebSocket connections and Server-Sent Events (SSE) streams in real time. | [Try it](https://one-file-tools.pages.dev/tools/websocket-sse-sandbox) |
-| 202 | [Word / Character Counter](tools/word-character-counter.html) | Text & Content | Real-time word, character, and sentence counter for text of any length. | [Try it](https://one-file-tools.pages.dev/tools/word-character-counter) |
-| 203 | [XPath Tester](tools/xpath-tester.html) | Developer Utilities | Test XPath expressions against XML documents instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/xpath-tester) |
-| 204 | [YAML / JSON Converter](tools/yaml-json-converter.html) | JSON & API | Convert between YAML and JSON in either direction, with validation and pretty-printed output. | [Try it](https://one-file-tools.pages.dev/tools/yaml-json-converter) |
+| 73 | [Focus Sound Mixer](tools/focus-sound-mixer.html) | Developer Utilities | Mix white, pink, and brown noise with binaural tones and a session timer. | [Try it](https://one-file-tools.pages.dev/tools/focus-sound-mixer) |
+| 74 | [Full Client-Side PDF Toolkit](tools/pdf-toolkit.html) | Developer Utilities | A comprehensive, 100% offline PDF utility to merge, split, rotate, watermark, and reorder pages locally using pdf-lib. | [Try it](https://one-file-tools.pages.dev/tools/pdf-toolkit) |
+| 75 | [Full Keyboard Navigation & Focus Order Auditor](tools/keyboard-focus-auditor.html) | Accessibility | An interactive accessibility tester that parses raw HTML to compute tab-order overlays, flag positive tabindex errors, and simulate keyboard navigation. | [Try it](https://one-file-tools.pages.dev/tools/keyboard-focus-auditor) |
+| 76 | [Git Command Explainer](tools/git-command-explainer.html) | Developer Utilities | Explain any Git command in plain English, with full flag-by-flag breakdowns for the most commonly used commands. | [Try it](https://one-file-tools.pages.dev/tools/git-command-explainer) |
+| 77 | [Git Ignore Generator](tools/git-ignore-generator.html) | Developer Utilities | Generate boilerplate .gitignore files for various technologies instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/git-ignore-generator) |
+| 78 | [GitHub Profile README Generator](tools/github-profile-readme-generator.html) | Developer Utilities | Generate a professional GitHub profile README with live stats and an editable preview. | [Try it](https://one-file-tools.pages.dev/tools/github-profile-readme-generator) |
+| 79 | [GitHub Token Validator (Glass)](tools/github-token-validator-glass.html) | Developer Utilities | Validate GitHub Personal Access Tokens against the GitHub API with a sleek glass-themed UI. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-glass) |
+| 80 | [GitHub Token Validator (Glassmorphism)](tools/github-token-validator-glassmorphism.html) | Developer Utilities | Glassmorphism-themed GitHub Token Validator tool that allows users to validate GitHub Personal Access Tokens directly in the browser. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-glassmorphism) |
+| 81 | [GitHub Token Validator (Modern)](tools/github-token-validator-modern.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a sleek, modern interface. Token never leaves your browser. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-modern) |
+| 82 | [GitHub Token Validator (Terminal)](tools/github-token-validator-terminal.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a terminal-style UI that displays user identity and scopes. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-terminal) |
+| 83 | [GitHub Token Validator GitHub Style](tools/github-token-validator-github.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a clean, modern, and responsive card-based interface GitHub style. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-github) |
+| 84 | [GitHub Token Validator Plain](tools/github-token-validator-plain.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a clean, straightforward interface. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-plain) |
+| 85 | [GitHub Token Validator Retro](tools/github-token-validator-retro.html) | Developer Utilities | Validate GitHub Personal Access Tokens with a retro terminal themed interface. | [Try it](https://one-file-tools.pages.dev/tools/github-token-validator-retro) |
+| 86 | [Gitignore Tester](tools/gitignore-tester.html) | Developer Utilities | Paste a .gitignore and a list of paths, see which ones git ignores and which line decides it. | [Try it](https://one-file-tools.pages.dev/tools/gitignore-tester) |
+| 87 | [Glassmorphism Generator](tools/glassmorphism-generator.html) | CSS Tools | Generate sleek, frosted-glass UI effects for your components. | [Try it](https://one-file-tools.pages.dev/tools/glassmorphism-generator) |
+| 88 | [Gradient Builder](tools/gradient-builder.html) | Color Tools | Visually build linear or radial CSS gradients with multiple color stops and copy-ready CSS. | [Try it](https://one-file-tools.pages.dev/tools/gradient-builder) |
+| 89 | [GraphQL Schema Inspector & Query Studio](tools/graphql-query-studio.html) | Developer Utilities | GraphQL SDL schema parser, interactive query builder, and mock response resolver. | [Try it](https://one-file-tools.pages.dev/tools/graphql-query-studio) |
+| 90 | [Grid Areas Architect](tools/grid-areas-architect.html) | CSS Tools | A visual designer for CSS grid-template-areas that validates rectangular constraints and generates production-ready layout code. | [Try it](https://one-file-tools.pages.dev/tools/grid-areas-architect) |
+| 91 | [HAR File Viewer](tools/har-file-viewer.html) | Browser & Network | Open a .har file, see its requests as a waterfall, and save a clean copy without cookies and tokens. | [Try it](https://one-file-tools.pages.dev/tools/har-file-viewer) |
+| 92 | [Hash Generator](tools/hash-generator.html) | Developer Utilities | Generate SHA-1, SHA-256 and SHA-512 hashes instantly in your browser. | [Try it](https://one-file-tools.pages.dev/tools/hash-generator) |
+| 93 | [Hash Generator (v2)](tools/hash-generator-new.html) | Developer Utilities | Generate and verify MD5, SHA-1, SHA-256, SHA-384, and SHA-512 hashes for text or files entirely in the browser. | [Try it](https://one-file-tools.pages.dev/tools/hash-generator-new) |
+| 94 | [Heading Structure Visualizer](tools/heading-structure-visualizer.html) | Accessibility | Visualize a page's heading hierarchy and catch skipped levels, missing or duplicate H1s. | [Try it](https://one-file-tools.pages.dev/tools/heading-structure-visualizer) |
+| 95 | [Hex Viewer](tools/hex-viewer.html) | Developer Utilities | Look at the bytes of any file of any size: what it really is, the numbers at every byte, and where a PNG, JPEG, ZIP, GIF or WAV is damaged. | [Try it](https://one-file-tools.pages.dev/tools/hex-viewer) |
+| 96 | [Hreflang Tag Generator](tools/hreflang-tag-generator.html) | Web & SEO | Generate valid hreflang link tags for multilingual and multi-regional websites. | [Try it](https://one-file-tools.pages.dev/tools/hreflang-tag-generator) |
+| 97 | [Hreflang Tag Generator (Retro)](tools/hreflang-tag-generator-retro.html) | Web & SEO | Generate valid hreflang link tags with a retro CRT terminal aesthetic. | [Try it](https://one-file-tools.pages.dev/tools/hreflang-tag-generator-retro) |
+| 98 | [HTML Entity Converter](tools/html-entity-converter.html) | Text & Content | Encode text into named, decimal, or hex HTML entities, or decode entities back into readable text. | [Try it](https://one-file-tools.pages.dev/tools/html-entity-converter) |
+| 99 | [HTTP Cache-Control Simulator](tools/http-cache-simulator.html) | Developer Utilities | An interactive playground to simulate and test HTTP headers like Cache-Control, ETag, and Last-Modified across different browser navigation states. | [Try it](https://one-file-tools.pages.dev/tools/http-cache-simulator) |
+| 100 | [HTTP Header Builder & Canonicalization Checker](tools/http-header-builder-canonical-checker.html) | Developer Utilities | Construct HTTP headers interactively while verifying correctness, format, duplicates, and casing to generate canonical header blocks. | [Try it](https://one-file-tools.pages.dev/tools/http-header-builder-canonical-checker) |
+| 101 | [HTTP Header Inspector](tools/http-header-inspector.html) | Browser & Network | Send a request to any URL and inspect its HTTP response headers, status code, and timing. | [Try it](https://one-file-tools.pages.dev/tools/http-header-inspector) |
+| 102 | [HTTP Header Inspector (v2)](tools/http-header-inspector-v2.html) | Browser & Network | Inspect HTTP response headers, understand their purpose, and analyze security, caching, CORS, and performance information. | [Try it](https://one-file-tools.pages.dev/tools/http-header-inspector-v2) |
+| 103 | [HTTP Request Header Builder](tools/http-request-header-builder.html) | JSON & API | Create, validate, organize, preview, import, and export HTTP request headers locally in your browser. | [Try it](https://one-file-tools.pages.dev/tools/http-request-header-builder) |
+| 104 | [HTTP Status Code Lookup](tools/http-status-code-lookup.html) | Browser & Network | Search HTTP status codes by number or keyword, with clear explanations and practical examples. | [Try it](https://one-file-tools.pages.dev/tools/http-status-code-lookup) |
+| 105 | [ICC-Aware Print Color Converter & Soft Proof Studio](tools/print-color-soft-proof-studio.html) | Color Tools | A professional browser-based prepress studio for ICC-accurate CMYK conversions, soft-proofing, gamut analysis, and Delta E calculations. | [Try it](https://one-file-tools.pages.dev/tools/print-color-soft-proof-studio) |
+| 106 | [Image Dimension Checker](tools/image-dimension-checker.html) | Image Tools | Inspect an image's width, height, aspect ratio, orientation, size, format, and megapixels locally. | [Try it](https://one-file-tools.pages.dev/tools/image-dimension-checker) |
+| 107 | [Image Metadata Viewer](tools/image-metadata-viewer.html) | Image Tools | Extract and view EXIF, GPS, and other hidden metadata locally without uploading your images. | [Try it](https://one-file-tools.pages.dev/tools/image-metadata-viewer) |
+| 108 | [Interactive AST Visualizer & Parser Studio](tools/ast-visualizer-studio.html) | Developer Utilities | Real-time Abstract Syntax Tree (AST) visualizer and parser studio for JavaScript and JSON code. | [Try it](https://one-file-tools.pages.dev/tools/ast-visualizer-studio) |
+| 109 | [Interactive SQL Query Builder & Formatter](tools/sql-query-builder.html) | JSON & API | Interactive visual GUI editor for constructing, formatting, and exporting SQL queries across multiple database dialects. | [Try it](https://one-file-tools.pages.dev/tools/sql-query-builder) |
+| 110 | [Interactive Word Search Generator & Solver](tools/word-search-generator.html) | Text & Content | Interactive tool to create, solve, and print custom Word Search grid puzzles with drag-highlighting. | [Try it](https://one-file-tools.pages.dev/tools/word-search-generator) |
+| 111 | [IP Subnet Calculator](tools/ip-subnet-calculator.html) | Browser & Network | Calculate IPv4 CIDR ranges, masks and usable hosts, check addresses and split networks into subnets. | [Try it](https://one-file-tools.pages.dev/tools/ip-subnet-calculator) |
+| 112 | [JSON CSV Converter](tools/json-csv-converter.html) | JSON & API | Convert between JSON and CSV formats with bidirectional conversion and custom delimiters. | [Try it](https://one-file-tools.pages.dev/tools/json-csv-converter) |
+| 113 | [JSON Diff Viewer](tools/json-diff-viewer.html) | JSON & API | Compare two JSON objects semantically with added, removed, and modified value highlighting. | [Try it](https://one-file-tools.pages.dev/tools/json-diff-viewer) |
+| 114 | [JSON Formatter](tools/json-formatter.html) | JSON & API | Format, validate, and minify JSON locally in your browser. | [Try it](https://one-file-tools.pages.dev/tools/json-formatter) |
+| 115 | [JSON Path Explorer](tools/json-path-explorer.html) | JSON & API | Paste a JSON document, build/test JSONPath expressions, and preview matching nodes/values offline. | [Try it](https://one-file-tools.pages.dev/tools/json-path-explorer) |
+| 116 | [JSON Schema Validator](tools/json-schema-validator.html) | JSON & API | Validate JSON data against a JSON Schema. | [Try it](https://one-file-tools.pages.dev/tools/json-schema-validator) |
+| 117 | [JSON Schema Validator](tools/json-schema-validator-v2.html) | JSON & API | Validate JSON data against JSON Schema with live error reporting, syntax highlighting, and detailed validation results. | [Try it](https://one-file-tools.pages.dev/tools/json-schema-validator-v2) |
+| 118 | [JSON to CSV Converter](tools/json-csv-bidirectional-converter.html) | JSON & API | Convert between JSON and CSV formats instantly. | [Try it](https://one-file-tools.pages.dev/tools/json-csv-bidirectional-converter) |
+| 119 | [JSON to Type Definitions Converter](tools/json-to-types-converter.html) | JSON & API | Convert raw JSON payloads into strongly-typed definitions for TypeScript, Go, Rust, JSON Schema, JSDoc, Python, or C#. | [Try it](https://one-file-tools.pages.dev/tools/json-to-types-converter) |
+| 120 | [JSON-LD / Schema.org Generator](tools/jsonld-schema-generator.html) | Web & SEO | Generate Schema.org JSON-LD structured data with live preview, copy, and download support. | [Try it](https://one-file-tools.pages.dev/tools/jsonld-schema-generator) |
+| 121 | [JSON-LD & Schema.org Generator](tools/json-ld-generator.html) | Web & SEO | Create, customize, and validate Schema.org structured data in JSON-LD format for rich Google search results. | [Try it](https://one-file-tools.pages.dev/tools/json-ld-generator) |
+| 122 | [JSON-LD Schema.org Generator](tools/jsonld-schema-generator-new.html) | Web & SEO | Generate Schema.org JSON-LD structured data with live preview, copy, and download support. | [Try it](https://one-file-tools.pages.dev/tools/jsonld-schema-generator-new) |
+| 123 | [JWT Builder & Signer](tools/jwt-builder.html) | JSON & API | Build and sign JSON Web Tokens with HS256/HS384/HS512 using Web Crypto API — entirely in your browser. | [Try it](https://one-file-tools.pages.dev/tools/jwt-builder) |
+| 124 | [JWT Decoder](tools/jwt-decoder.html) | JSON & API | Decode and inspect JSON Web Tokens — header, payload, claims, and expiry — entirely in your browser. | [Try it](https://one-file-tools.pages.dev/tools/jwt-decoder) |
+| 125 | [JWT Inspector & HMAC Signer](tools/jwt-inspector.html) | JSON & API | Decode, inspect claims, verify HMAC signatures, audit token security, and sign JSON Web Tokens with HS256/HS384/HS512 entirely in your browser. | [Try it](https://one-file-tools.pages.dev/tools/jwt-inspector) |
+| 126 | [LLM Tool Call Validator](tools/llm-tool-call-validator.html) | JSON & API | Validate tool-call arguments against OpenAI, Anthropic, or plain JSON Schema definitions. | [Try it](https://one-file-tools.pages.dev/tools/llm-tool-call-validator) |
+| 127 | [Local A11y Snapshot Scanner](tools/a11y-snapshot-scanner.html) | Accessibility | Paste HTML and get a prioritized offline accessibility audit (labels, headings, ARIA hints, contrast guidance). | [Try it](https://one-file-tools.pages.dev/tools/a11y-snapshot-scanner) |
+| 128 | [LocalStorage Explorer](tools/localstorage-explorer.html) | Browser & Network | Browse, search, edit, import, and export localStorage entries for the current origin. | [Try it](https://one-file-tools.pages.dev/tools/localstorage-explorer) |
+| 129 | [Lockfile Diff Viewer](tools/lockfile-diff-viewer.html) | Developer Utilities | Compare two package-lock.json, yarn.lock or pnpm-lock.yaml files: what came in, went out or changed, and what deserves a look. | [Try it](https://one-file-tools.pages.dev/tools/lockfile-diff-viewer) |
+| 130 | [Lorem Ipsum Generator](tools/lorem-ipsum-generator.html) | Text & Content | Generate placeholder lorem ipsum text for designs and mockups. | [Try it](https://one-file-tools.pages.dev/tools/lorem-ipsum-generator) |
+| 131 | [Markdown Previewer](tools/markdown-previewer.html) | Text & Content | Write and preview Markdown in real time, offline. | [Try it](https://one-file-tools.pages.dev/tools/markdown-previewer) |
+| 132 | [Markdown Table Builder & Converter](tools/markdown-table-builder.html) | Text & Content | Interactive grid editor to create, format, align, and convert Markdown tables. | [Try it](https://one-file-tools.pages.dev/tools/markdown-table-builder) |
+| 133 | [Markdown Table Generator](tools/markdown-table-generator.html) | Text & Content | Generate Markdown tables easily with this visual tool. | [Try it](https://one-file-tools.pages.dev/tools/markdown-table-generator) |
+| 134 | [Markdown Table Generator (Girly)](tools/markdown-table-generator-girly.html) | Text & Content | A cute pink-themed Markdown table generator with live preview and one-click copy. | [Try it](https://one-file-tools.pages.dev/tools/markdown-table-generator-girly) |
+| 135 | [Meta Tag Generator](tools/meta-tag-generator.html) | Web & SEO | Generate essential HTML meta tags with a live preview and copy-ready code. | [Try it](https://one-file-tools.pages.dev/tools/meta-tag-generator) |
+| 136 | [Neumorphism Generator](tools/neumorphism-generator.html) | CSS Tools | Create soft, extruded UI elements with customizable neumorphic shadows. | [Try it](https://one-file-tools.pages.dev/tools/neumorphism-generator) |
+| 137 | [OCR Text Extractor](tools/ocr-text-extractor.html) | Text & Content | Extract text from images entirely offline using client-side OCR. | [Try it](https://one-file-tools.pages.dev/tools/ocr-text-extractor) |
+| 138 | [Open Graph Checker](tools/open-graph-checker.html) | Web & SEO | Validate Open Graph tags from any public URL with social previews, health score, and JSON export. | [Try it](https://one-file-tools.pages.dev/tools/open-graph-checker) |
+| 139 | [Open Graph Debugger & Meta Diff](tools/og-meta-diff-preview.html) | Web & SEO | Compare og:* tags with expected profile schemas, audit tag limits or conflicts, and preview social sharing layout cards. | [Try it](https://one-file-tools.pages.dev/tools/og-meta-diff-preview) |
+| 140 | [Open Graph Generator](tools/open-graph-generator.html) | Web & SEO | Generate Open Graph meta tags with a live tri-platform preview (Facebook, Twitter, LinkedIn) and copy-ready HTML. | [Try it](https://one-file-tools.pages.dev/tools/open-graph-generator) |
+| 141 | [Open Graph Inspector](tools/open-graph-inspector.html) | Web & SEO | Analyze meta tags, social previews, and SEO metadata for any URL with actionable scores. | [Try it](https://one-file-tools.pages.dev/tools/open-graph-inspector) |
+| 142 | [Palette Generator](tools/palette-generator.html) | Color Tools | Generate unique, collision-free variation color schemes based on color theory metrics, offline. | [Try it](https://one-file-tools.pages.dev/tools/palette-generator) |
+| 143 | [Password Generator](tools/password-generator.html) | Developer Utilities | Generate highly secure, cryptographic random passwords instantly. 100% offline, privacy guaranteed. | [Try it](https://one-file-tools.pages.dev/tools/password-generator) |
+| 144 | [Password Strength Analyzer Uncodebar](tools/password-analyzer-uncodebar.html) | Developer Utilities | Evaluate password complexity against standard security rules with an integrated random strong password generator | [Try it](https://one-file-tools.pages.dev/tools/password-analyzer-uncodebar) |
+| 145 | [Password Strength Checker](tools/password-checker.html) | Developer Utilities | Evaluate password robustness, keyspace entropy, character composition, and attack resilience in real-time. | [Try it](https://one-file-tools.pages.dev/tools/password-checker) |
+| 146 | [Perceptually Uniform Palette Interpolator](tools/perceptual-palette-interpolator.html) | Color Tools | A professional color science studio for generating perceptually uniform color scales in OKLCH and CIELAB with live UI previews and design system exports. | [Try it](https://one-file-tools.pages.dev/tools/perceptual-palette-interpolator) |
+| 147 | [Physical → Logical CSS Properties Translator](tools/css-logical-translator.html) | CSS Tools | A refactoring tool that converts legacy physical CSS properties to direction-aware logical properties with live RTL/LTR previews. | [Try it](https://one-file-tools.pages.dev/tools/css-logical-translator) |
+| 148 | [Premium JSON/CSV Converter](tools/json-csv-converter-hassan.html) | JSON & API | Bidirectionally convert between JSON and CSV with nested flattening and live preview. | [Try it](https://one-file-tools.pages.dev/tools/json-csv-converter-hassan) |
+| 149 | [Privacy Policy Generator](tools/privacy-policy-generator.html) | Web & SEO | Generate customizable privacy policies for websites and apps with live preview, copy, and download. | [Try it](https://one-file-tools.pages.dev/tools/privacy-policy-generator) |
+| 150 | [Procedural Pixel Art Generator](tools/procedural-animator.html) | Image Tools | Generate symmetrical retro 8-bit sprites using cellular automata and random noise. | [Try it](https://one-file-tools.pages.dev/tools/procedural-animator) |
+| 151 | [QR Code Generator](tools/qr-code-generator.html) | Developer Utilities | Instantly generate customizable, high-quality QR codes offline. | [Try it](https://one-file-tools.pages.dev/tools/qr-code-generator) |
+| 152 | [Query String Builder](tools/query-string-builder.html) | JSON & API | Build and parse URL query strings visually, with support for duplicate keys and full URL assembly. | [Try it](https://one-file-tools.pages.dev/tools/query-string-builder) |
+| 153 | [Radii - Border Radius Generator](tools/border-radius-generator.html) | CSS Tools | Visually create CSS border-radius values with live preview, presets, and copy-ready CSS output. | [Try it](https://one-file-tools.pages.dev/tools/border-radius-generator) |
+| 154 | [RADIX — Base Converter](tools/binary-decimal-converter-v2.html) | Developer Utilities | A modern base converter with real-time conversion, bit manipulation, and light/dark mode. | [Try it](https://one-file-tools.pages.dev/tools/binary-decimal-converter-v2) |
+| 155 | [RAG Text Chunking Visualizer](tools/rag-chunking-visualizer.html) | Text & Content | Visualize character, sentence, or paragraph chunks, overlap, offsets, length stats, and JSON export for RAG workflows. | [Try it](https://one-file-tools.pages.dev/tools/rag-chunking-visualizer) |
+| 156 | [README Template Generator](tools/readme-template-generator.html) | Text & Content | Generate a professional GitHub README.md with customizable sections. Copy or download instantly. | [Try it](https://one-file-tools.pages.dev/tools/readme-template-generator) |
+| 157 | [Real Zip Archive Explorer & Editor](tools/zip-archive-editor.html) | Developer Utilities | A powerful in-browser archive editor to explore directory trees, preview text/images inline, modify file contents, and re-download ZIPs locally. | [Try it](https://one-file-tools.pages.dev/tools/zip-archive-editor) |
+| 158 | [Regex Pattern Debugger & Match Visualizer](tools/regex-pattern-debugger.html) | Developer Utilities | Interactive regular expression debugger, step-by-step match simulator, AST token breakdown, and visual capture group inspector. | [Try it](https://one-file-tools.pages.dev/tools/regex-pattern-debugger) |
+| 159 | [Regex Playground](tools/regex-playground.html) | Developer Utilities | Test regular expressions against custom text with live highlighting and replacement. | [Try it](https://one-file-tools.pages.dev/tools/regex-playground) |
+| 160 | [RegEx Railroad Diagram & Explainer](tools/regex-railroad-diagram.html) | Developer Utilities | Visual syntax flowchart generator and plain-English explainer for Regular Expressions. | [Try it](https://one-file-tools.pages.dev/tools/regex-railroad-diagram) |
+| 161 | [Regexa — Pattern Workbench](tools/regex-tester.html) | Developer Utilities | A polished regex testing workbench with live matching, flag toggles, and match group inspection. | [Try it](https://one-file-tools.pages.dev/tools/regex-tester) |
+| 162 | [Relational Algebra Set Operations Visualizer](tools/relational-algebra-visualizer.html) | Developer Utilities | Explore union, intersection, and set difference using editable database tables and live results. | [Try it](https://one-file-tools.pages.dev/tools/relational-algebra-visualizer) |
+| 163 | [Required Quote Checker](tools/required-quote-checker.html) | Text & Content | Check which required quotes survived a rewrite and preview a missing word in context. | [Try it](https://one-file-tools.pages.dev/tools/required-quote-checker) |
+| 164 | [Responsive Breakpoint Tester](tools/responsive-breakpoint-tester.html) | Web & SEO | Test responsive layouts instantly via URL or raw HTML sandbox with intelligent scaling. | [Try it](https://one-file-tools.pages.dev/tools/responsive-breakpoint-tester) |
+| 165 | [Responsive Image Simulator](tools/responsive-image-simulator.html) | Image Tools | Preview a srcset/sizes image at common device breakpoints and see which source the browser selects. | [Try it](https://one-file-tools.pages.dev/tools/responsive-image-simulator) |
+| 166 | [Robots.txt Generator](tools/robots-txt-generator.html) | Web & SEO | Visually build, manage, and export standard-compliant robots.txt files with live syntax highlighting. | [Try it](https://one-file-tools.pages.dev/tools/robots-txt-generator) |
+| 167 | [Screen Resolution Tester](tools/screen-resolution-tester.html) | Browser & Network | Test your website at different screen resolutions. | [Try it](https://one-file-tools.pages.dev/tools/screen-resolution-tester) |
+| 168 | [Scroll Driven Animation Timeline Builder](tools/scroll-driven-animation-builder.html) | CSS Tools | A visual editor to generate pure CSS scroll-driven animations using animation-timeline: scroll() and view(). | [Try it](https://one-file-tools.pages.dev/tools/scroll-driven-animation-builder) |
+| 169 | [Security Header Coach](tools/security-header-coach.html) | Web & SEO | Build/validate recommended security headers (especially CSP) with rule explanations and safe templates. | [Try it](https://one-file-tools.pages.dev/tools/security-header-coach) |
+| 170 | [SemVer Range Checker](tools/semver-range-checker.html) | Developer Utilities | Type an npm range, paste some versions, and see which ones fit and what says no to the others. | [Try it](https://one-file-tools.pages.dev/tools/semver-range-checker) |
+| 171 | [Sitemap Generator](tools/sitemap-generator.html) | Web & SEO | A standalone Sitemap Generator that helps users create valid XML sitemaps for websites entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator) |
+| 172 | [Sitemap Generator](tools/sitemap-generator-new.html) | Web & SEO | Generate valid XML sitemaps instantly. Offline, fast, and secure. | [Try it](https://one-file-tools.pages.dev/tools/sitemap-generator-new) |
+| 173 | [Slug Generator](tools/slug-generator.html) | Web & SEO | Convert any text into a clean, SEO-friendly URL slug with customizable formatting. | [Try it](https://one-file-tools.pages.dev/tools/slug-generator) |
+| 174 | [Source Map Explorer](tools/source-map-explorer.html) | Developer Utilities | A serverless bundle size analyzer that decodes raw source maps and VLQ data to map byte weights to original source files. | [Try it](https://one-file-tools.pages.dev/tools/source-map-explorer) |
+| 175 | [Sprite Sheet Packer & CSS/SVG Symbol Generator](tools/sprite-sheet-packer.html) | Image Tools | A professional browser-based asset pipeline tool featuring genuine bin-packing algorithms, interactive previews, and multi-format CSS/SVG exports. | [Try it](https://one-file-tools.pages.dev/tools/sprite-sheet-packer) |
+| 176 | [SQL to MongoDB Translator](tools/sql-to-mongodb-translator.html) | Developer Utilities | Translate standard SQL queries instantly into MongoDB Aggregation Pipeline JSON arrays. | [Try it](https://one-file-tools.pages.dev/tools/sql-to-mongodb-translator) |
+| 177 | [SQLite File Browser & Query Runner](tools/sqlite-file-browser.html) | Developer Utilities | A serverless, WASM-powered SQLite database browser. Drag in a .sqlite file to browse tables, run real SQL queries, and export results entirely offline. | [Try it](https://one-file-tools.pages.dev/tools/sqlite-file-browser) |
+| 178 | [Stack Trace Formatter & Frame Inspector](tools/stack-trace-formatter.html) | Developer Utilities | Unescape, parse, filter library noise, and redact local paths for Java, Python, and JS stack traces offline. | [Try it](https://one-file-tools.pages.dev/tools/stack-trace-formatter) |
+| 179 | [Study Session Planner](tools/study-session-planner.html) | Developer Utilities | Plan focused coding study sessions with breaks and calendar exports. | [Try it](https://one-file-tools.pages.dev/tools/study-session-planner) |
+| 180 | [SVG Optimizer](tools/svg-optimizer.html) | Image Tools | Compress and optimize raw SVG code by removing unnecessary metadata, empty tags, and comments. | [Try it](https://one-file-tools.pages.dev/tools/svg-optimizer) |
+| 181 | [SVG Path Visualizer & Curve Editor](tools/svg-path-editor.html) | Image Tools | Interactive vector canvas editor to manipulate SVG path commands, Bezier curves, and export clean SVG code. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-editor) |
+| 182 | [SVG Path Visualizer & Optimizer](tools/svg-path-visualizer.html) | Image Tools | Production-ready SVG path optimizer and minifier to compress path strings, configure decimal precision, apply geometric transforms, and inspect Bezier geometry with live byte-savings metrics. | [Try it](https://one-file-tools.pages.dev/tools/svg-path-visualizer) |
+| 183 | [SVG Previewer](tools/svg-previewer.html) | Image Tools | Paste raw SVG markup and preview it instantly, with validation and quick export options. | [Try it](https://one-file-tools.pages.dev/tools/svg-previewer) |
+| 184 | [Tailwind → Vanilla CSS Converter](tools/tailwind-vanilla-css-converter.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter) |
+| 185 | [Tailwind Color Finder](tools/tailwind-color-finder.html) | Color Tools | Find the closest matching Tailwind CSS color and shade for any HEX, RGB, or HSL input. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-color-finder) |
+| 186 | [Tailwind to Vanilla CSS Converter](tools/tailwind-vanilla-css-converter-new.html) | CSS Tools | Paste Tailwind utility classes and get the equivalent hand-written CSS rule. | [Try it](https://one-file-tools.pages.dev/tools/tailwind-vanilla-css-converter-new) |
+| 187 | [Target Grade Forecaster](tools/target-grade-forecaster.html) | Developer Utilities | Calculate your current average and find out exactly what you need on the final. | [Try it](https://one-file-tools.pages.dev/tools/target-grade-forecaster) |
+| 188 | [Text Diff Viewer](tools/text-diff-viewer.html) | Text & Content | Compare two blocks of text and see line-level and word-level differences, side-by-side or unified. | [Try it](https://one-file-tools.pages.dev/tools/text-diff-viewer) |
+| 189 | [TF-IDF Search Engine](tools/tfidf-search-engine.html) | Developer Utilities | A client-side search index that ranks documents by TF-IDF relevance, with full scoring breakdown shown. | [Try it](https://one-file-tools.pages.dev/tools/tfidf-search-engine) |
+| 190 | [Timestamp Converter](tools/timestamp-converter.html) | Developer Utilities | Convert Unix timestamps to human-readable dates and back, with local time, UTC, and relative time. | [Try it](https://one-file-tools.pages.dev/tools/timestamp-converter) |
+| 191 | [Twitter / X Card Preview](tools/twitter-x-card-preview.html) | Web & SEO | Preview how Twitter/X cards appear with live updates for Summary and Summary Large Image layouts. | [Try it](https://one-file-tools.pages.dev/tools/twitter-x-card-preview) |
+| 192 | [Unicode Inspector](tools/unicode-inspector.html) | Text & Content | Inspect every character's Unicode code point, UTF-8/UTF-16 bytes, category, and escape sequences. | [Try it](https://one-file-tools.pages.dev/tools/unicode-inspector) |
+| 193 | [URL Encoder / Decoder](tools/url-encoder-decoder.html) | JSON & API | Encode and decode URLs or percent-encoded strings instantly using native browser APIs. | [Try it](https://one-file-tools.pages.dev/tools/url-encoder-decoder) |
+| 194 | [User Agent Parser](tools/user-agent-parser.html) | Browser & Network | Parse any User-Agent string into a readable breakdown of browser, engine, OS, device, and CPU architecture. | [Try it](https://one-file-tools.pages.dev/tools/user-agent-parser) |
+| 195 | [UUID Generator](tools/uuid-generator.html) | Developer Utilities | Generate v4 and sortable v7 UUIDs, unbiased NanoIDs, or inspect UUIDs offline. | [Try it](https://one-file-tools.pages.dev/tools/uuid-generator) |
+| 196 | [Viewport / Screen Info](tools/viewport-screen-info.html) | Browser & Network | Live browser, screen, and viewport details — resize or rotate to see them update in real time. | [Try it](https://one-file-tools.pages.dev/tools/viewport-screen-info) |
+| 197 | [Visual Turing Machine](tools/visual-turing-machine.html) | Developer Utilities | A compiler and visual simulator engine for Turing Machine rules (State / Read / Write / Move / Next). | [Try it](https://one-file-tools.pages.dev/tools/visual-turing-machine) |
+| 198 | [Web Vitals Jank Profiler](tools/web-vitals-jank-profiler.html) | Developer Utilities | A live performance diagnostics environment that uses PerformanceObserver to capture, visualize, and debug INP, LCP, and CLS events in real time. | [Try it](https://one-file-tools.pages.dev/tools/web-vitals-jank-profiler) |
+| 199 | [WebAssembly (Wasm) Binary Inspector & WAT Decoder Studio](tools/wasm-inspector-studio.html) | Developer Utilities | WebAssembly binary section table inspector, WAT bytecode disassembler, and live function execution sandbox. | [Try it](https://one-file-tools.pages.dev/tools/wasm-inspector-studio) |
+| 200 | [Webhook Signature Signer & Verifier](tools/webhook-signature-verifier.html) | Developer Utilities | Sign and verify HMAC webhook signatures for GitHub, Stripe, Slack, Shopify, Twilio or custom schemes. | [Try it](https://one-file-tools.pages.dev/tools/webhook-signature-verifier) |
+| 201 | [WebRTC P2P Signal & Data Channel Testing Studio](tools/webrtc-testing-studio.html) | Browser & Network | Interactive WebRTC playground to test peer connections, SDP offers/answers, ICE candidates, and DataChannel messaging. | [Try it](https://one-file-tools.pages.dev/tools/webrtc-testing-studio) |
+| 202 | [WebSocket & SSE Sandbox Client](tools/websocket-sse-sandbox.html) | Browser & Network | A developer client to connect to, inspect, send messages to, and debug WebSocket connections and Server-Sent Events (SSE) streams in real time. | [Try it](https://one-file-tools.pages.dev/tools/websocket-sse-sandbox) |
+| 203 | [Word / Character Counter](tools/word-character-counter.html) | Text & Content | Real-time word, character, and sentence counter for text of any length. | [Try it](https://one-file-tools.pages.dev/tools/word-character-counter) |
+| 204 | [XPath Tester](tools/xpath-tester.html) | Developer Utilities | Test XPath expressions against XML documents instantly, offline. | [Try it](https://one-file-tools.pages.dev/tools/xpath-tester) |
+| 205 | [YAML / JSON Converter](tools/yaml-json-converter.html) | JSON & API | Convert between YAML and JSON in either direction, with validation and pretty-printed output. | [Try it](https://one-file-tools.pages.dev/tools/yaml-json-converter) |
 
 > **Want to see your tool here?** Use the [Contribution Wizard](https://one-file-tools.pages.dev/new) for a guided walkthrough, or check the [Contributing Guide](Contributing.md) and pick an idea from the [Ideas Board](#ideas-board).
 
@@ -247,10 +248,10 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Meta Tag Generator~~ — ✅ [Built](tools/meta-tag-generator.html) | Easy       |
 | ~~Twitter / X Card Preview~~ — ✅ [Built](tools/twitter-x-card-preview.html) | Easy       |
 | ~~Robots.txt Generator~~ — ✅ [Built](tools/robots-txt-generator.html) | Easy       |
-| Sitemap Generator — create XML sitemaps                        | Medium     |
-| Canonical URL Checker — verify canonical tag setup             | Medium     |
-| JSON-LD / Schema.org Generator — build structured data         | Medium     |
-| Hreflang Tag Generator — generate multi-language link tags     | Easy       |
+| ~~Sitemap Generator~~ — ✅ [Built](tools/sitemap-generator.html) | Medium     |
+| ~~Canonical URL Checker~~ — ✅ [Built](tools/canonical-url-checker.html) | Medium     |
+| ~~JSON-LD / Schema.org Generator~~ — ✅ [Built](tools/jsonld-schema-generator.html) | Medium     |
+| ~~Hreflang Tag Generator~~ — ✅ [Built](tools/hreflang-tag-generator.html) | Easy       |
 | ~~Responsive Breakpoint Tester~~ — ✅ [Built](tools/responsive-breakpoint-tester.html) | Medium |
 | ~~Privacy Policy Generator — fill a form, get a basic privacy policy~~ | ✅ Built |
 
@@ -258,11 +259,11 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 
 | Idea                                                                 | Difficulty |
 | -------------------------------------------------------------------- | ---------- |
-| Image Dimension Checker — inspect width, height, and aspect ratio    | Easy       |
-| Responsive Image Simulator — preview images at different breakpoints | Medium     |
+| ~~Image Dimension Checker~~ — ✅ [Built](tools/image-dimension-checker.html) | Easy       |
+| ~~Responsive Image Simulator~~ — ✅ [Built](tools/responsive-image-simulator.html) | Medium     |
 | ~~Aspect Ratio Calculator~~ — ✅ [Built](tools/aspect-ratio-calculator.html) | Easy  |
-| SVG Previewer — paste and preview SVG code instantly                 | Easy       |
-| Base64 Image Converter — convert images to/from Base64               | Easy       |
+| ~~SVG Previewer~~ — ✅ [Built](tools/svg-previewer.html) | Easy       |
+| ~~Base64 Image Converter~~ — ✅ [Built](tools/base64-image-converter.html) | Easy       |
 | ~~Favicon Generator~~ — ✅ [Built](tools/favicon-generator.html)     | Medium     |
 | ~~Image Metadata Viewer~~ — ✅ [Built](tools/image-metadata-viewer.html) | Medium     |
 | ~~Color Palette Extractor~~ — ✅ [Built](tools/color-palette-extractor.html)      | Medium     |
@@ -271,12 +272,12 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 
 | Idea                                                       | Difficulty |
 | ---------------------------------------------------------- | ---------- |
-| Color Picker — pick colors with HEX, RGB, HSL output       | Easy       |
-| Contrast Checker — verify WCAG contrast ratios             | Easy       |
+| ~~Color Picker~~ — ✅ [Built](tools/color-picker.html) | Easy       |
+| ~~Contrast Checker~~ — ✅ [Built](tools/contrast-checker.html) | Easy       |
 | ~~Palette Generator~~ — ✅ [Built](tools/palette-generator.html) | Medium     |
-| Gradient Builder — create CSS gradients visually           | Easy       |
+| ~~Gradient Builder~~ — ✅ [Built](tools/gradient-builder.html) | Easy       |
 | ~~CSS Color Converter~~ — ✅ [Built](tools/css-color-converter.html) | Easy      |
-| Tailwind Color Finder — find the closest Tailwind color    | Easy       |
+| ~~Tailwind Color Finder~~ — ✅ [Built](tools/tailwind-color-finder.html) | Easy       |
 
 ### CSS Tools
 
@@ -291,23 +292,23 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~Flexbox Playground~~ — ✅ [Built](tools/flexbox-playground.html) | Medium     |
 | ~~CSS Unit Converter~~ — ✅ [Built](tools/css-unit-converter.html) | Easy       |
 | ~~Animation Cubic-Bezier Editor~~ — ✅ [Built](tools/animation-cubic-bezier-editor.html) | Medium     |
-| CSS Easing Visualizer — draw cubic-bezier curves with animated preview | Medium |
-| Tailwind → Vanilla CSS Converter — paste Tailwind classes, get equivalent CSS | Medium |
+| ~~CSS Easing Visualizer~~ — ✅ [Built](tools/css-easing-visualizer.html) | Medium |
+| ~~Tailwind → Vanilla CSS Converter~~ — ✅ [Built](tools/tailwind-vanilla-css-converter.html) | Medium |
 
 ### Text & Content
 
 | Idea                                                          | Difficulty |
 | ------------------------------------------------------------- | ---------- |
-| Lorem Ipsum Generator — generate placeholder text             | Easy       |
-| Word / Character Counter — count words, characters, sentences | Easy       |
+| ~~Lorem Ipsum Generator~~ — ✅ [Built](tools/lorem-ipsum-generator.html) | Easy       |
+| ~~Word / Character Counter~~ — ✅ [Built](tools/word-character-counter.html) | Easy       |
 | ~~Case Converter — transform text between cases~~ - ✅ [Built](tools/case-converter.html)    | Easy       |
-| Slug Generator — convert text to URL-friendly slugs           | Easy       |
+| ~~Slug Generator~~ — ✅ [Built](tools/slug-generator.html) | Easy       |
 | ~~Markdown Previewer~~ — ✅ [Built](tools/markdown-previewer.html) | Medium |
-| Text Diff Viewer — compare two blocks of text side by side    | Medium     |
-| Unicode Inspector — inspect Unicode characters and codepoints | Easy       |
-| HTML Entity Converter — encode/decode HTML entities and Unicode escapes | Easy |
-| JSON to TypeScript — paste JSON, get TypeScript interfaces                   | Easy       |
-| Readme Template Generator — fill a form, get a polished README.md            | Easy       |
+| ~~Text Diff Viewer~~ — ✅ [Built](tools/text-diff-viewer.html) | Medium     |
+| ~~Unicode Inspector~~ — ✅ [Built](tools/unicode-inspector.html) | Easy       |
+| ~~HTML Entity Converter~~ — ✅ [Built](tools/html-entity-converter.html) | Easy |
+| ~~JSON to TypeScript~~ — ✅ [Built](tools/json-to-types-converter.html) | Easy       |
+| ~~Readme Template Generator~~ — ✅ [Built](tools/readme-template-generator.html) | Easy       |
 
 ### JSON & API
 
@@ -316,55 +317,55 @@ Below is a curated list of tool ideas waiting to be built. Each idea is a potent
 | ~~JSON Formatter~~ — ✅ [Built](tools/json-formatter.html) | Easy       |
 | ~~JSON Diff Viewer~~ — ✅ [Built](tools/json-diff-viewer.html) | Medium |
 | ~~JWT Decoder~~ — ✅ [Built](tools/jwt-decoder.html)     | Easy       |
-| URL Encoder / Decoder — encode and decode URL strings    | Easy       |
+| ~~URL Encoder / Decoder~~ — ✅ [Built](tools/url-encoder-decoder.html) | Easy       |
 | ~~Base64 Encoder / Decoder~~ — ✅ [Built](tools/base64-encoder-decoder.html) | Easy       |
 | ~~Curl Builder~~ — ✅ [Built](tools/curl-builder.html) | Medium |
-| Query String Builder — build and parse URL query strings | Easy       |
-| YAML ↔ JSON Converter — convert between YAML and JSON formats | Easy    |
-| API Response Mocker — define a JSON shape, get a mock endpoint via Service Worker | Medium |
+| ~~Query String Builder~~ — ✅ [Built](tools/query-string-builder.html) | Easy       |
+| ~~YAML ↔ JSON Converter~~ — ✅ [Built](tools/yaml-json-converter.html) | Easy    |
+| ~~API Response Mocker~~ — ✅ [Built](tools/api-response-mocker.html) | Medium |
 
 ### Developer Utilities
 
 | Idea                                                         | Difficulty |
 | ------------------------------------------------------------ | ---------- |
-| Timestamp Converter — convert Unix timestamps to human dates | Easy       |
-| Regex Tester — test regular expressions with live matching   | Medium     |
+| ~~Timestamp Converter~~ — ✅ [Built](tools/timestamp-converter.html) | Easy       |
+| ~~Regex Tester~~ — ✅ [Built](tools/regex-tester.html) | Medium     |
 | ~~Cron Expression Builder~~ — ✅ [Built](tools/cron-expression-builder.html) | Medium |
-| Hash Generator — generate MD5, SHA-1, SHA-256 hashes         | Easy       |
+| ~~Hash Generator~~ — ✅ [Built](tools/hash-generator.html) | Easy       |
 | ~~Password Generator~~ — ✅ [Built](tools/password-generator.html)        | Easy       |
 | ~~UUID Generator~~ — ✅ [Built](tools/uuid-generator.html)    | Easy       |
 | ~~Command Step Loader~~ — ✅ [Built](tools/command-step-loader.html) | Easy |
 | ~~Git Ignore Generator~~ — ✅ [Built](tools/git-ignore-generator.html) | Easy |
 | ~~QR Code Generator~~ — ✅ [Built](tools/qr-code-generator.html)        | Easy       |
-| Commit Message Generator — create conventional commit messages | Easy     |
-| Chmod Calculator — toggle permission bits, see numeric and symbolic notation | Easy |
-| Crontab Explainer — paste a cron expression, see next 5 run times in plain English | Easy |
-| Epoch Converter — convert between Unix timestamps and human-readable dates   | Easy       |
-| JWT Builder — create and sign JWTs with custom payloads for testing          | Medium     |
-| Diff Patch Applier — paste a unified diff and see the result applied         | Medium     |
+| ~~Commit Message Generator~~ — ✅ [Built](tools/commit-message-generator.html) | Easy     |
+| ~~Chmod Calculator~~ — ✅ [Built](tools/chmod-calculator.html) | Easy |
+| ~~Crontab Explainer~~ — ✅ [Built](tools/crontab-explainer.html) | Easy |
+| ~~Epoch Converter~~ — ✅ [Built](tools/timestamp-converter.html) | Easy       |
+| ~~JWT Builder~~ — ✅ [Built](tools/jwt-builder.html) | Medium     |
+| ~~Diff Patch Applier~~ — ✅ [Built](tools/diff-patch-applier.html) | Medium     |
 
 ### Browser & Network
 
 | Idea                                                         | Difficulty |
 | ------------------------------------------------------------ | ---------- |
-| User Agent Parser — parse and explain user agent strings     | Easy       |
-| Viewport / Screen Info — display device and viewport details | Easy       |
-| Cookie Viewer — view and manage browser cookies              | Easy       |
-| LocalStorage Explorer — browse and edit localStorage         | Easy       |
-| HTTP Header Inspector — view response headers for a URL      | Medium     |
-| DNS Record Lookup — query A, AAAA, MX, TXT, CNAME via DNS-over-HTTPS | Medium |
-| WebSocket Tester — connect to a WS endpoint, send/receive messages          | Medium     |
-| CORS Debugger — explain CORS errors and suggest fixes                        | Easy       |
+| ~~User Agent Parser~~ — ✅ [Built](tools/user-agent-parser.html) | Easy       |
+| ~~Viewport / Screen Info~~ — ✅ [Built](tools/viewport-screen-info.html) | Easy       |
+| ~~Cookie Viewer~~ — ✅ [Built](tools/cookie-viewer.html) | Easy       |
+| ~~LocalStorage Explorer~~ — ✅ [Built](tools/localstorage-explorer.html) | Easy       |
+| ~~HTTP Header Inspector~~ — ✅ [Built](tools/http-header-inspector.html) | Medium     |
+| ~~DNS Record Lookup~~ — ✅ [Built](tools/dns-record-lookup.html) | Medium |
+| ~~WebSocket Tester~~ — ✅ [Built](tools/websocket-sse-sandbox.html) | Medium     |
+| ~~CORS Debugger~~ — ✅ [Built](tools/cors-debugger.html) | Easy       |
 | LinkedIn Timestamp Finder — extract the hidden post date from a LinkedIn URL | Easy       |
 
 ### Accessibility
 
 | Idea                                                         | Difficulty |
 | ------------------------------------------------------------ | ---------- |
-| Contrast Checker (A11y) — WCAG 2.1 AA/AAA compliance checker | Easy      |
-| Heading Structure Visualizer — visualize heading hierarchy   | Easy       |
-| Alt Text Helper — preview and validate image alt text        | Easy       |
-| ARIA Role Reference — quick reference for ARIA roles         | Easy       |
+| ~~Contrast Checker (A11y)~~ — ✅ [Built](tools/contrast-checker-a11y.html) | Easy      |
+| ~~Heading Structure Visualizer~~ — ✅ [Built](tools/heading-structure-visualizer.html) | Easy       |
+| ~~Alt Text Helper~~ — ✅ [Built](tools/alt-text-helper.html) | Easy       |
+| ~~ARIA Role Reference~~ — ✅ [Built](tools/aria-role-reference.html) | Easy       |
 
 ### Quests — Interactive Games & Challenges
 
@@ -377,8 +378,8 @@ Quests are playable, gamified lessons — single HTML files that teach through i
 | Flexbox Froggy — position items using flexbox properties                     | Medium     |
 | Grid Garden — water crops by writing CSS Grid rules                          | Medium     |
 | Selector Showdown — write the CSS selector that matches highlighted elements | Easy       |
-| Specificity Wars — guess which selector wins in a head-to-head              | Easy       |
-| Box Model Detective — debug padding/margin/border visual puzzles            | Easy       |
+| ~~Specificity Wars~~ — ✅ [Built](quests/specificity-wars.html) | Easy       |
+| ~~Box Model Detective~~ — ✅ [Built](quests/box-model-detective-margins-edition.html) | Easy       |
 | Transition Builder Challenge — match a target animation using CSS transitions| Medium     |
 
 #### JavaScript Quests
@@ -386,20 +387,20 @@ Quests are playable, gamified lessons — single HTML files that teach through i
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
 | Array Method Pipeline — chain `.map`, `.filter`, `.reduce` to hit the target   | Easy       |
-| Closure Escape Room — solve puzzles that require understanding closures         | Medium     |
-| Promise Pipeline — chain async operations in the correct order                 | Medium     |
-| Event Loop Predictor — predict `console.log` output order                      | Medium     |
-| Type Coercion Gauntlet — guess what `==` returns for tricky JS comparisons     | Easy       |
+| ~~Closure Escape Room~~ — ✅ [Built](quests/closure-escape-room.html) | Medium     |
+| ~~Promise Pipeline~~ — ✅ [Built](quests/promise-pipeline.html) | Medium     |
+| ~~Event Loop Predictor~~ — ✅ [Built](quests/event-loop-predictor.html) | Medium     |
+| ~~Type Coercion Gauntlet~~ — ✅ [Built](quests/type-coercion-gauntlet.html) | Easy       |
 | Scope Chain Debugger — trace variable lookups through nested scopes            | Medium     |
-| Destructuring Puzzle — extract the right values from nested objects/arrays     | Easy       |
+| ~~Destructuring Puzzle~~ — ✅ [Built](quests/destructuring-puzzle.html) | Easy       |
 
 #### Git Quests
 
 | Idea                                                                        | Difficulty |
 | --------------------------------------------------------------------------- | ---------- |
-| Branch Navigator — navigate a commit graph using git commands               | Medium     |
+| ~~Branch Navigator~~ — ✅ [Built](quests/branch-navigator.html) | Medium     |
 | Merge Conflict Arena — practice resolving realistic merge conflicts         | Medium     |
-| Git Bisect Detective — binary search to find the bug-introducing commit     | Easy       |
+| ~~Git Bisect Detective~~ — ✅ [Built](quests/git-bisect-detective.html) | Easy       |
 | Interactive Rebase Simulator — reorder, squash, and edit commits visually   | Medium     |
 | Cherry-Pick Challenge — pick the right commits to build a release           | Easy       |
 
@@ -407,14 +408,14 @@ Quests are playable, gamified lessons — single HTML files that teach through i
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| HTTP Status Code Quiz — guess the right status code for a scenario             | Easy       |
-| Regex Golf — write the shortest regex to match/reject string sets              | Medium     |
-| Terminal Speed Run — complete CLI tasks against the clock                       | Medium     |
-| Binary & Hex Trainer — convert numbers between bases under time pressure       | Easy       |
-| SQL Query Challenge — write queries to match expected output tables             | Medium     |
+| ~~HTTP Status Code Quiz~~ — ✅ [Built](quizzes/http-status-code-quiz.html) | Easy       |
+| ~~Regex Golf~~ — ✅ [Built](quests/regex-golf.html) | Medium     |
+| ~~Terminal Speed Run~~ — ✅ [Built](quests/terminal-speed-run.html) | Medium     |
+| ~~Binary & Hex Trainer~~ — ✅ [Built](quests/binary-hex-trainer.html) | Easy       |
+| ~~SQL Query Challenge~~ — ✅ [Built](quests/sql-query-challenge.html) | Medium     |
 | Keyboard Shortcut Dojo — learn VS Code / Vim shortcuts through timed drills    | Easy       |
-| API Design Review — spot the REST anti-patterns in mock API designs            | Easy       |
-| Accessibility Audit Quest — find and fix a11y issues in broken HTML snippets   | Medium     |
+| ~~API Design Review~~ — ✅ [Built](quizzes/api-design-review.html) | Easy       |
+| ~~Accessibility Audit Quest~~ — ✅ [Built](quests/accessibility-audit-quest.html) | Medium     |
 
 ### Design System — Premium UI Showcases
 
@@ -424,15 +425,15 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| Analytics Dashboard — charts, stats cards, and a responsive sidebar            | Medium     |
-| DevOps Monitor — real-time-style service health, uptime graphs, and alerts     | Medium     |
-| Project Management Board — Kanban columns with drag-and-drop cards             | Medium     |
+| ~~Analytics Dashboard~~ — ✅ [Built](design-system/saas-analytics-dashboard.html) | Medium     |
+| ~~DevOps Monitor~~ — ✅ [Built](design-system/devops-monitor.html) | Medium     |
+| ~~Project Management Board~~ — ✅ [Built](design-system/project-management-board.html) | Medium     |
 
 #### Landing Pages
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| SaaS Pricing Page — tiered pricing cards with toggle and feature comparison    | Easy       |
+| ~~SaaS Pricing Page~~ — ✅ [Built](design-system/saas-pricing-page.html) | Easy       |
 | Developer Tool Landing — hero, features grid, testimonials, and CTA            | Medium     |
 | Event Conference Page — schedule, speakers, venue map, and registration CTA    | Medium     |
 
@@ -441,24 +442,24 @@ Single-file UI showcases built with CSS frameworks and JS libraries via CDN. Sho
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
 | Form Components Library — inputs, selects, toggles, date pickers, validation  | Medium     |
-| Notification System — toast, banner, modal, and inline alert patterns          | Easy       |
-| Data Table — sortable, filterable, paginated table with bulk actions           | Medium     |
+| ~~Notification System~~ — ✅ [Built](design-system/notification-system.html) | Easy       |
+| ~~Data Table~~ — ✅ [Built](design-system/data-table-sorting-filters.html) | Medium     |
 
 #### E-Commerce
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| Product Page — image gallery, size picker, reviews, and add-to-cart            | Medium     |
+| ~~Product Page~~ — ✅ [Built](design-system/premium-ecommerce-product-page.html) | Medium     |
 | Shopping Cart — item list, quantity controls, promo code, and order summary    | Medium     |
-| Checkout Flow — multi-step form with progress indicator and validation         | Medium     |
+| ~~Checkout Flow~~ — ✅ [Built](design-system/checkout-flow-payment-page.html) | Medium     |
 
 #### Portfolios & Social
 
 | Idea                                                                           | Difficulty |
 | ------------------------------------------------------------------------------ | ---------- |
-| Developer Portfolio — projects grid, skills, timeline, and contact form        | Medium     |
-| Social Feed — posts, comments, likes, and infinite scroll feel                 | Medium     |
-| Chat Interface — message bubbles, typing indicator, and emoji picker           | Medium     |
+| ~~Developer Portfolio~~ — ✅ [Built](design-system/developer-portfolio-page.html) | Medium     |
+| ~~Social Feed~~ — ✅ [Built](design-system/social-media-feed.html) | Medium     |
+| ~~Chat Interface~~ — ✅ [Built](design-system/chat-interface.html) | Medium     |
 
 > **Don't see your idea?** Use the [New Tool Idea](https://github.com/praveenscience/One-File-Tools/issues/new?template=new-tool-idea.yml) issue template to propose it!
 >
