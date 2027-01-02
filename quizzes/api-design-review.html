@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Design Review — One File Tools</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #edf3f7;
+        --surface: #ffffff;
+        --soft: #f2f6fa;
+        --ink: #15283b;
+        --muted: #52677b;
+        --line: #d4e0e9;
+        --accent: #087b75;
+        --accent-ink: #ffffff;
+        --tint: #e1f5f0;
+        --code: #142436;
+        --code-ink: #e1edf6;
+        --good: #18704d;
+        --bad: #ae3942;
+        --shadow: 0 18px 50px #17314912;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #0c1522;
+        --surface: #142234;
+        --soft: #1a2c40;
+        --ink: #e8f1f8;
+        --muted: #a4b7c8;
+        --line: #2c4055;
+        --accent: #63dfc2;
+        --accent-ink: #092c29;
+        --tint: #173b3b;
+        --code: #0c1726;
+        --code-ink: #e1edf6;
+        --good: #79e2ad;
+        --bad: #ff9da4;
+        --shadow: 0 18px 50px #0003;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(ellipse at 12% 0%, #338f9619, transparent 45%), var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible + span,
+      a:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .shell {
+        width: min(1160px, calc(100% - 64px));
+        margin: 0 auto;
+      }
+      .topbar {
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .topbar .shell {
+        min-height: 58px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        font-weight: 750;
+        letter-spacing: -0.035em;
+      }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: 700 17px/1 monospace;
+      }
+      .theme,
+      .secondary {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--surface);
+        color: var(--ink);
+        padding: 8px 13px;
+        font-weight: 600;
+        font-size: 0.88rem;
+      }
+      .intro {
+        padding: 23px 0 17px;
+      }
+      .eyebrow,
+      .label {
+        margin: 0;
+        color: var(--accent);
+        font-size: 0.73rem;
+        font-weight: 800;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 5px 0 3px;
+        font-size: clamp(2rem, 4vw, 3.15rem);
+        line-height: 1.12;
+        letter-spacing: -0.055em;
+      }
+      .intro p:last-child {
+        margin: 0;
+        color: var(--muted);
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: 244px minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+      .sidebar {
+        padding: 21px;
+      }
+      .sidebar h2 {
+        margin: 3px 0 16px;
+        font-size: 1.15rem;
+        letter-spacing: -0.025em;
+      }
+      .meter {
+        height: 7px;
+        border-radius: 10px;
+        background: var(--soft);
+        overflow: hidden;
+      }
+      .meter span {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        border-radius: inherit;
+      }
+      .progress-text {
+        display: flex;
+        justify-content: space-between;
+        margin: 7px 0 17px;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+      .step {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--soft);
+        color: var(--muted);
+        font-size: 0.77rem;
+        font-weight: 700;
+      }
+      .step.current {
+        border: 2px solid var(--accent);
+        color: var(--accent);
+        background: var(--tint);
+      }
+      .step.correct {
+        color: var(--good);
+        border-color: var(--good);
+      }
+      .step.missed {
+        color: var(--bad);
+        border-color: var(--bad);
+      }
+      .stats {
+        margin-top: 19px;
+        padding-top: 15px;
+        border-top: 1px solid var(--line);
+      }
+      .stat {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+      .stat strong {
+        color: var(--ink);
+        font-size: 1.25rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .legend {
+        margin: 12px 0 0;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .quiz {
+        padding: 20px 28px;
+      }
+      .quiz-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .topic {
+        border-radius: 20px;
+        background: var(--tint);
+        color: var(--accent);
+        padding: 4px 10px;
+        font-size: 0.76rem;
+        font-weight: 750;
+      }
+      .quiz h2 {
+        margin: 12px 0 13px;
+        font-size: clamp(1.28rem, 2.2vw, 1.75rem);
+        line-height: 1.25;
+        letter-spacing: -0.035em;
+      }
+      .codebox {
+        border-radius: 12px;
+        background: var(--code);
+        color: var(--code-ink);
+        overflow: hidden;
+      }
+      .code-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 13px;
+        border-bottom: 1px solid #ffffff20;
+        font: 600 0.73rem/1.5 monospace;
+        color: #a9bfd1;
+      }
+      .dots {
+        display: flex;
+        gap: 4px;
+      }
+      .dots i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #6c8398;
+      }
+      .dots i:first-child {
+        background: #63dfc2;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0;
+        padding: 11px 16px;
+        font:
+          500 0.92rem/1.55 ui-monospace,
+          Consolas,
+          monospace;
+      }
+      fieldset {
+        border: 0;
+        margin: 17px 0 0;
+        padding: 0;
+        min-width: 0;
+      }
+      legend {
+        color: var(--muted);
+        font-size: 0.83rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      .options {
+        display: grid;
+        gap: 7px;
+      }
+      .option {
+        position: relative;
+        display: block;
+      }
+      .option input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      .option span {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 7px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--soft);
+        cursor: pointer;
+        font-size: 0.94rem;
+      }
+      .option input:checked + span {
+        border-color: var(--accent);
+        background: var(--tint);
+      }
+      .letter {
+        flex: 0 0 25px;
+        width: 25px;
+        height: 25px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font-weight: 750;
+        color: var(--muted);
+      }
+      .option input:checked + span .letter {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      .option.right span {
+        border-color: var(--good);
+      }
+      .option.wrong span {
+        border-color: var(--bad);
+      }
+      .option input:disabled + span {
+        cursor: default;
+      }
+      .actions {
+        margin-top: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+      .primary {
+        border: 0;
+        border-radius: 10px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        padding: 11px 20px;
+        font-weight: 750;
+      }
+      .primary:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .feedback {
+        margin-top: 14px;
+        padding: 13px 15px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--soft);
+      }
+      .feedback p {
+        margin: 4px 0;
+      }
+      .feedback pre {
+        margin-top: 8px;
+        border-radius: 8px;
+        background: var(--code);
+        color: var(--code-ink);
+      }
+      .good {
+        color: var(--good);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .result-list {
+        padding-left: 22px;
+      }
+      footer {
+        padding: 22px 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      footer a {
+        color: var(--accent);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 760px) {
+        .shell {
+          width: min(100% - 28px, 560px);
+        }
+        .topbar .shell {
+          min-height: 56px;
+        }
+        .intro {
+          padding: 22px 0 16px;
+        }
+        .workspace {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .sidebar,
+        .quiz {
+          padding: 17px;
+        }
+        .sidebar h2 {
+          margin-bottom: 10px;
+        }
+        .steps {
+          grid-template-columns: repeat(8, 1fr);
+          gap: 4px;
+        }
+        .step {
+          border-radius: 5px;
+          font-size: 0.68rem;
+        }
+        .stats {
+          margin-top: 10px;
+          padding-top: 8px;
+        }
+        .legend {
+          display: none;
+        }
+        .actions {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="shell">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">{ }</span> One File Tools</div>
+        <button class="theme" id="theme" type="button">Dark theme</button>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="intro" aria-labelledby="title">
+        <p class="eyebrow">Developer quiz · HTTP &amp; REST</p>
+        <h1 id="title">API Design Review</h1>
+        <p>Inspect the request, spot the design issue, and sharpen your API review skills.</p>
+      </section>
+      <div class="workspace">
+        <aside class="panel sidebar" aria-label="Quiz progress">
+          <p class="label">Review board</p>
+          <h2>Session progress</h2>
+          <div class="meter" role="progressbar" aria-label="Answered questions" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0" id="meter"><span id="bar"></span></div>
+          <div class="progress-text"><span id="progress">0 of 15 reviewed</span><span id="percent">0%</span></div>
+          <div class="steps" id="steps" aria-label="Question status"></div>
+          <div class="stats">
+            <div class="stat"><span>Correct answers</span><strong id="score">0 / 15</strong></div>
+          </div>
+          <p class="legend">✓ Correct · × Missed · Outline = current</p>
+        </aside>
+        <section class="panel quiz" aria-label="API review question">
+          <div id="question-view">
+            <div class="quiz-top">
+              <p class="label" id="number"></p>
+              <span class="topic" id="topic"></span>
+            </div>
+            <h2 id="question" tabindex="-1"></h2>
+            <div class="codebox">
+              <div class="code-head">
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> Mock HTTP exchange
+              </div>
+              <pre id="example"></pre>
+            </div>
+            <form id="answer-form">
+              <fieldset id="choices">
+                <legend>Choose the best review comment</legend>
+                <div class="options" id="options"></div>
+              </fieldset>
+              <div id="feedback" class="feedback" role="status" hidden></div>
+              <div class="actions">
+                <span class="hint">Use Tab and arrow keys to select an answer.</span>
+                <button class="primary" id="submit" type="submit" disabled>Check answer</button>
+              </div>
+            </form>
+          </div>
+          <div id="result" hidden>
+            <p class="label">Session complete</p>
+            <h2 id="result-title" tabindex="-1"></h2>
+            <p id="result-summary"></p>
+            <div id="missed-list"></div>
+            <button class="primary" type="button" id="restart">Restart review</button>
+          </div>
+        </section>
+      </div>
+      <footer>Part of <a href="https://github.com/praveenscience/One-File-Tools">One File Tools</a> · <a href="https://www.rfc-editor.org/rfc/rfc9110">HTTP semantics</a> · Runs locally in your browser.</footer>
+    </main>
+    <script>
+      // Each answer index refers to exactly one option. Examples are rendered as text.
+      const questions = [
+        {
+          topic: "Resource naming",
+          question: "The team uses noun-based resource paths. What should change?",
+          example: 'POST /getUsers HTTP/1.1\nContent-Type: application/json\n\n{"name":"Ada"}',
+          options: ["Use POST /users to create a user.", "Use GET /getUsers to create a user.", "Keep the path and change POST to DELETE."],
+          answer: 0,
+          explanation: "The team convention is to name resources with nouns. POST already communicates creation here. Verb paths are not forbidden by HTTP.",
+          fix: 'POST /users\n{"name":"Ada"}'
+        },
+        {
+          topic: "Safe methods",
+          question: "What is wrong with this request?",
+          example: 'GET /accounts/42/delete HTTP/1.1\n\nHTTP/1.1 200 OK\n{"deleted":true}',
+          options: ["GET is correct because the response is JSON.", "Use DELETE /accounts/42 for deletion.", "Use HEAD to delete without a response body."],
+          answer: 1,
+          explanation: "GET is a safe method and should not request a state change. DELETE expresses the intended removal.",
+          fix: "DELETE /accounts/42\nHTTP/1.1 204 No Content"
+        },
+        {
+          topic: "Error responses",
+          question: "A requested user does not exist. Which response is appropriate?",
+          example: 'GET /users/999\n\nHTTP/1.1 200 OK\n{"error":"User not found"}',
+          options: ["Keep 200 because the server responded.", "Return 201 Created with the error.", "Return 404 Not Found for the missing user."],
+          answer: 2,
+          explanation: "A 404 communicates that the target resource was not found. A 200 indicates success and makes failure harder for clients to detect.",
+          fix: 'HTTP/1.1 404 Not Found\n{"error":"User not found"}'
+        },
+        {
+          topic: "Creation",
+          question: "The server created a new user. Which response best describes the result?",
+          example: 'POST /users\n{"name":"Lin"}\n\nHTTP/1.1 200 OK\n{"id":42}',
+          options: ["Return 201 Created and identify the new resource with Location.", "Return 404 because the user did not exist before.", "Return 204 and include the new user in the body."],
+          answer: 0,
+          explanation: "201 signals successful creation. A Location header can identify the newly created resource.",
+          fix: 'HTTP/1.1 201 Created\nLocation: /users/42\n\n{"id":42}'
+        },
+        {
+          topic: "Authentication",
+          question: "The endpoint requires a valid bearer token. What is missing?",
+          example: 'GET /private-profile\n\nHTTP/1.1 200 OK\n{"error":"Token required"}',
+          options: ["Use 403 for every request without credentials.", "Return 401 with an authentication challenge.", "Return 200 and ask the client to retry."],
+          answer: 1,
+          explanation: "A 401 response indicates missing or invalid credentials and must include a WWW-Authenticate challenge.",
+          fix: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Bearer"
+        },
+        {
+          topic: "Authorization",
+          question: "A signed-in user lacks the required admin permission. What should the API return?",
+          example: "GET /admin/audit-log\nAuthorization: Bearer <valid-user-token>\n\nHTTP/1.1 401 Unauthorized",
+          options: ["Return 201 because authentication succeeded.", "Return 401 and require a new login in every case.", "Return 403 Forbidden for insufficient permission."],
+          answer: 2,
+          explanation: "When valid credentials lack permission, 403 communicates that access is refused. Some APIs use 404 to conceal resource existence.",
+          fix: 'HTTP/1.1 403 Forbidden\n\n{"error":"Admin permission required"}'
+        },
+        {
+          topic: "Consistency",
+          question: "The published API contract uses plural collection names. Which path follows it?",
+          example: "GET /users\nGET /orders\nGET /product/42",
+          options: ["Use GET /products/42 for consistency.", "Use GET /product/42 because HTTP requires singular names.", "Use POST /products/42 to read the product."],
+          answer: 0,
+          explanation: "The contract uses plural collection names, so /products/42 is consistent. HTTP itself does not prescribe singular or plural naming.",
+          fix: "GET /products/42"
+        },
+        {
+          topic: "Pagination",
+          question: "This collection can contain millions of records. The contract requires bounded pages. What should change?",
+          example: 'GET /events\n\nHTTP/1.1 200 OK\n{"events":[ ... all events ... ]}',
+          options: ["Return all records because GET must return the whole collection.", "Add a bounded limit and a continuation cursor.", "Change GET to DELETE to reduce response size."],
+          answer: 1,
+          explanation: "Bounded pages limit response size and server work. A cursor lets the client request the next page.",
+          fix: 'GET /events?limit=50&cursor=abc\n\nHTTP/1.1 200 OK\n{"events":[],"nextCursor":null}'
+        },
+        {
+          topic: "PUT vs PATCH",
+          question: "The client wants to change only the display name. The API defines PUT as full replacement. Which method fits?",
+          example: 'PUT /users/42\nContent-Type: application/json\n\n{"displayName":"Ada"}',
+          options: ["Use GET with the new name in the query.", "Keep PUT and silently discard all other fields.", "Use PATCH with the API’s supported patch format."],
+          answer: 2,
+          explanation: "PUT replaces the representation under this contract. PATCH applies a partial modification using a defined patch media type.",
+          fix: 'PATCH /users/42\nContent-Type: application/merge-patch+json\n\n{"displayName":"Ada"}'
+        },
+        {
+          topic: "Secrets",
+          question: "What is the safer way to send this access token?",
+          example: "GET /profile?access_token=example-secret\nHost: api.example.test",
+          options: ["Send it in the Authorization header over HTTPS.", "Keep it in the URL so browser history can recover it.", "Move it to the path /profile/example-secret."],
+          answer: 0,
+          explanation: "URLs are commonly logged and stored in browser history. Bearer tokens belong in the Authorization header over HTTPS.",
+          fix: "GET /profile\nAuthorization: Bearer example-secret"
+        },
+        {
+          topic: "No content",
+          question: "A deletion succeeded and no response body is needed. What is wrong?",
+          example: 'DELETE /users/42\n\nHTTP/1.1 204 No Content\n\n{"deleted":true}',
+          options: ["204 requires a JSON body.", "A 204 response cannot contain content; remove the body.", "DELETE can never return 204."],
+          answer: 1,
+          explanation: "204 means the response has no content. If a representation is needed, use an appropriate response such as 200.",
+          fix: "HTTP/1.1 204 No Content"
+        },
+        {
+          topic: "Allowed methods",
+          question: "The resource exists but does not support POST. What should the server send?",
+          example: "POST /reports/7\n\nHTTP/1.1 405 Method Not Allowed",
+          options: ["Add an Allow header listing supported methods.", "Return 404 even though the resource exists.", "Add a Location header for an unrelated resource."],
+          answer: 0,
+          explanation: "A 405 response must include Allow with the methods currently supported by the target resource.",
+          fix: "HTTP/1.1 405 Method Not Allowed\nAllow: GET, HEAD"
+        },
+        {
+          topic: "Rate limiting",
+          question: "The client exceeded the request rate. Which response communicates this?",
+          example: 'GET /search?q=api\n\nHTTP/1.1 200 OK\n{"error":"Too many requests"}',
+          options: ["Return 201 Created.", "Return 429 Too Many Requests, optionally with Retry-After.", "Return 204 with the error body."],
+          answer: 1,
+          explanation: "429 identifies rate limiting. Retry-After can tell the client when to try again.",
+          fix: "HTTP/1.1 429 Too Many Requests\nRetry-After: 60"
+        },
+        {
+          topic: "Review a valid design",
+          question: "What is wrong with this successful read request?",
+          example: 'GET /users/42\n\nHTTP/1.1 200 OK\nContent-Type: application/json\n\n{"id":42,"name":"Ada"}',
+          options: ["GET must always return 201.", "The path must contain a verb.", "Nothing is wrong with this design."],
+          answer: 2,
+          explanation: "GET retrieves the resource and 200 returns its representation. The request and response are appropriate.",
+          fix: 'GET /users/42\nHTTP/1.1 200 OK\n{"id":42,"name":"Ada"}'
+        },
+        {
+          topic: "Review a valid design",
+          question: "The API has completed the deletion and returns no content. What should the reviewer say?",
+          example: "DELETE /sessions/abc\n\nHTTP/1.1 204 No Content",
+          options: ["Nothing is wrong with this design.", "Change DELETE to GET.", "Add a mandatory JSON body to the 204 response."],
+          answer: 0,
+          explanation: "DELETE with a 204 response is appropriate when the action has been enacted and there is no further information to return.",
+          fix: "DELETE /sessions/abc\nHTTP/1.1 204 No Content"
+        }
+      ];
+
+      // Shuffle choices once per session while preserving the correct answer.
+      questions.forEach((question) => {
+        const correct = question.options[question.answer];
+        for (let i = question.options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [question.options[i], question.options[j]] = [question.options[j], question.options[i]];
+        }
+        question.answer = question.options.indexOf(correct);
+      });
+
+      const byId = (id) => document.getElementById(id);
+      let index = 0;
+      let answers = [];
+      let checked = false;
+      const letters = ["A", "B", "C"];
+
+      function updateProgress() {
+        const correct = answers.filter((answer, i) => answer === questions[i].answer).length;
+        const percent = Math.round((answers.length / questions.length) * 100);
+        byId("bar").style.width = `${percent}%`;
+        byId("meter").setAttribute("aria-valuemax", questions.length);
+        byId("meter").setAttribute("aria-valuenow", answers.length);
+        byId("progress").textContent = `${answers.length} of ${questions.length} reviewed`;
+        byId("percent").textContent = `${percent}%`;
+        byId("score").textContent = `${correct} / ${questions.length}`;
+        byId("steps").replaceChildren();
+        questions.forEach((q, i) => {
+          const step = document.createElement("span");
+          const done = i < answers.length;
+          const state = done ? (answers[i] === q.answer ? "correct" : "missed") : i === index ? "current" : "";
+          step.className = `step ${state}`;
+          step.textContent = done ? (state === "correct" ? "✓" : "×") : String(i + 1);
+          step.setAttribute("aria-label", `Question ${i + 1}${state ? `, ${state}` : ""}`);
+          byId("steps").append(step);
+        });
+      }
+
+      function showQuestion(focus = false) {
+        const q = questions[index];
+        checked = false;
+        byId("question-view").hidden = false;
+        byId("result").hidden = true;
+        byId("number").textContent = `Review ${String(index + 1).padStart(2, "0")} / ${questions.length}`;
+        byId("topic").textContent = q.topic;
+        byId("question").textContent = q.question;
+        byId("example").textContent = q.example;
+        byId("options").replaceChildren();
+        q.options.forEach((option, i) => {
+          const label = document.createElement("label");
+          label.className = "option";
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = "answer";
+          input.value = String(i);
+          const content = document.createElement("span");
+          const letter = document.createElement("b");
+          letter.className = "letter";
+          letter.textContent = letters[i];
+          const text = document.createElement("span");
+          text.style.cssText = "border:0;padding:0;background:none;display:inline";
+          text.textContent = option;
+          content.append(letter, text);
+          label.append(input, content);
+          byId("options").append(label);
+        });
+        byId("feedback").hidden = true;
+        byId("feedback").replaceChildren();
+        byId("submit").textContent = "Check answer";
+        byId("submit").disabled = true;
+        updateProgress();
+        if (focus) byId("question").focus();
+      }
+
+      function showResult() {
+        byId("question-view").hidden = true;
+        byId("result").hidden = false;
+        const missed = questions.map((q, i) => ({ q, i })).filter(({ q, i }) => answers[i] !== q.answer);
+        byId("result-title").textContent = `${questions.length - missed.length} / ${questions.length} correct`;
+        byId("result-summary").textContent = missed.length ? "Review the questions you missed, then try again." : "You reviewed every design correctly.";
+        byId("missed-list").replaceChildren();
+        if (missed.length) {
+          const list = document.createElement("ul");
+          list.className = "result-list";
+          missed.forEach(({ q, i }) => {
+            const item = document.createElement("li");
+            item.textContent = `Review ${i + 1} · ${q.topic} — ${q.options[q.answer]}`;
+            list.append(item);
+          });
+          byId("missed-list").append(list);
+        }
+        updateProgress();
+        byId("result-title").focus();
+      }
+
+      byId("answer-form").addEventListener("change", () => {
+        if (!checked) byId("submit").disabled = false;
+      });
+      byId("answer-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (checked) {
+          index++;
+          if (index === questions.length) showResult();
+          else showQuestion(true);
+          return;
+        }
+        const selection = document.querySelector('input[name="answer"]:checked');
+        if (!selection) return;
+        const selected = Number(selection.value);
+        const q = questions[index];
+        checked = true;
+        answers.push(selected);
+        byId("options")
+          .querySelectorAll(".option")
+          .forEach((label, i) => {
+            label.querySelector("input").disabled = true;
+            if (i === q.answer) label.classList.add("right");
+            else if (i === selected) label.classList.add("wrong");
+          });
+        const title = document.createElement("strong");
+        title.className = selected === q.answer ? "good" : "bad";
+        title.textContent = selected === q.answer ? "✓ Correct" : `× Incorrect · Answer ${letters[q.answer]}`;
+        const explanation = document.createElement("p");
+        explanation.textContent = q.explanation;
+        const corrected = document.createElement("p");
+        corrected.textContent = "Reviewed design";
+        const code = document.createElement("pre");
+        code.textContent = q.fix;
+        byId("feedback").append(title, explanation, corrected, code);
+        byId("feedback").hidden = false;
+        byId("submit").textContent = index === questions.length - 1 ? "See results" : "Next question";
+        updateProgress();
+      });
+      byId("restart").addEventListener("click", () => {
+        index = 0;
+        answers = [];
+        showQuestion(true);
+      });
+
+      const root = document.documentElement;
+      const darkPreference = window.matchMedia("(prefers-color-scheme: dark)");
+      function setTheme(dark) {
+        root.dataset.theme = dark ? "dark" : "light";
+        byId("theme").textContent = dark ? "Light theme" : "Dark theme";
+        byId("theme").setAttribute("aria-pressed", String(dark));
+      }
+      setTheme(darkPreference.matches);
+      byId("theme").addEventListener("click", () => setTheme(root.dataset.theme !== "dark"));
+      showQuestion();
+    </script>
+  </body>
+</html>
