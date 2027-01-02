@@ -411,7 +411,7 @@ Quests are playable, gamified lessons — single HTML files that teach through i
 | ~~Binary & Hex Trainer~~ — ✅ [Built](quests/binary-hex-trainer.html) | Easy       |
 | ~~SQL Query Challenge~~ — ✅ [Built](quests/sql-query-challenge.html) | Medium     |
 | Keyboard Shortcut Dojo — learn VS Code / Vim shortcuts through timed drills    | Easy       |
-| API Design Review — spot the REST anti-patterns in mock API designs            | Easy       |
+| ~~API Design Review~~ — ✅ [Built](quizzes/api-design-review.html) | Easy       |
 | ~~Accessibility Audit Quest~~ — ✅ [Built](quests/accessibility-audit-quest.html) | Medium     |
 
 ### Design System — Premium UI Showcases
